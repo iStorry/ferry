@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.0.5 (pre-release)
+
+On the Browser page, videos and pictures can be watched and looked at without downloading them.
+
+- A video's tile has a play button, a picture's a view button, beside its download button; a double click does the same.
+  It opens in a window of its own, which goes to the one before and after among the page's videos and pictures (the
+  buttons in its bar, Page Up and Page Down, and Left and Right for pictures). Escape closes it.
+- A video starts at once and can be skipped through: only the part being watched is fetched.
+- The bytes come through your server, so the site sees the address it does for downloads, or straight to this PC,
+  which is faster. Settings, Behaviour, "Videos and pictures in the Browser" (`FERRY_MEDIA_ROUTE`: `server` or `pc`)
+  chooses; the window switches for what is open. Through the server needs its SSH to pass connections on
+  (`AllowTcpForwarding`), as a check for a person does.
+- An address the site gives runs out after a while; one that has is asked for again, and the video goes on.
+- What a window plays: MP4, MOV, WebM, and Matroska with the codecs of those; JPEG, PNG, GIF, WebP, AVIF and BMP. A
+  file in a format it can't play says so in the window.
+- For plugin writers: nothing to add. The file's address is what `ResolveAsync` gives, as for a download. The contract's
+  number stays 1.
+
+It has been built and tested against a made-up site, and not yet used against a real one.
+
 ## 0.0.4 (pre-release)
 
 On the Browser page, going through albums with Left and Right keeps going.
