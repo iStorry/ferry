@@ -154,9 +154,11 @@ public sealed class ServerConnection : IAsyncDisposable
     /// loopback, there for as long as what is returned is kept. It is checked by reaching <paramref name="host"/> through it.
     /// </summary>
     /// <param name="host">the site the browser is for</param>
+    /// <param name="why">why it must come from the server's address, said when the server won't pass connections on</param>
     /// <exception cref="StageException">the server can't be reached, or doesn't forward connections (<see cref="Stage.Server"/>)</exception>
     /// <exception cref="HostKeyChangedException">the server's key is not the confirmed one</exception>
-    public async Task<ServerTunnel> OpenTunnelAsync(string host, CancellationToken cancel)
+    public async Task<ServerTunnel> OpenTunnelAsync(string host, CancellationToken cancel,
+                                                    string why = "The check has to be passed from the server's address, so it can't be shown.")
     {
         var port = ServerTunnel.FreePort();
         var askpass = _secret is null ? null : Askpass.Start(_secret);
@@ -174,7 +176,7 @@ public sealed class ServerConnection : IAsyncDisposable
             {
                 throw new StageException(Stage.Server,
                     $"{Display} doesn't pass connections on for Ferry (its SSH has forwarding turned off: AllowTcpForwarding), " +
-                    $"or it can't reach {host}. The check has to be passed from the server's address, so it can't be shown.");
+                    $"or it can't reach {host}. {why}");
             }
             return tunnel;
         }

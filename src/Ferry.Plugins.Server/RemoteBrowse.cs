@@ -29,6 +29,12 @@ public sealed class RemotePageBrowser(RemoteQueue agent, Func<PersonCheck, Cance
         (await ReadAsync(new AgentRequest(0, AgentCommand.AlbumDetails, Link: album.Original.ToString()), cancel)).Details
         ?? throw new StageException(Stage.Server, "The server answered without the album's details.");
 
+    /// <summary>Where a video or picture on a page read here has its bytes, as the server's plugin says, to look at without downloading it.</summary>
+    /// <exception cref="StageException">it can't be read, or is no video or picture</exception>
+    public async Task<MediaSource> MediaAsync(BrowsedFile file, CancellationToken cancel) =>
+        (await ReadAsync(new AgentRequest(0, AgentCommand.Media, Link: file.Link.Original.ToString()), cancel)).Media
+        ?? throw new StageException(Stage.Server, "The server answered without where the file is.");
+
     /// <summary>
     /// Ask the agent. A site's check in the way is shown to the person once; passed, the agent hears of it and is asked
     /// again. A check still in the way after that is the failure it says it is.

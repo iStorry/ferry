@@ -466,7 +466,7 @@
 
             <GridView.ItemTemplate>
                 <DataTemplate x:DataType="vm:BrowsedFileViewModel">
-                    <Grid Background="Transparent" PointerEntered="OnFileTileEntered" PointerExited="OnFileTileExited">
+                    <Grid Background="Transparent" PointerEntered="OnFileTileEntered" PointerExited="OnFileTileExited" DoubleTapped="OnFileTileDoubleTapped">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="44" />
@@ -493,6 +493,27 @@
                                     <TextBlock Text="Downloaded" FontSize="11" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
                                 </Border>
                             </StackPanel>
+                            <!-- with the pointer on a video or picture: it plays, or shows, in the viewer, without downloading it -->
+                            <Button Width="32" Height="32" Padding="0" CornerRadius="16" BorderThickness="0" Background="#B3000000"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8,8,48,8" Click="OnViewFile"
+                                    Visibility="{x:Bind ViewButton}"
+                                    Opacity="{x:Bind HoverOpacity, Mode=OneWay}" IsHitTestVisible="{x:Bind IsPointerOver, Mode=OneWay}"
+                                    CenterPoint="16,16,0" PointerEntered="OnRoundButtonEntered" PointerExited="OnRoundButtonExited"
+                                    ToolTipService.ToolTip="{x:Bind ViewTip}" AutomationProperties.Name="{x:Bind ViewTip}">
+                                <Button.OpacityTransition>
+                                    <ScalarTransition Duration="0:0:0.12" />
+                                </Button.OpacityTransition>
+                                <Button.ScaleTransition>
+                                    <Vector3Transition Duration="0:0:0.15" />
+                                </Button.ScaleTransition>
+                                <Button.Resources>
+                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#E6000000" />
+                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#FF000000" />
+                                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="White" />
+                                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="White" />
+                                </Button.Resources>
+                                <FontIcon Glyph="{x:Bind ViewGlyph}" FontSize="14" Foreground="White" />
+                            </Button>
                             <!-- with the pointer on the tile: this file to Downloads, a tick once it is there -->
                             <Button Width="32" Height="32" Padding="0" CornerRadius="16" BorderThickness="0" Background="#B3000000"
                                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" Click="OnDownloadFile"

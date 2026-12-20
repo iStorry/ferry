@@ -421,6 +421,30 @@ public sealed partial class BrowserPage
             _ = AddToDownloadsAsync([row.File.Link.Original.ToString()], OpenAlbumFolder);
     }
 
+    /// <summary>A video or picture in the viewer, without downloading it; the page stays as it is.</summary>
+    private void OnViewFile(object sender, RoutedEventArgs e)
+    {
+        Dip(sender);
+        if ((sender as FrameworkElement)?.DataContext is BrowsedFileViewModel row)
+            View(row);
+    }
+
+    private void OnFileTileDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is BrowsedFileViewModel { IsViewable: true } row)
+        {
+            View(row);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>The viewer, at this file, going through the videos and pictures in view as the page shows them.</summary>
+    private void View(BrowsedFileViewModel row)
+    {
+        var viewable = Files.Where(file => file.IsViewable).Select(file => file.File).ToList();
+        MediaViewer.Show(_app, viewable, viewable.IndexOf(row.File));
+    }
+
     /// <summary>A row came into view: its picture is read now, a few at a time, where pages are.</summary>
     private async void OnFileRowRealized(BrowsedFileViewModel row)
     {

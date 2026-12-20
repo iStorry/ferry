@@ -407,6 +407,8 @@ public sealed class AgentHost : IAsyncDisposable
             case AgentCommand.Read:
                 var read = await ReadAsync(Link(request), request.Details ?? RequestDetails.None, cancel);
                 return new AgentMessage(Name: read.Name, Size: read.Size);
+            case AgentCommand.Media:
+                return new AgentMessage(Media: await MediaAsync(Link(request), request.Details ?? RequestDetails.None, cancel));
             case AgentCommand.Pause:
                 await _queue.PauseAsync(Item(request).Id);
                 return ok;
@@ -504,6 +506,15 @@ public sealed class AgentHost : IAsyncDisposable
             throw new StageException(Stage.Link, reason);
         var resolved = await _sites.ResolveAsync(file, details, cancel);
         return (resolved.Name, resolved.Size);
+    }
+
+    /// <summary>Where a link to one video or picture has its bytes, to look at without downloading it.</summary>
+    /// <exception cref="StageException">it isn't a link the server can read, its site couldn't be asked, or it is no video or picture</exception>
+    private async Task<MediaSource> MediaAsync(Uri link, RequestDetails details, CancellationToken cancel)
+    {
+        if (!_sites.TryParse(link.ToString(), out var file, out var reason))
+            throw new StageException(Stage.Link, reason);
+        return MediaSource.From(await _sites.ResolveAsync(file, details, cancel));
     }
 
     /// <summary>What reads the browsed site now.</summary>

@@ -20,6 +20,16 @@ public sealed class BrowsedFileViewModel(BrowsedFile file, bool isNew, bool inDo
 
     public string Glyph { get; } = Glyphs.ForFile(file.Name);
 
+    /// <summary>A video or picture the viewer shows as it is, without downloading it (<see cref="MediaViewer"/>).</summary>
+    public bool IsViewable { get; } = MediaSource.IsViewable(file.Name);
+
+    public Visibility ViewButton => IsViewable ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>The view button's icon: play for a video, a picture for a picture.</summary>
+    public string ViewGlyph { get; } = MediaSource.KindOf(file.Name) == Ferry.Core.Files.FileKind.Video ? "\uE768" : "\uE91B";
+
+    public string ViewTip { get; } = MediaSource.KindOf(file.Name) == Ferry.Core.Files.FileKind.Video ? "Play it here, without downloading it" : "Look at it here, without downloading it";
+
     /// <summary>"1.2 GB · 14/09/2026": the size and upload date, as far as the page says.</summary>
     public string Detail { get; } = string.Join(" · ", new[]
     {

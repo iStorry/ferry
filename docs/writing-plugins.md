@@ -3,7 +3,7 @@
 A plugin teaches Ferry a site: which links are its own, and how to get from one of them to the file. The plugins that
 come with Ferry are compiled in. One you write is a package, `name.ferryplugin`, that people install.
 
-**Where this stands (0.0.4):** all of it is built, and little of it has been used. Packing, checking and the agent
+**Where this stands (0.0.5):** all of it is built, and little of it has been used. Packing, checking and the agent
 loading a package have been run. Putting a package on a real server over SSH has not.
 
 ## Installing one
@@ -69,6 +69,12 @@ A plugin whose site has albums can give Ferry's Browser page something to show. 
 
 The server reads all of it and watches albums for new files, also while the PC is off. One installed plugin is browsed
 at a time, the first that is on.
+
+A video or picture on a page can be played or shown in a window without downloading it. There is nothing more to
+implement for that: the server asks the plugin's site for the file with `ResolveAsync`, as for a download, and the PC
+fetches the bytes from the address it gives, with its referer, user agent and cookie, through the server or straight to
+the PC (`FERRY_MEDIA_ROUTE`). So the address should be one that works for a range of the file, as it does for a
+download over several connections. A file of a kind the window doesn't show (an .avi, say) is not offered.
 
 ### Titles to look up
 

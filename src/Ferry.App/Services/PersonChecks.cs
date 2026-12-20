@@ -170,7 +170,7 @@ internal static class CheckWindow
     }
 
     /// <summary>The browser lets go of its profile a moment after its window: tried a few times, then left to Windows' own clearing of temp.</summary>
-    private static async Task RemoveAsync(string profile)
+    internal static async Task RemoveAsync(string profile)
     {
         for (var tries = 0; tries < 5; tries++)
         {

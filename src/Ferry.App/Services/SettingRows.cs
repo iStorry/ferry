@@ -24,6 +24,8 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
         ["skip"] = "Skip it",
         ["overwrite"] = "Replace it",
         ["System"] = "As Windows",
+        ["server"] = "Through the server",
+        ["pc"] = "Straight to this PC",
     };
 
     /// <summary>The page is drawing its controls: what they say as they are set isn't a change.</summary>

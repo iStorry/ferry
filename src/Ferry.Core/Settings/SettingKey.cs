@@ -212,6 +212,13 @@ public sealed record SettingKey(string Name, SettingType Type, string Default, s
         "Offer to add links when you copy them.", Shown: true, AppOnly: true)
     { Title = "Watch the clipboard for links" };
 
+    public static readonly SettingKey MediaRoute = new("FERRY_MEDIA_ROUTE", SettingType.Choice, "server",
+        "How videos and pictures you look at in the Browser come: through the server, which the site then sees as it does for downloads, or straight to this PC, which is faster.", Shown: true, AppOnly: true)
+    {
+        Title = "Videos and pictures in the Browser",
+        Choices = ["server", "pc"],
+    };
+
     public static readonly SettingKey LibraryFolder = new("FERRY_LIBRARY_FOLDER", SettingType.Folder, "",
         "The folder your library is in, each title in a folder or archive of its own, named with its version: \"Name (v1.2)\".", AppOnly: true)
     { Title = "Library folder" };
@@ -247,7 +254,7 @@ public sealed record SettingKey(string Name, SettingType Type, string Default, s
     public static IReadOnlyList<SettingKey> Standard { get; } =
     [
         DownloadDir, DownloadProfile, DownloadThreads, FilesAtOnce, OnExisting, SpeedLimit, SortByType, ScheduleOn, ScheduleStart, ScheduleStop,
-        CheckUpdates, AskBeforeAdding, WatchClipboard, CloseToTray, NotifyWhenDone, LibraryFolder, Theme, Accent,
+        CheckUpdates, AskBeforeAdding, WatchClipboard, CloseToTray, NotifyWhenDone, MediaRoute, LibraryFolder, Theme, Accent,
         DownloadMaxThreads, ConnectionsPerHost, DownloadStallTimeout, DownloadConnectTimeout, DownloadMinSplitSize,
         DownloadRetries, DownloadRetryWait, BrowserUserAgent, LogLevel,
     ];

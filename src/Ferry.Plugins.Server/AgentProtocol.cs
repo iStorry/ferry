@@ -100,6 +100,12 @@ public enum AgentCommand
     /// the way (<see cref="AgentMessage.Check"/>): the plugins hear of it, and the PC asks again.
     /// </summary>
     Passed,
+
+    /// <summary>
+    /// Read where a link to one file (<see cref="AgentRequest.Link"/>, with <see cref="AgentRequest.Details"/>) has its
+    /// bytes, to play or show at once rather than download (<see cref="AgentMessage.Media"/>).
+    /// </summary>
+    Media,
 }
 
 public enum AgentEventKind
@@ -116,12 +122,12 @@ public enum AgentEventKind
 /// <summary>One line from the PC to the agent. Which fields are used depends on <see cref="Command"/>.</summary>
 /// <param name="Flag">Remove: delete parts. Collected: keep the file on the server.</param>
 /// <param name="Settings">Hello, Settings: the PC's settings that aren't defaults</param>
-/// <param name="Link">Browse, Unwatch, Thumbnail, AlbumDetails: the album's, file's or picture's link. Expand, Read: the link to read</param>
+/// <param name="Link">Browse, Unwatch, Thumbnail, AlbumDetails: the album's, file's or picture's link. Expand, Read, Media: the link to read</param>
 /// <param name="Secrets">Hello, Settings: the secrets of the plugins installed on the server, by name; kept in the agent's memory only</param>
 /// <param name="Page">Watch, MarkSeen: the album as the PC has it</param>
 /// <param name="Query">Albums: which albums to list</param>
 /// <param name="Folder">Add: a folder of their own for the files, under the download folder (an album's name)</param>
-/// <param name="Details">Add, Details, Expand, Read: what to send with every request for these files; kept in the agent's memory only</param>
+/// <param name="Details">Add, Details, Expand, Read, Media: what to send with every request for these files; kept in the agent's memory only</param>
 /// <param name="Sha256">Add: what the finished file must hash to</param>
 /// <param name="Pass">Passed: the check and what passing it earned; kept in the agent's memory only</param>
 internal sealed record AgentRequest(int Id, AgentCommand Command, Guid? Item = null, List<string>? Lines = null,
@@ -149,6 +155,7 @@ internal sealed record AgentRequest(int Id, AgentCommand Command, Guid? Item = n
 /// <param name="Name">Read: the file's name as its site gives it</param>
 /// <param name="Size">FileInfo: the finished file's size. Read: the file's size, when its site says it before downloading</param>
 /// <param name="Check">with <see cref="Error"/>: the site wants a check only a person can pass, and this is it</param>
+/// <param name="Media">Media: where the video's or picture's bytes are, and what to send for them</param>
 internal sealed record AgentMessage(int? Answers = null, string? Error = null, Stage? ErrorStage = null,
                                     string? Version = null, List<RemoteItem>? Items = null,
                                     List<RemoteItem>? Duplicates = null, List<RejectedLink>? Rejected = null,
@@ -157,7 +164,8 @@ internal sealed record AgentMessage(int? Answers = null, string? Error = null, S
                                     AgentStats? Stats = null, string? Log = null, string? Folder = null, FileList? Files = null,
                                     string? Name = null, List<AgentPlugin>? Plugins = null, BrowsedPage? Page = null,
                                     List<WatchedAlbum>? Albums = null, List<AlbumCard>? Cards = null, byte[]? Picture = null,
-                                    AlbumDetails? Details = null, List<FoundTitle>? Titles = null, PersonCheck? Check = null);
+                                    AlbumDetails? Details = null, List<FoundTitle>? Titles = null, PersonCheck? Check = null,
+                                    MediaSource? Media = null);
 
 /// <summary>The one plugin whose site the agent browses, for the Browser page: its pages, its list of albums, and albums watched.</summary>
 /// <param name="Name">what people call the plugin</param>

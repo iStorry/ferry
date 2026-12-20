@@ -185,6 +185,10 @@ public sealed class BrowseHost : IAsyncDisposable
     }
 
     /// <exception cref="StageException">nothing can be read now; the message says why</exception>
+    /// <summary>Where a video or picture on an open page has its bytes, as the server's plugin says, to look at without downloading it.</summary>
+    /// <exception cref="StageException">it can't be read now, or couldn't be, or is no video or picture</exception>
+    public Task<MediaSource> MediaAsync(BrowsedFile file, CancellationToken cancel) => Reader().MediaAsync(file, cancel);
+
     private RemotePageBrowser Reader() => Browser ?? throw new StageException(Stage.Server, Unavailable ?? "");
 
     /// <summary>The reader or the watcher changed, or what the watcher watches did; on the UI thread.</summary>
