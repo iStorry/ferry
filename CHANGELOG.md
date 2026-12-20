@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.6 (pre-release)
 
 The window that plays videos and shows pictures from the Browser goes through albums, and plays one after another.
 
@@ -20,6 +20,9 @@ The window that plays videos and shows pictures from the Browser goes through al
   tenth of the video, Up and Down for the volume, M to mute, < and > for the speed, F for full screen, I for picture in
   picture, A for autoplay, R to repeat, ? for all of them. Escape leaves full screen, else closes.
 - The next video or picture is asked for while one shows, and a picture is read ahead, so going on is quicker.
+
+The player page has been tried in a browser with a stand-in for Ferry; the window itself has not yet been used against a
+real site.
 
 ## 0.0.5 (pre-release)
 
