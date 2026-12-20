@@ -438,12 +438,17 @@ public sealed partial class BrowserPage
         }
     }
 
-    /// <summary>The viewer, at this file, going through the videos and pictures in view as the page shows them.</summary>
+    /// <summary>
+    /// The viewer, at this file, going through the videos and pictures in view as the page shows them; its arrow keys
+    /// go to the albums beside this one, as the page's do.
+    /// </summary>
     private void View(BrowsedFileViewModel row)
     {
-        var viewable = Files.Where(file => file.IsViewable).Select(file => file.File).ToList();
-        MediaViewer.Show(_app, viewable, viewable.IndexOf(row.File));
+        var viewable = Viewable();
+        MediaViewer.Show(_app, viewable, viewable.IndexOf(row.File), _pageName ?? _page?.Title, StepAlbumForViewer);
     }
+
+    private List<BrowsedFile> Viewable() => [.. Files.Where(file => file.IsViewable).Select(file => file.File)];
 
     /// <summary>A row came into view: its picture is read now, a few at a time, where pages are.</summary>
     private async void OnFileRowRealized(BrowsedFileViewModel row)

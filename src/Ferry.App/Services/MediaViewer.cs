@@ -1,113 +1,178 @@
 using System.Globalization;
-using System.Net;
 using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Ferry.Core;
 using Ferry.Core.Browse;
 using Ferry.Core.Files;
 using Ferry.Core.Settings;
 using Ferry.Core.Text;
 using Ferry.Plugins.Server;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.Web.WebView2.Core;
+using Windows.System;
 
 namespace Ferry.App.Services;
 
 /// <summary>
-/// A window that plays a video or shows a picture from the Browser without downloading it, and goes to the one before
-/// or after among the open page's videos and pictures. The server's plugin says where each one is; the bytes come
-/// through the server or straight to this PC (<see cref="SettingKey.MediaRoute"/>, switched here for what is open),
-/// through a <see cref="MediaRelay"/> that sends what the site asks for with them. One window at a time: opening
-/// another file shows it in the window that is there.
+/// A window that plays a video or shows a picture from the Browser without downloading it, goes to the one before or
+/// after among the open album's videos and pictures, and to the album before or after (the arrow keys, as on the
+/// Browser). The server's plugin says where each one is; the bytes come through the server or straight to this PC
+/// (<see cref="SettingKey.MediaRoute"/>, switched here for what is open), through a <see cref="MediaRelay"/> that sends
+/// what the site asks for with them. One window at a time: opening another file shows it in the window that is there.
 /// </summary>
+/// <remarks>
+/// Its page (MediaPlayer.html) stays open from file to file: each is posted to it, so full screen, the volume and the
+/// speed stay as they are. The keys work wherever the focus is in the window: the page has them when it has the focus,
+/// and the window passes them on to it when its bar has.
+/// </remarks>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "Its window owns it: what it holds goes when the window closes (CloseAsync).")]
-internal sealed class MediaViewer
+internal sealed partial class MediaViewer
 {
     private const string ServerRoute = "server";
     private const string PcRoute = "pc";
+    private const string PrefsState = "viewer";
 
     // an address the site gave is used again until this long before it runs out
     private static readonly TimeSpan Margin = TimeSpan.FromMinutes(2);
 
+    private static readonly string PlayerHtml = ReadPlayer();
+
     private static MediaViewer? s_open;
+
+    // where each video was left, by its link, so it carries on from there; kept while Ferry runs
+    private static readonly Dictionary<string, double> s_positions = new(StringComparer.Ordinal);
+
+    // the volume, speed, autoplay and repeat the page last had, as it posted them ({t:"prefs"}); kept in the app's state
+    private static string? s_prefs;
 
     private readonly AppServices _app;
     private readonly Window _window;
+    private readonly Grid _bar;
     private readonly WebView2 _view = new();
     private readonly TextBlock _name = new() { FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _where = new() { FontSize = 12, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly Button _previous = BarButton("\uE76B", "The one before (Page Up)");
-    private readonly Button _next = BarButton("\uE76C", "The one after (Page Down)");
+    private readonly Button _albumBefore = BarButton("\uE76B", "The album before (Left)");
+    private readonly Button _albumAfter = BarButton("\uE76C", "The album after (Right)");
     private readonly ComboBox _route = new() { MinWidth = 190, VerticalAlignment = VerticalAlignment.Center };
     private readonly CancellationTokenSource _closing = new();
     private readonly string _profile = Directory.CreateTempSubdirectory("ferry_viewer_").FullName;
     private readonly Dictionary<string, MediaSource> _sources = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Task<MediaSource>> _asking = new(StringComparer.Ordinal);
+    private readonly Dictionary<(MediaRelay, string), Uri> _addresses = [];
     private readonly Task _ready;
 
     private IReadOnlyList<BrowsedFile> _files;
     private int _index;
+    private string? _album;
+    private Func<int, string?>? _stepAlbum;
+    private bool _awaitingAlbum;
     private CancellationTokenSource? _loading;
+    private bool _closed;
+    private string? _prefsAtStart;
 
     // the one page the window may go to besides Ferry's notes: the one it was last sent to
     private string? _expected;
+
+    // the relay whose player page is open, and whether that page said it is ready for files
+    private MediaRelay? _pageRelay;
+    private TaskCompletionSource? _pageReady;
 
     // the ways to the sites, made when first used and kept while the window is open
     private MediaRelay? _straight;
     private Task<(ServerConnection Connection, ServerTunnel Tunnel, MediaRelay Relay)>? _throughServer;
 
-    private MediaViewer(AppServices app, IReadOnlyList<BrowsedFile> files, int index)
+    private MediaViewer(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum)
     {
-        (_app, _files, _index) = (app, files, index);
+        (_app, _files, _index, _album, _stepAlbum) = (app, files, index, album, stepAlbum);
+        s_prefs ??= Valid(app.State(PrefsState));
+        _prefsAtStart = s_prefs;
         var server = app.Queue.ServerDisplay ?? "your server";
         _route.Items.Add(new ComboBoxItem { Content = $"Through {server}", Tag = ServerRoute });
         _route.Items.Add(new ComboBoxItem { Content = "Straight to this PC", Tag = PcRoute });
         _route.SelectedIndex = app.Settings.Text(SettingKey.MediaRoute) == PcRoute ? 1 : 0;
         ToolTipService.SetToolTip(_route, "Where the video or picture comes from. Through the server, the site sees the server, as it does for downloads.");
         _route.SelectionChanged += (_, _) => Load();
-        _previous.Click += (_, _) => Go(-1);
-        _next.Click += (_, _) => Go(+1);
+        _route.DropDownClosed += (_, _) => FocusView();
+        _albumBefore.Click += (_, _) => { StepAlbum(-1); FocusView(); };
+        _albumAfter.Click += (_, _) => { StepAlbum(+1); FocusView(); };
 
         var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
         title.Children.Add(_name);
         title.Children.Add(_where);
-        var bar = new Grid { Padding = new Thickness(12, 8, 12, 8), ColumnSpacing = 4 };
+        _bar = new Grid { Padding = new Thickness(12, 8, 12, 8), ColumnSpacing = 4 };
         foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        bar.Children.Add(_previous);
-        bar.Children.Add(_next);
-        bar.Children.Add(title);
-        bar.Children.Add(_route);
-        Grid.SetColumn(_next, 1);
+            _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        _bar.Children.Add(_albumBefore);
+        _bar.Children.Add(_albumAfter);
+        _bar.Children.Add(title);
+        _bar.Children.Add(_route);
+        Grid.SetColumn(_albumAfter, 1);
         Grid.SetColumn(title, 2);
         Grid.SetColumn(_route, 3);
         var layout = new Grid { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition() } };
-        layout.Children.Add(bar);
+        layout.Children.Add(_bar);
         layout.Children.Add(_view);
         Grid.SetRow(_view, 1);
+        layout.PreviewKeyDown += OnWindowKey;
 
         _window = new Window { Content = layout };
         _window.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         _window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 760));
         _window.Closed += (_, _) => _ = CloseAsync();
+        // back in front (Alt+Tab): the page takes the keys again
+        _window.Activated += (_, e) =>
+        {
+            if (e.WindowActivationState != WindowActivationState.Deactivated)
+                _window.DispatcherQueue.TryEnqueue(FocusView);
+        };
         _window.Activate();
         _ready = StartAsync();
         Load();
     }
 
     /// <summary>Show <paramref name="files"/>[<paramref name="index"/>], in the window that is open or a new one.</summary>
-    /// <param name="files">the open page's videos and pictures, in the order it shows them</param>
-    public static void Show(AppServices app, IReadOnlyList<BrowsedFile> files, int index)
+    /// <param name="files">the open album's videos and pictures, in the order it shows them</param>
+    /// <param name="album">the album's name, when it has one</param>
+    /// <param name="stepAlbum">
+    /// opens the album <c>by</c> places before or after the open one on the Browser, which then hands it over
+    /// (<see cref="AlbumOpened"/>); returns null when it does, else why it can't
+    /// </param>
+    public static void Show(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum)
     {
         if (app.IsDecoy || index < 0 || index >= files.Count)
             return;
         if (s_open is { } open)
         {
-            (open._files, open._index) = (files, index);
+            (open._files, open._index, open._album, open._stepAlbum, open._awaitingAlbum) = (files, index, album, stepAlbum, false);
             open.Load();
             open._window.Activate();
             return;
         }
-        s_open = new MediaViewer(app, files, index);
+        s_open = new MediaViewer(app, files, index, album, stepAlbum);
+    }
+
+    /// <summary>The album the viewer asked the Browser for is open: its first video or picture shows.</summary>
+    public static void AlbumOpened(IReadOnlyList<BrowsedFile> files, string? album)
+    {
+        if (s_open is not { _awaitingAlbum: true } open)
+            return;
+        (open._files, open._index, open._album, open._awaitingAlbum) = (files, 0, album, false);
+        open.Load();
+    }
+
+    /// <summary>The album the viewer asked the Browser for couldn't be read.</summary>
+    public static void AlbumNotRead(string? album, string why)
+    {
+        if (s_open is not { _awaitingAlbum: true } open)
+            return;
+        open._awaitingAlbum = false;
+        (open._files, open._index, open._album) = (Array.Empty<BrowsedFile>(), 0, album);
+        open.ShowBar();
+        open.Note(why, busy: false, hint: "← → go on to the albums beside it.");
     }
 
     private static Button BarButton(string glyph, string tip)
@@ -118,15 +183,45 @@ internal sealed class MediaViewer
         return button;
     }
 
+    private static string ReadPlayer()
+    {
+        using var stream = typeof(MediaViewer).Assembly.GetManifestResourceStream("Ferry.App.MediaPlayer.html")
+            ?? throw new InvalidOperationException("The viewer's page isn't in the app.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
     private bool ThroughServer => (_route.SelectedItem as ComboBoxItem)?.Tag as string != PcRoute;
 
+    /// <summary>The video or picture <paramref name="by"/> places on, in the album open.</summary>
     private void Go(int by)
     {
         var to = _index + by;
-        if (to < 0 || to >= _files.Count)
+        if (_awaitingAlbum || to < 0 || to >= _files.Count)
             return;
         _index = to;
         Load();
+    }
+
+    /// <summary>The album before or after, opened on the Browser; this shows it when it is read.</summary>
+    private void StepAlbum(int by)
+    {
+        if (_stepAlbum is null)
+        {
+            Osd("This album wasn't opened from the albums, so there are none beside it to go to.");
+            return;
+        }
+        if (_stepAlbum(by) is { } why)
+        {
+            Osd(why);
+            return;
+        }
+        StopLoading();
+        _awaitingAlbum = true;
+        _name.Text = by > 0 ? "The next album" : "The album before";
+        _where.Text = "Opening it…";
+        _window.Title = "Ferry";
+        Note(by > 0 ? "Opening the next album…" : "Opening the album before…", busy: true);
     }
 
     /// <summary>The browser, in a profile of its own that goes when the window does; videos play as they open.</summary>
@@ -143,11 +238,28 @@ internal sealed class MediaViewer
             core.Settings.IsGeneralAutofillEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             // the window shows what Ferry gives it, and nothing else opens in it
             core.NewWindowRequested += (_, e) => e.Handled = true;
             core.NavigationStarting += (_, e) =>
                 e.Cancel = e.Uri != _expected && !e.Uri.StartsWith("data:", StringComparison.Ordinal) && e.Uri != "about:blank";
-            core.WebMessageReceived += (_, e) => OnKey(e.TryGetWebMessageAsString());
+            core.WebMessageReceived += (_, e) => OnMessage(e.Source, e.WebMessageAsJson);
+            // the player page didn't open: what waits for it is told, and the next file opens it again
+            core.NavigationCompleted += (_, e) =>
+            {
+                if (e.IsSuccess || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled || _pageReady is not { Task.IsCompleted: false } ready)
+                    return;
+                (_pageRelay, _pageReady) = (null, null);
+                ready.TrySetException(new StageException(Stage.Server, $"The viewer's page couldn't open ({e.WebErrorStatus})."));
+            };
+            // the page's full screen is the window's: the bar goes, and the window fills the screen
+            core.ContainsFullScreenElementChanged += (_, _) =>
+            {
+                var full = core.ContainsFullScreenElement;
+                _bar.Visibility = full ? Visibility.Collapsed : Visibility.Visible;
+                _window.AppWindow.SetPresenter(full ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
+            };
+            FocusView();
         }
         catch (Exception e) when (e is COMException or FileNotFoundException or InvalidOperationException)
         {
@@ -155,49 +267,204 @@ internal sealed class MediaViewer
         }
     }
 
-    private void OnKey(string? key)
+    /// <summary>What the page posts: the file or album to go to, closing, and what to remember.</summary>
+    private void OnMessage(string source, string json)
     {
-        switch (key)
+        JsonElement message;
+        try
         {
-            case "previous":
-                Go(-1);
+            using var document = JsonDocument.Parse(json);
+            message = document.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+        if (message.ValueKind != JsonValueKind.Object || !message.TryGetProperty("t", out var type))
+            return;
+        switch (type.ValueKind == JsonValueKind.String ? type.GetString() : null)
+        {
+            case "ready" when source == _expected:
+                if (s_prefs is { } prefs)
+                    _view.CoreWebView2?.PostWebMessageAsJson(prefs);
+                _pageReady?.TrySetResult();
                 break;
-            case "next":
-                Go(+1);
+            case "file":
+                Go(By(message));
+                break;
+            case "album":
+                StepAlbum(By(message));
                 break;
             case "close":
-                _window.Close();
+                Close();
+                break;
+            case "prefs" when json.Length < 1024:
+                s_prefs = json;
+                break;
+            case "pos":
+                Remember(message);
                 break;
         }
+    }
+
+    private static int By(JsonElement message) =>
+        message.TryGetProperty("by", out var by) && by.ValueKind == JsonValueKind.Number && by.TryGetInt32(out var value) ? Math.Sign(value) : 0;
+
+    /// <summary>Where a video was left: kept unless it was near its start or its end.</summary>
+    private static void Remember(JsonElement message)
+    {
+        if (!message.TryGetProperty("key", out var key) || key.ValueKind != JsonValueKind.String || key.GetString() is not { } link
+            || !message.TryGetProperty("at", out var at) || !at.TryGetDouble(out var seconds)
+            || !message.TryGetProperty("duration", out var duration) || !duration.TryGetDouble(out var length))
+            return;
+        if (seconds > 10 && seconds < length - 10)
+        {
+            if (s_positions.Count > 1000)
+                s_positions.Clear();
+            s_positions[link] = seconds;
+        }
+        else
+        {
+            s_positions.Remove(link);
+        }
+    }
+
+    private static string? Valid(string? json)
+    {
+        if (json is null)
+            return null;
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object ? json : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A key while the window's bar, or nothing, has the focus: it goes to the page, which does what it does with keys
+    /// typed there. The route's list keeps its own keys while it is open.
+    /// </summary>
+    private void OnWindowKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (_route.IsDropDownOpen || KeyName(e.Key) is not { } key || IsDown(VirtualKey.Control) || IsDown(VirtualKey.Menu))
+            return;
+        e.Handled = true;
+        if (_view.CoreWebView2 is null)
+        {
+            if (key == "Escape")
+                Close();
+            return;
+        }
+        Post(new JsonObject { ["t"] = "key", ["key"] = key, ["shift"] = IsDown(VirtualKey.Shift), ["repeat"] = e.KeyStatus.WasKeyDown });
+        FocusView();
+    }
+
+    /// <summary>The key as the page names it; null for one the page doesn't use (Tab, Enter: the bar's own).</summary>
+    private static string? KeyName(VirtualKey key) => key switch
+    {
+        VirtualKey.Left => "ArrowLeft",
+        VirtualKey.Right => "ArrowRight",
+        VirtualKey.Up => "ArrowUp",
+        VirtualKey.Down => "ArrowDown",
+        VirtualKey.PageUp => "PageUp",
+        VirtualKey.PageDown => "PageDown",
+        VirtualKey.Home => "Home",
+        VirtualKey.End => "End",
+        VirtualKey.Escape => "Escape",
+        VirtualKey.Space => " ",
+        >= VirtualKey.A and <= VirtualKey.Z => ((char)('a' + (key - VirtualKey.A))).ToString(),
+        >= VirtualKey.Number0 and <= VirtualKey.Number9 => ((char)('0' + (key - VirtualKey.Number0))).ToString(),
+        >= VirtualKey.NumberPad0 and <= VirtualKey.NumberPad9 => ((char)('0' + (key - VirtualKey.NumberPad0))).ToString(),
+        (VirtualKey)188 => ",",
+        (VirtualKey)190 => ".",
+        (VirtualKey)191 => "/",
+        _ => null,
+    };
+
+    // the key as it is held now, not as the window last saw it: after Alt+Tab, Alt's release may have gone elsewhere
+    private static bool IsDown(VirtualKey key) => GetAsyncKeyState((int)key) < 0;
+
+    [LibraryImport("user32.dll")]
+    private static partial short GetAsyncKeyState(int key);
+
+    /// <summary>
+    /// The page takes the focus, so the keys go to it. When the window only just came back to the front, the browser
+    /// may not have it though the window says it does: the focus goes to the bar and back, which hands it on.
+    /// </summary>
+    private void FocusView()
+    {
+        if (_closed || _route.IsDropDownOpen || _view.XamlRoot is not { } root)
+            return;
+        if (ReferenceEquals(FocusManager.GetFocusedElement(root), _view))
+            _route.Focus(FocusState.Programmatic);
+        _view.Focus(FocusState.Programmatic);
+    }
+
+    private void StopLoading()
+    {
+        _loading?.Cancel();
+        _loading?.Dispose();
+        _loading = null;
+    }
+
+    private void ShowBar()
+    {
+        var file = _index < _files.Count ? _files[_index] : null;
+        _window.Title = file?.Name ?? _album ?? "Ferry";
+        _name.Text = file?.Name ?? _album ?? "";
+        _where.Text = string.Join(" · ", new[]
+        {
+            file is not null ? _album : null,
+            _files.Count > 1 ? string.Create(CultureInfo.CurrentCulture, $"{_index + 1} of {_files.Count}") : null,
+            file?.Size is { } size ? Units.Size(size) : null,
+            ThroughServer ? $"through {_app.Queue.ServerDisplay ?? "your server"}" : "straight to this PC",
+        }.OfType<string>());
     }
 
     /// <summary>Show the file at <see cref="_index"/>: what is loading stops, and this one is asked for.</summary>
     private async void Load()
     {
-        _loading?.Cancel();
-        _loading?.Dispose();
+        StopLoading();
         var loading = _loading = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
-        var file = _files[_index];
-        var throughServer = ThroughServer;
-        _window.Title = file.Name;
-        _name.Text = file.Name;
-        _where.Text = string.Join(" · ", new[]
-        {
-            _files.Count > 1 ? string.Create(CultureInfo.CurrentCulture, $"{_index + 1} of {_files.Count}") : null,
-            file.Size is { } size ? Units.Size(size) : null,
-            throughServer ? $"through {_app.Queue.ServerDisplay ?? "your server"}" : "straight to this PC",
-        }.OfType<string>());
-        _previous.IsEnabled = _index > 0;
-        _next.IsEnabled = _index < _files.Count - 1;
+        ShowBar();
         try
         {
             await _ready;
-            Show(Message($"Asking {_app.Browse.SiteName} for it…"));
+            if (_files.Count == 0)
+            {
+                Note($"{_album ?? "This album"} has no videos or pictures to look at here.", busy: false, hint: "← → go on to the albums beside it.");
+                return;
+            }
+            var file = _files[_index];
+            var throughServer = ThroughServer;
+            Note($"Asking {_app.Browse.SiteName} for it…", busy: true);
             var source = await SourceAsync(file, loading.Token);
             var relay = throughServer ? await ServerRelayAsync(source.Url.Host, loading.Token) : _straight ??= new MediaRelay();
             loading.Token.ThrowIfCancellationRequested();
-            var address = relay.Serve(source, again: cancel => FreshSourceAsync(file, cancel));
-            Open(relay.ServePage(source.Kind == FileKind.Video ? Video(address) : Picture(address, file.Name)));
+            var address = AddressOf(relay, file, source);
+            await PageOnAsync(relay, loading.Token);
+            var next = _index + 1 < _files.Count ? _files[_index + 1] : null;
+            Post(new JsonObject
+            {
+                ["t"] = "show",
+                ["kind"] = source.Kind == FileKind.Video ? "video" : "picture",
+                ["src"] = address.AbsoluteUri,
+                ["name"] = file.Name,
+                ["key"] = file.Link.Key,
+                ["index"] = _index,
+                ["count"] = _files.Count,
+                ["album"] = _album,
+                ["prev"] = _index > 0,
+                ["next"] = next is not null,
+                ["nextName"] = next?.Name,
+                ["resume"] = s_positions.TryGetValue(file.Link.Key, out var at) ? at : null,
+            });
+            if (next is not null)
+                _ = AheadAsync(relay, next, loading.Token);
         }
         catch (OperationCanceledException)
         {
@@ -209,16 +476,66 @@ internal sealed class MediaViewer
                 return;
             if (_view.CoreWebView2 is null)
                 _where.Text = e.Message; // the window can't show anything: its bar says why
-            Show(Message(e.Message));
+            Note(e.Message, busy: false, hint: _index + 1 < _files.Count ? "Page Down for the next one, ← → for the albums beside this one." : "← → go on to the albums beside this one.");
         }
     }
 
-    /// <summary>Where the file is: as asked for before while that still works, else from the server.</summary>
+    /// <summary>
+    /// The next one, asked for while this one shows, so going on to it is quick; a picture is read too. What is asked
+    /// for carries on when the window goes on to it.
+    /// </summary>
+    private async Task AheadAsync(MediaRelay relay, BrowsedFile file, CancellationToken cancel)
+    {
+        try
+        {
+            var source = await SourceAsync(file, cancel);
+            if (source.Kind != FileKind.Video && !cancel.IsCancellationRequested)
+                Post(new JsonObject { ["t"] = "preload", ["src"] = AddressOf(relay, file, source).AbsoluteUri });
+        }
+        catch (Exception e) when (e is OperationCanceledException or StageException or HostKeyChangedException)
+        {
+            // asked for again when it is shown
+        }
+    }
+
+    /// <summary>The address the relay has the file at: the same one while it serves it, so what the page read is kept.</summary>
+    private Uri AddressOf(MediaRelay relay, BrowsedFile file, MediaSource source)
+    {
+        if (_addresses.TryGetValue((relay, file.Link.Key), out var known) && relay.Serves(known))
+            return known;
+        var address = relay.Serve(source, again: cancel => FreshSourceAsync(file, cancel));
+        _addresses[(relay, file.Link.Key)] = address;
+        return address;
+    }
+
+    /// <summary>The player page, from <paramref name="relay"/>, open and ready; it is opened when it isn't.</summary>
+    private async Task PageOnAsync(MediaRelay relay, CancellationToken cancel)
+    {
+        if (!ReferenceEquals(_pageRelay, relay) || _pageReady is null)
+        {
+            _pageRelay = relay;
+            _pageReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (_view.CoreWebView2 is { } core)
+            {
+                _expected = relay.ServePage(PlayerHtml).AbsoluteUri;
+                core.Navigate(_expected);
+            }
+        }
+        await _pageReady.Task.WaitAsync(cancel);
+    }
+
+    /// <summary>Where the file is: as asked for before while that still works, else from the server, once at a time.</summary>
     private async Task<MediaSource> SourceAsync(BrowsedFile file, CancellationToken cancel)
     {
-        if (_sources.TryGetValue(file.Link.Key, out var known) && (known.ExpiresAt is not { } expires || expires - Margin > DateTimeOffset.UtcNow))
+        var key = file.Link.Key;
+        if (_sources.TryGetValue(key, out var known) && (known.ExpiresAt is not { } expires || expires - Margin > DateTimeOffset.UtcNow))
             return known;
-        return await FreshSourceAsync(file, cancel);
+        if (!_asking.TryGetValue(key, out var asking))
+        {
+            _asking[key] = asking = FreshSourceAsync(file, _closing.Token);
+            _ = asking.ContinueWith(_ => _window.DispatcherQueue.TryEnqueue(() => _asking.Remove(key)), TaskScheduler.Default);
+        }
+        return await asking.WaitAsync(cancel);
     }
 
     private async Task<MediaSource> FreshSourceAsync(BrowsedFile file, CancellationToken cancel)
@@ -259,73 +576,41 @@ internal sealed class MediaViewer
         }
     }
 
-    /// <summary>One of Ferry's notes in the window: loading, or what went wrong.</summary>
-    private void Show(string html)
-    {
-        if (_view.CoreWebView2 is { } core)
-            core.NavigateToString(html);
-    }
+    private void Post(JsonObject message) => _view.CoreWebView2?.PostWebMessageAsJson(message.ToJsonString());
 
-    /// <summary>The page with the file on it, from the relay that has the file.</summary>
-    private void Open(Uri page)
+    private void Osd(string text) => Post(new JsonObject { ["t"] = "osd", ["text"] = text });
+
+    /// <summary>
+    /// One of Ferry's notes in the window: loading, or what went wrong. The player page shows it when it is open;
+    /// else a page of its own does, with the same keys.
+    /// </summary>
+    private void Note(string text, bool busy, string? hint = null)
     {
         if (_view.CoreWebView2 is not { } core)
             return;
-        _expected = page.AbsoluteUri;
-        core.Navigate(_expected);
+        var note = new JsonObject { ["t"] = "note", ["text"] = text, ["busy"] = busy, ["hint"] = hint };
+        if (_pageReady is { Task.IsCompletedSuccessfully: true })
+        {
+            Post(note);
+            return;
+        }
+        (_pageRelay, _pageReady, _expected) = (null, null, null);
+        core.NavigateToString(PlayerHtml.Replace("/*init*/null", note.ToJsonString(), StringComparison.Ordinal));
     }
 
-    private static string Video(Uri address) => Page(
-        $"<video id=\"m\" src=\"{Attribute(address)}\" controls autoplay playsinline></video>",
-        "This video can't be played here: its format isn't one this window plays, or the site wouldn't send it. Download it instead.",
-        arrowsMove: false);
-
-    private static string Picture(Uri address, string name) => Page(
-        $"<img id=\"m\" src=\"{Attribute(address)}\" alt=\"{WebUtility.HtmlEncode(name)}\">",
-        "This picture can't be shown here: its format isn't one this window shows, or the site wouldn't send it. Download it instead.",
-        arrowsMove: true);
-
-    private static string Message(string text) => Page($"<div class=\"m\">{WebUtility.HtmlEncode(text)}</div>", "", arrowsMove: true);
-
-    private static string Attribute(Uri address) => WebUtility.HtmlEncode(address.AbsoluteUri);
-
-    /// <summary>
-    /// The page the window shows. Its keys come to the window: Page Up and Page Down, and the arrows too unless a video
-    /// has them for skipping through it, go to the one before or after; Escape closes.
-    /// </summary>
-    private static string Page(string body, string failed, bool arrowsMove) => $$"""
-        <!doctype html>
-        <html><head><meta charset="utf-8">
-        <style>
-        html,body{margin:0;height:100%;background:#0b0d10;color:#c9d1d9;font:14px "Segoe UI",sans-serif;overflow:hidden}
-        body{display:flex;align-items:center;justify-content:center}
-        video{width:100%;height:100%;background:#000}
-        img{max-width:100%;max-height:100%;object-fit:contain}
-        .m{max-width:460px;text-align:center;line-height:1.5;padding:24px}
-        </style></head>
-        <body>{{body}}
-        <script>
-        const send = m => window.chrome.webview.postMessage(m);
-        const media = document.getElementById("m");
-        if (media) media.addEventListener("error", () => {
-          const note = document.createElement("div");
-          note.className = "m";
-          note.textContent = "{{System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(failed)}}";
-          media.replaceWith(note);
-        });
-        document.addEventListener("keydown", e => {
-          const arrows = {{(arrowsMove ? "true" : "false")}};
-          if (e.key === "PageUp" || (arrows && e.key === "ArrowLeft")) { send("previous"); e.preventDefault(); }
-          else if (e.key === "PageDown" || (arrows && e.key === "ArrowRight")) { send("next"); e.preventDefault(); }
-          else if (e.key === "Escape") send("close");
-        });
-        </script></body></html>
-        """;
+    private void Close()
+    {
+        if (!_closed)
+            _window.Close();
+    }
 
     private async Task CloseAsync()
     {
+        _closed = true;
         if (s_open == this)
             s_open = null;
+        if (s_prefs != _prefsAtStart)
+            _app.SetState(PrefsState, s_prefs);
         await _closing.CancelAsync();
         _loading?.Dispose();
         _view.Close();

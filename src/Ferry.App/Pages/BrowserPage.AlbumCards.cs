@@ -246,6 +246,26 @@ public sealed partial class BrowserPage
         return true;
     }
 
+    /// <summary>
+    /// The viewer's Left or Right: the album before or after, as StepAlbum, which hands it to the viewer once it is read
+    /// (<see cref="MediaViewer.AlbumOpened"/>).
+    /// </summary>
+    /// <returns>null when it goes there; else why it can't</returns>
+    private string? StepAlbumForViewer(int by)
+    {
+        if (_openCard is not { } card || !IsOpen)
+            return "This album wasn't opened from the albums, so there are none beside it to go to.";
+        var index = _shownAlbums.IndexOf(card);
+        if (index < 0)
+            return "The albums were read again since this one was opened: open one from them to go on from there.";
+        if (index + by < 0)
+            return "This is the first album.";
+        if (index + by >= _shownAlbums.Count)
+            return "This is the last album.";
+        OpenCard(_shownAlbums[index + by], by);
+        return null;
+    }
+
     private void OnDownloadAlbumCard(object sender, RoutedEventArgs e)
     {
         if (CardOf(sender) is { } card)

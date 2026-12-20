@@ -88,6 +88,14 @@ public sealed class MediaRelay : IAsyncDisposable
     }
 
     /// <summary>
+    /// Whether <paramref name="address"/>, from <see cref="Serve"/>, is still served: only so many are kept, and the
+    /// oldest go.
+    /// </summary>
+    public bool Serves(Uri address) =>
+        address.IsLoopback && address.Port == Port && address.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is [var secret, ..]
+        && _files.ContainsKey(secret);
+
+    /// <summary>
     /// The address of a page that shows what <see cref="Serve"/> handed over: from here too, so that the window reads
     /// the file from the page's own site, as any browser lets a page do.
     /// </summary>

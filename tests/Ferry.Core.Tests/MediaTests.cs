@@ -102,6 +102,21 @@ public sealed class MediaTests
     }
 
     [Fact]
+    public async Task AnAddressIsServedUntilTheOldestGo()
+    {
+        await using var relay = new MediaRelay();
+        await using var other = new MediaRelay();
+        MediaSource Clip(int n) => new($"clip{n}.mp4", FileKind.Video, new Uri($"https://cdn.site.test/clip{n}.mp4"), null, "Agent/1", null, null);
+        var first = relay.Serve(Clip(0));
+        Assert.True(relay.Serves(first));
+        Assert.False(other.Serves(first)); // another relay's
+        Assert.False(relay.Serves(new Uri($"http://127.0.0.1:{relay.Port}/0123456789abcdef0123456789abcdef/clip0.mp4")));
+        for (var n = 1; n <= 64; n++)
+            relay.Serve(Clip(n));
+        Assert.False(relay.Serves(first));
+    }
+
+    [Fact]
     public async Task ThePageIsServedFromTheRelayWithItsOwnRules()
     {
         await using var relay = new MediaRelay();

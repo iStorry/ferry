@@ -181,6 +181,7 @@ public sealed partial class BrowserPage : Page
             var page = await _app.Browse.OpenAsync(link, reading.Token, fresh: watched);
             _pageName = title;
             Show(page, cover);
+            MediaViewer.AlbumOpened(Viewable(), title ?? page.Title);
             if (watched)
                 await WithWatcherAsync(watcher => watcher.MarkSeenAsync(page));
         }
@@ -217,6 +218,7 @@ public sealed partial class BrowserPage : Page
     /// </summary>
     private void ShowNotRead(PageLink link, string why)
     {
+        MediaViewer.AlbumNotRead(_openCard?.Title, why);
         if (_openCard is { } card)
         {
             _notRead = true;

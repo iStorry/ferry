@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+The window that plays videos and shows pictures from the Browser goes through albums, and plays one after another.
+
+- Left and Right go to the album before or after, as they do on the Browser page, wherever the focus is in the window,
+  and after Alt+Tab too. Page Up and Page Down (or P and N) go to the video or picture before or after in the album.
+  Its bar's buttons go to the albums beside it.
+- The window keeps its page open from file to file and album to album: the next one shows in place, and full screen,
+  the volume and the speed stay as they are.
+- Its own controls: play and pause, a bar to skip along with the time under the pointer and what has been read, the
+  one before and after, volume, speed (0.25× to 3×), play again and again, picture in picture and full screen.
+- Autoplay: at the end of a video the next one plays after five seconds, with a card to play it now or stay. At the
+  end of an album a card offers the next album.
+- A video opened again carries on where it was left, while Ferry runs. The volume, speed, autoplay and repeat are kept
+  for next time.
+- Pictures: a slideshow (S), and actual size (Z, or a click), moved about by dragging.
+- Keys: Space or K to play or pause, J and L to skip 10 seconds, Shift with Left or Right 5 seconds, 0 to 9 for that
+  tenth of the video, Up and Down for the volume, M to mute, < and > for the speed, F for full screen, I for picture in
+  picture, A for autoplay, R to repeat, ? for all of them. Escape leaves full screen, else closes.
+- The next video or picture is asked for while one shows, and a picture is read ahead, so going on is quicker.
+
 ## 0.0.5 (pre-release)
 
 On the Browser page, videos and pictures can be watched and looked at without downloading them.

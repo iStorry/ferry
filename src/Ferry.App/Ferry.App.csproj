@@ -26,6 +26,8 @@
 
   <ItemGroup>
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the viewer's page (MediaViewer) -->
+    <EmbeddedResource Include="Services\MediaPlayer.html" LogicalName="Ferry.App.MediaPlayer.html" />
   </ItemGroup>
 
   <ItemGroup>

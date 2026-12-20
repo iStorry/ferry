@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<!--
+  The viewer's page (MediaViewer). It stays open while the window goes from file to file and album to album: Ferry posts
+  each one to it ({t:"show"}), so a video in full screen stays there, and nothing flashes between them. What it can't do
+  itself it posts back: the file or album before or after, closing, and what it remembers (volume, speed, where each
+  video was left).
+-->
+<style>
+:root{--fg:#e8edf2;--dim:rgba(232,237,242,.66);--accent:#4cc2ff;--panel:rgba(24,26,31,.9);--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--fg);font:13px "Segoe UI Variable Text","Segoe UI",sans-serif;overflow:hidden;user-select:none}
+.i{font-family:"Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal;font-size:16px;line-height:1}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+#stage.idle,#stage.idle *{cursor:none!important}
+video{width:100%;height:100%;background:#000;display:none;outline:0}
+#pic{position:absolute;inset:0;display:none;align-items:center;justify-content:center;overflow:hidden}
+#pic img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;-webkit-user-drag:none}
+#pic.zoomed{overflow:auto;scrollbar-width:none}
+#pic.zoomed img{max-width:none;max-height:none;margin:auto;flex:none;cursor:grab}
+#pic.zoomed.panning img{cursor:grabbing}
+.video #v{display:block}.picture #pic{display:flex}
+.video .forpic,.picture .forvideo{display:none!important}
+
+/* notes: loading, or what went wrong */
+#note{position:absolute;inset:0;display:none;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:#0b0d10;padding:24px}
+#note.on{display:flex}
+#noteText{max-width:480px;text-align:center;line-height:1.55;color:var(--dim)}
+#note .hint{font-size:12px;color:rgba(232,237,242,.45)}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:var(--accent);animation:r .8s linear infinite}
+#note:not(.busy) .spin{display:none}
+#buffering{position:absolute;display:none;pointer-events:none}
+#buffering.on{display:block}
+@keyframes r{to{transform:rotate(360deg)}}
+
+/* the controls along the bottom, and what sits over the picture */
+#bar{position:absolute;left:0;right:0;bottom:0;padding:40px 14px 8px;background:linear-gradient(transparent,rgba(0,0,0,.55) 45%,rgba(0,0,0,.8));transition:opacity .25s}
+#top{position:absolute;left:0;right:0;top:0;padding:14px 18px 40px;background:linear-gradient(rgba(0,0,0,.75),transparent);display:none;transition:opacity .25s}
+.full #top{display:block}
+#top .album{font-size:12px;color:var(--dim)}#top .name{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.edge{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:88px;border:0;border-radius:10px;background:rgba(0,0,0,.35);color:var(--fg);display:grid;place-items:center;cursor:pointer;transition:opacity .25s,background .15s}
+.edge:hover{background:rgba(0,0,0,.6)}.edge .i{font-size:22px}
+#ePrev{left:14px}#eNext{right:14px}
+.edge[hidden]{display:none}
+.idle #bar,.idle #top,.idle .edge{opacity:0;pointer-events:none}
+.row{display:flex;align-items:center;gap:2px}
+.row .grow{flex:1}
+.b{background:none;border:0;color:var(--fg);min-width:36px;height:36px;padding:0 8px;border-radius:6px;display:inline-grid;place-items:center;cursor:pointer;font:inherit}
+.b:hover{background:rgba(255,255,255,.12)}
+.b:disabled{opacity:.3;cursor:default;background:none}
+.b.on{color:var(--accent)}
+.b.big .i{font-size:20px}
+.txt{font-variant-numeric:tabular-nums;color:var(--dim);padding:0 8px;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px}
+.pill .sw{width:26px;height:14px;border-radius:7px;background:rgba(255,255,255,.28);position:relative;transition:background .15s}
+.pill .sw::after{content:"";position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .15s}
+.pill.on{color:var(--fg)}.pill.on .sw{background:var(--accent)}.pill.on .sw::after{left:14px}
+#vol{width:84px;accent-color:var(--accent);cursor:pointer}
+#seek{position:relative;height:18px;margin:0 4px 2px;cursor:pointer;display:flex;align-items:center;touch-action:none}
+#seek .track{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(255,255,255,.22);transition:height .12s;overflow:hidden}
+#seek:hover .track,#seek.drag .track{height:6px}
+#buf,#played{position:absolute;left:0;top:0;bottom:0;width:0}
+#buf{background:rgba(255,255,255,.3)}#played{background:var(--accent)}
+#hover{position:absolute;top:0;bottom:0;left:0;width:0;background:rgba(255,255,255,.18);display:none}
+#seek:hover #hover{display:block}
+#knob{position:absolute;width:13px;height:13px;border-radius:50%;background:var(--accent);transform:translateX(-50%) scale(0);transition:transform .12s;left:0}
+#seek:hover #knob,#seek.drag #knob{transform:translateX(-50%) scale(1)}
+#tip{position:absolute;bottom:20px;transform:translateX(-50%);background:var(--panel);padding:3px 7px;border-radius:5px;font-variant-numeric:tabular-nums;display:none;white-space:nowrap}
+#seek:hover #tip,#seek.drag #tip{display:block}
+
+/* a word about what a key did, a flash of play or pause, and the cards at the end of a video */
+#osd{position:absolute;top:22px;left:50%;transform:translateX(-50%);background:var(--panel);padding:7px 14px;border-radius:18px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#osd.on{opacity:1}
+#flash{position:absolute;width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.5);display:grid;place-items:center;opacity:0;pointer-events:none}
+#flash .i{font-size:28px}
+#flash.go{animation:f .55s ease-out}
+@keyframes f{0%{opacity:1;transform:scale(.8)}100%{opacity:0;transform:scale(1.35)}}
+.card{position:absolute;right:22px;bottom:96px;width:320px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:none;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.card.on{display:block}
+.card .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+.card .nm{font-size:14px;font-weight:600;margin:4px 0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .acts{display:flex;gap:8px}
+.card button{flex:1;height:32px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--fg);font:inherit;cursor:pointer}
+.card button.main{background:var(--accent);border-color:var(--accent);color:#00131f;font-weight:600}
+.card button:hover{filter:brightness(1.12)}
+.card .cd{height:3px;background:rgba(255,255,255,.15);border-radius:2px;margin-top:12px;overflow:hidden}
+.card .cd div{height:100%;width:100%;background:var(--accent);transform-origin:left}
+.menu{position:absolute;bottom:52px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;display:none;min-width:96px}
+.menu.on{display:block}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--fg);padding:6px 12px;border-radius:5px;font:inherit;cursor:pointer}
+.menu button:hover{background:rgba(255,255,255,.1)}.menu button.on{color:var(--accent)}
+#help{position:absolute;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center}
+#help.on{display:flex}
+#help .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 26px;max-height:90%;overflow:auto}
+#help h2{font-size:15px;margin:0 0 12px}
+#help table{border-collapse:collapse}
+#help td{padding:4px 18px 4px 0;vertical-align:top}
+#help td:first-child{white-space:nowrap}
+kbd{font:12px "Segoe UI",sans-serif;background:rgba(255,255,255,.1);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 6px;margin-right:3px}
+</style></head>
+<body>
+<div id="stage">
+  <video id="v" playsinline preload="auto"></video>
+  <div id="pic"><img id="img" alt=""></div>
+  <div id="buffering" class="spin"></div>
+  <div id="flash"><i class="i" id="flashIcon"></i></div>
+  <button class="edge" id="ePrev" title="The one before (Page Up)" tabindex="-1"><i class="i">&#xE76B;</i></button>
+  <button class="edge" id="eNext" title="The one after (Page Down)" tabindex="-1"><i class="i">&#xE76C;</i></button>
+  <div id="top"><div class="album" id="tAlbum"></div><div class="name" id="tName"></div></div>
+  <div id="osd"></div>
+
+  <div class="card" id="upnext">
+    <div class="lbl" id="cLabel">Up next</div>
+    <div class="nm" id="cName"></div>
+    <div class="acts"><button id="cMain" class="main" tabindex="-1">Play now</button><button id="cOther" tabindex="-1">Cancel</button></div>
+    <div class="cd" id="cd"><div id="cdBar"></div></div>
+  </div>
+
+  <div id="bar">
+    <div id="seek" class="forvideo"><div class="track"><div id="buf"></div><div id="hover"></div><div id="played"></div></div><div id="knob"></div><div id="tip"></div></div>
+    <div class="row">
+      <button class="b" id="prev" title="The one before (Page Up)" tabindex="-1"><i class="i">&#xE892;</i></button>
+      <button class="b big forvideo" id="play" title="Play (Space)" tabindex="-1"><i class="i" id="playIcon">&#xE768;</i></button>
+      <button class="b" id="next" title="The one after (Page Down)" tabindex="-1"><i class="i">&#xE893;</i></button>
+      <button class="b forvideo" id="mute" title="Mute (M)" tabindex="-1"><i class="i" id="muteIcon">&#xE767;</i></button>
+      <input type="range" id="vol" class="forvideo" min="0" max="1" step="0.01" value="1" tabindex="-1" title="Volume (Up, Down)">
+      <span class="txt forvideo" id="time">0:00 / 0:00</span>
+      <span class="txt" id="count"></span>
+      <span class="grow"></span>
+      <button class="b forvideo" id="rate" title="Speed (&lt; &gt;)" tabindex="-1">1×</button>
+      <button class="b pill" id="auto" title="Go on to the next one by itself (A)" tabindex="-1"><span class="sw"></span>Autoplay</button>
+      <button class="b forvideo" id="loop" title="Play this one again and again (R)" tabindex="-1"><i class="i">&#xE8ED;</i></button>
+      <button class="b forpic" id="slide" title="Slideshow (S)" tabindex="-1"><i class="i">&#xE786;</i></button>
+      <button class="b forpic" id="zoom" title="Actual size (Z, or click the picture)" tabindex="-1"><i class="i">&#xE8A3;</i></button>
+      <button class="b forvideo" id="pip" title="Picture in picture (I)" tabindex="-1"><i class="i">&#xE8A7;</i></button>
+      <button class="b" id="helpBtn" title="Keys (?)" tabindex="-1"><i class="i">&#xE897;</i></button>
+      <button class="b" id="fs" title="Full screen (F, or double-click)" tabindex="-1"><i class="i" id="fsIcon">&#xE740;</i></button>
+    </div>
+    <div class="menu" id="rates"></div>
+  </div>
+
+  <div id="note" class="busy"><div class="spin"></div><div id="noteText"></div><div class="hint" id="noteHint"></div></div>
+
+  <div id="help"><div class="box">
+    <h2>Keys</h2>
+    <table>
+      <tr><td><kbd>←</kbd><kbd>→</kbd></td><td>The album before or after</td></tr>
+      <tr><td><kbd>Page Up</kbd><kbd>Page Down</kbd> or <kbd>P</kbd><kbd>N</kbd></td><td>The video or picture before or after</td></tr>
+      <tr><td><kbd>Space</kbd> or <kbd>K</kbd></td><td>Play or pause (on a picture: the next one)</td></tr>
+      <tr><td><kbd>J</kbd><kbd>L</kbd></td><td>Back or on 10 seconds</td></tr>
+      <tr><td><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd></td><td>Back or on 5 seconds</td></tr>
+      <tr><td><kbd>0</kbd>–<kbd>9</kbd>, <kbd>Home</kbd><kbd>End</kbd></td><td>To that tenth of the video, the start, the end</td></tr>
+      <tr><td><kbd>↑</kbd><kbd>↓</kbd>, <kbd>M</kbd></td><td>Volume, mute</td></tr>
+      <tr><td><kbd>&lt;</kbd><kbd>&gt;</kbd></td><td>Slower, faster</td></tr>
+      <tr><td><kbd>A</kbd>, <kbd>R</kbd></td><td>Autoplay, play again and again</td></tr>
+      <tr><td><kbd>S</kbd>, <kbd>Z</kbd></td><td>Slideshow, actual size (pictures)</td></tr>
+      <tr><td><kbd>F</kbd>, <kbd>I</kbd></td><td>Full screen, picture in picture</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Out of full screen, else close</td></tr>
+    </table>
+  </div></div>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const web = window.chrome && window.chrome.webview;
+const send = m => { if (web) web.postMessage(m); };
+const stage = $("stage"), v = $("v"), pic = $("pic"), img = $("img");
+const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3];
+const SLIDE_MS = 5000, UPNEXT_MS = 5000, IDLE_MS = 2500;
+
+let prefs = { volume: 1, muted: false, rate: 1, autoNext: true, loop: false };
+let cur = null;           // what is shown: {kind, src, name, key, index, count, album, prev, next, nextName, resume}
+let slideshow = false, slideTimer = 0, upTimer = 0, idleTimer = 0, osdTimer = 0, posTimer = 0, prefsTimer = 0;
+let card = null;          // the card shown at the end of a video: "upnext" or "end"
+let lastKey = { key: "", at: 0 }, fullLeft = 0, overBar = false, preloaded = null;
+
+function fmt(s) {
+  if (!isFinite(s)) return "0:00";
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`;
+}
+const isVideo = () => cur && cur.kind === "video";
+const isPicture = () => cur && cur.kind === "picture";
+
+// ---- what Ferry sends
+if (web) web.addEventListener("message", e => receive(e.data));
+function receive(m) {
+  if (!m || typeof m !== "object") return;
+  switch (m.t) {
+    case "show": show(m); break;
+    case "note": note(m.text, m.busy, m.hint); break;
+    case "prefs": applyPrefs(m); break;
+    case "osd": osd(m.text); break;
+    case "key": onKey(m, true); break;
+    case "preload": preloaded = new Image(); preloaded.src = m.src; break;
+  }
+}
+
+function show(m) {
+  savePos();
+  hideCard();
+  unzoom();
+  cur = m;
+  note(null);
+  stage.classList.toggle("video", m.kind === "video");
+  stage.classList.toggle("picture", m.kind === "picture");
+  $("tAlbum").textContent = [m.album, m.count > 1 ? `${m.index + 1} of ${m.count}` : ""].filter(Boolean).join(" · ");
+  $("tName").textContent = m.name;
+  $("count").textContent = m.count > 1 ? `${m.index + 1} / ${m.count}` : "";
+  $("prev").disabled = !m.prev; $("next").disabled = !m.next;
+  $("ePrev").hidden = !m.prev; $("eNext").hidden = !m.next;
+  if (m.kind === "video") {
+    img.removeAttribute("src");
+    v.src = m.src;
+    v.defaultPlaybackRate = v.playbackRate = prefs.rate;
+    v.loop = prefs.loop;
+    v.play().catch(() => {});
+  } else {
+    clearVideo();
+    img.src = m.src;
+    armSlide();
+  }
+  showProgress();
+  wake();
+}
+
+function clearVideo() {
+  if (!v.getAttribute("src")) return;
+  v.pause();
+  v.removeAttribute("src");
+  v.load();
+  $("buffering").classList.remove("on");
+}
+
+// a note over everything: what is being asked for, or what went wrong; null takes it away
+function note(text, busy, hint) {
+  const n = $("note");
+  if (text == null) { n.classList.remove("on"); return; }
+  savePos();
+  hideCard();
+  clearTimeout(slideTimer);
+  clearVideo();
+  $("noteText").textContent = text;
+  $("noteHint").textContent = hint || "";
+  n.classList.toggle("busy", !!busy);
+  n.classList.add("on");
+  stage.classList.remove("idle");
+}
+
+function failed(what) {
+  note(what === "video"
+    ? "This video can't be played here: its format isn't one this window plays, or the site wouldn't send it. Download it instead."
+    : "This picture can't be shown here: its format isn't one this window shows, or the site wouldn't send it. Download it instead.",
+    false, cur && cur.next ? "Page Down for the next one, ← → for the albums beside this one." : "← → for the albums beside this one.");
+}
+v.addEventListener("error", () => { if (isVideo() && v.getAttribute("src")) failed("video"); });
+img.addEventListener("error", () => { if (isPicture() && img.getAttribute("src")) failed("picture"); });
+
+// ---- what is remembered
+function applyPrefs(m) {
+  for (const k of Object.keys(prefs)) if (typeof m[k] === typeof prefs[k]) prefs[k] = m[k];
+  if (!RATES.includes(prefs.rate)) prefs.rate = 1;
+  prefs.volume = Math.min(1, Math.max(0, prefs.volume));
+  v.volume = prefs.volume; v.muted = prefs.muted;
+  v.defaultPlaybackRate = v.playbackRate = prefs.rate;
+  v.loop = prefs.loop;
+  showPrefs();
+}
+function showPrefs() {
+  $("vol").value = prefs.muted ? 0 : prefs.volume;
+  $("muteIcon").innerHTML = prefs.muted || prefs.volume === 0 ? "&#xE74F;" : prefs.volume < 0.34 ? "&#xE993;" : prefs.volume < 0.67 ? "&#xE994;" : "&#xE767;";
+  $("rate").textContent = prefs.rate + "×";
+  $("auto").classList.toggle("on", prefs.autoNext);
+  $("loop").classList.toggle("on", prefs.loop);
+  $("slide").classList.toggle("on", slideshow);
+}
+function savePrefs() {
+  showPrefs();
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(() => send(Object.assign({ t: "prefs" }, prefs)), 400);
+}
+
+// where a video was left, so it carries on from there when it is opened again
+function savePos(done) {
+  if (!isVideo() || !isFinite(v.duration) || !v.getAttribute("src")) return;
+  send({ t: "pos", key: cur.key, at: done ? v.duration : v.currentTime, duration: v.duration });
+}
+
+// ---- playing
+function togglePlay() {
+  if (!isVideo()) return;
+  hideCard();
+  if (v.paused || v.ended) v.play().catch(() => {}); else v.pause();
+}
+function flash(glyph) {
+  const f = $("flash");
+  $("flashIcon").innerHTML = glyph;
+  f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+}
+v.addEventListener("play", () => { $("playIcon").innerHTML = "&#xE769;"; $("play").title = "Pause (Space)"; flash("&#xE768;"); wake(); });
+v.addEventListener("pause", () => { $("playIcon").innerHTML = "&#xE768;"; $("play").title = "Play (Space)"; if (!v.ended) flash("&#xE769;"); savePos(); wake(); });
+v.addEventListener("waiting", () => $("buffering").classList.add("on"));
+for (const ev of ["playing", "canplay", "seeked", "emptied"]) v.addEventListener(ev, () => $("buffering").classList.remove("on"));
+v.addEventListener("loadedmetadata", () => {
+  if (isVideo() && cur.resume && cur.resume < v.duration - 5) {
+    v.currentTime = cur.resume;
+    osd(`Carried on from ${fmt(cur.resume)} · Home starts it over`);
+  }
+  showProgress();
+});
+v.addEventListener("timeupdate", () => {
+  showProgress();
+  if (!posTimer) posTimer = setTimeout(() => { posTimer = 0; savePos(); }, 5000);
+});
+v.addEventListener("progress", showProgress);
+v.addEventListener("ended", () => {
+  savePos(true);
+  if (cur && cur.next && (prefs.autoNext || slideshow)) upNext(); else endCard();
+});
+
+function seekBy(s) {
+  if (!isVideo() || !isFinite(v.duration)) return;
+  v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + s));
+  osd(`${s > 0 ? "+" : "−"}${Math.abs(s)} s · ${fmt(v.currentTime)}`);
+  hideCard();
+}
+function seekTo(f) {
+  if (!isVideo() || !isFinite(v.duration)) return;
+  v.currentTime = f * v.duration;
+  hideCard();
+}
+function setVolume(x) {
+  prefs.volume = Math.round(Math.min(1, Math.max(0, x)) * 100) / 100;
+  prefs.muted = prefs.volume === 0;
+  v.volume = prefs.volume; v.muted = prefs.muted;
+  osd(`Volume ${Math.round(prefs.volume * 100)}%`);
+  savePrefs();
+}
+function toggleMute() {
+  prefs.muted = !prefs.muted;
+  if (!prefs.muted && prefs.volume === 0) prefs.volume = 0.5;
+  v.muted = prefs.muted; v.volume = prefs.volume;
+  osd(prefs.muted ? "Muted" : `Volume ${Math.round(prefs.volume * 100)}%`);
+  savePrefs();
+}
+function setRate(r) {
+  prefs.rate = r;
+  v.defaultPlaybackRate = v.playbackRate = r;
+  osd(`Speed ${r}×`);
+  savePrefs();
+}
+function stepRate(by) {
+  const at = RATES.indexOf(prefs.rate);
+  const to = RATES[Math.min(RATES.length - 1, Math.max(0, (at < 0 ? 3 : at) + by))];
+  setRate(to);
+}
+function toggleAuto() { prefs.autoNext = !prefs.autoNext; osd(prefs.autoNext ? "Autoplay on" : "Autoplay off"); savePrefs(); }
+function toggleLoop() { prefs.loop = !prefs.loop; v.loop = prefs.loop; osd(prefs.loop ? "Plays again and again" : "Plays once"); savePrefs(); }
+function toggleFull() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+document.addEventListener("fullscreenchange", () => {
+  const full = !!document.fullscreenElement;
+  if (!full) fullLeft = performance.now();
+  document.body.classList.toggle("full", full);
+  $("fsIcon").innerHTML = full ? "&#xE73F;" : "&#xE740;";
+  $("fs").title = full ? "Leave full screen (F, Esc)" : "Full screen (F, or double-click)";
+});
+async function togglePip() {
+  if (!isVideo() || !document.pictureInPictureEnabled) return;
+  try {
+    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+    else await v.requestPictureInPicture();
+  } catch { /* not for this video */ }
+}
+if (!document.pictureInPictureEnabled) $("pip").style.display = "none";
+
+function showProgress() {
+  const d = v.duration, t = v.currentTime;
+  $("time").textContent = `${fmt(t)} / ${fmt(d)}`;
+  const f = isFinite(d) && d > 0 ? t / d : 0;
+  $("played").style.width = $("knob").style.left = (f * 100) + "%";
+  let end = 0;
+  for (let k = 0; k < v.buffered.length; k++)
+    if (v.buffered.start(k) <= t + 0.5) end = Math.max(end, v.buffered.end(k));
+  $("buf").style.width = (isFinite(d) && d > 0 ? end / d * 100 : 0) + "%";
+}
+
+// the seek bar: click or drag along it, with the time under the pointer
+const seek = $("seek");
+let scrubbing = false;
+const fracAt = e => { const r = seek.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+seek.addEventListener("pointerdown", e => { if (e.button !== 0) return; seek.setPointerCapture(e.pointerId); scrubbing = true; seek.classList.add("drag"); seekTo(fracAt(e)); showProgress(); });
+seek.addEventListener("pointermove", e => {
+  const f = fracAt(e);
+  $("tip").style.left = $("hover").style.width = (f * 100) + "%";
+  $("tip").textContent = fmt(f * v.duration);
+  if (scrubbing) { seekTo(f); showProgress(); }
+});
+const endScrub = () => { scrubbing = false; seek.classList.remove("drag"); };
+seek.addEventListener("pointerup", endScrub);
+seek.addEventListener("pointercancel", endScrub);
+
+// ---- the cards at the end of a video
+function upNext() {
+  showCard("upnext", "Up next", cur.nextName, "Play now", "Cancel");
+  const bar = $("cdBar");
+  bar.style.transition = "none"; bar.style.transform = "scaleX(1)"; void bar.offsetWidth;
+  bar.style.transition = `transform ${UPNEXT_MS}ms linear`; bar.style.transform = "scaleX(0)";
+  upTimer = setTimeout(() => { hideCard(); send({ t: "file", by: 1 }); }, UPNEXT_MS);
+}
+function endCard() {
+  if (cur && cur.next) showCard("next", "Finished", cur.nextName, "Play next", "Play again");
+  else showCard("end", "End of the album", cur && cur.album ? cur.album : "", "Next album", "Play again");
+  $("cd").style.display = "none";
+}
+function showCard(kind, label, name, main, other) {
+  card = kind;
+  $("cLabel").textContent = label; $("cName").textContent = name || "";
+  $("cMain").textContent = main; $("cOther").textContent = other;
+  $("cd").style.display = "";
+  $("upnext").classList.add("on");
+  wake();
+}
+function hideCard() {
+  clearTimeout(upTimer);
+  card = null;
+  $("upnext").classList.remove("on");
+}
+$("cMain").addEventListener("click", () => {
+  const was = card;
+  hideCard();
+  send(was === "end" ? { t: "album", by: 1 } : { t: "file", by: 1 });
+});
+$("cOther").addEventListener("click", () => {
+  const was = card;
+  hideCard();
+  if (was !== "upnext") { v.currentTime = 0; v.play().catch(() => {}); }
+});
+
+// ---- pictures: a slideshow, and actual size, moved about by dragging
+function armSlide() {
+  clearTimeout(slideTimer);
+  if (slideshow && isPicture() && cur.next) slideTimer = setTimeout(() => send({ t: "file", by: 1 }), SLIDE_MS);
+}
+function toggleSlide() {
+  slideshow = !slideshow;
+  osd(slideshow ? "Slideshow on" : "Slideshow off");
+  showPrefs();
+  armSlide();
+}
+let zoomed = false, pan = null;
+function unzoom() { zoomed = false; pic.classList.remove("zoomed"); img.style.width = ""; $("zoom").classList.remove("on"); }
+function zoomAt(fx, fy) {
+  if (!isPicture()) return;
+  if (zoomed) { unzoom(); return; }
+  const fitted = img.getBoundingClientRect().width;
+  zoomed = true;
+  img.style.width = Math.max(img.naturalWidth, fitted * 2) + "px";
+  pic.classList.add("zoomed");
+  $("zoom").classList.add("on");
+  requestAnimationFrame(() => {
+    pic.scrollLeft = (pic.scrollWidth - pic.clientWidth) * fx;
+    pic.scrollTop = (pic.scrollHeight - pic.clientHeight) * fy;
+  });
+}
+img.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  img.setPointerCapture(e.pointerId);
+  pan = { x: e.clientX, y: e.clientY, l: pic.scrollLeft, t: pic.scrollTop, moved: false };
+});
+img.addEventListener("pointermove", e => {
+  if (!pan) return;
+  const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+  if (Math.abs(dx) + Math.abs(dy) > 4) pan.moved = true;
+  if (zoomed && pan.moved) { pic.classList.add("panning"); pic.scrollLeft = pan.l - dx; pic.scrollTop = pan.t - dy; }
+});
+img.addEventListener("pointerup", e => {
+  const was = pan; pan = null; pic.classList.remove("panning");
+  if (!was || was.moved) return;
+  const r = img.getBoundingClientRect();
+  zoomAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+});
+
+// ---- the controls come with the pointer and go when it rests, while something plays
+function wake() {
+  stage.classList.remove("idle");
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    const busy = overBar || card || $("rates").classList.contains("on") || $("help").classList.contains("on") || $("note").classList.contains("on");
+    if (!busy && (isPicture() || (isVideo() && !v.paused))) stage.classList.add("idle");
+  }, IDLE_MS);
+}
+document.addEventListener("pointermove", wake);
+$("bar").addEventListener("pointerenter", () => { overBar = true; wake(); });
+$("bar").addEventListener("pointerleave", () => { overBar = false; wake(); });
+
+function osd(text) {
+  const o = $("osd");
+  o.textContent = text;
+  o.classList.add("on");
+  clearTimeout(osdTimer);
+  osdTimer = setTimeout(() => o.classList.remove("on"), 1300);
+}
+
+// a click on the video plays or pauses it, two make it full screen
+let clickTimer = 0;
+v.addEventListener("click", () => { clearTimeout(clickTimer); clickTimer = setTimeout(togglePlay, 220); });
+v.addEventListener("dblclick", () => { clearTimeout(clickTimer); toggleFull(); });
+pic.addEventListener("dblclick", e => { if (e.target === pic) toggleFull(); });
+
+// buttons don't take the focus, so the keys keep working as they were
+document.addEventListener("mousedown", e => { if (e.target.closest("button,input")) e.preventDefault(); });
+const on = (id, f) => $(id).addEventListener("click", f);
+on("prev", () => send({ t: "file", by: -1 })); on("ePrev", () => send({ t: "file", by: -1 }));
+on("next", () => send({ t: "file", by: 1 })); on("eNext", () => send({ t: "file", by: 1 }));
+on("play", togglePlay); on("mute", toggleMute); on("auto", toggleAuto); on("loop", toggleLoop);
+on("slide", toggleSlide); on("zoom", () => zoomAt(0.5, 0.5)); on("pip", togglePip); on("fs", toggleFull);
+on("helpBtn", () => $("help").classList.toggle("on"));
+$("help").addEventListener("click", () => $("help").classList.remove("on"));
+$("vol").addEventListener("input", e => setVolume(+e.target.value));
+const rates = $("rates");
+for (const r of RATES) {
+  const b = document.createElement("button");
+  b.textContent = r + "×"; b.tabIndex = -1;
+  b.addEventListener("click", () => { setRate(r); rates.classList.remove("on"); });
+  rates.appendChild(b);
+}
+on("rate", e => {
+  e.stopPropagation();
+  for (const b of rates.children) b.classList.toggle("on", b.textContent === prefs.rate + "×");
+  const r = $("rate").getBoundingClientRect(), bar = $("bar").getBoundingClientRect();
+  rates.style.left = (r.left - bar.left) + "px";
+  rates.classList.toggle("on");
+});
+document.addEventListener("click", e => { if (!e.target.closest("#rates")) rates.classList.remove("on"); });
+
+// ---- keys: those typed here, and those Ferry passes on when its own bar had the focus ({t:"key"})
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (onKey({ key: e.key, shift: e.shiftKey, repeat: e.repeat }, false)) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+
+function onKey(k, passedOn) {
+  const now = performance.now();
+  // a key may come both ways at once: the second is the same press
+  if (passedOn && k.key === lastKey.key && now - lastKey.at < 150) return true;
+  if (!passedOn) lastKey = { key: k.key, at: now };
+  const key = k.key.length === 1 ? k.key.toLowerCase() : k.key;
+  wake();
+  switch (key) {
+    case "ArrowLeft": case "ArrowRight": {
+      const by = key === "ArrowRight" ? 1 : -1;
+      if (k.shift) { if (isVideo()) seekBy(5 * by); else if (isPicture()) send({ t: "file", by }); }
+      else if (!k.repeat) send({ t: "album", by }); // held down, it goes one album only
+      return true;
+    }
+    case "PageUp": case "p": send({ t: "file", by: -1 }); return true;
+    case "PageDown": case "n": send({ t: "file", by: 1 }); return true;
+    case " ": case "k": if (isPicture()) send({ t: "file", by: 1 }); else togglePlay(); return true;
+    case "j": seekBy(-10); return true;
+    case "l": seekBy(10); return true;
+    case "ArrowUp": setVolume(prefs.volume + 0.05); return true;
+    case "ArrowDown": setVolume(prefs.volume - 0.05); return true;
+    case "m": toggleMute(); return true;
+    case "Home": seekTo(0); return true;
+    case "End": seekTo(0.999); return true;
+    case "<": stepRate(-1); return true;
+    case ">": stepRate(1); return true;
+    case ",": if (k.shift) stepRate(-1); return true;
+    case ".": if (k.shift) stepRate(1); return true;
+    case "a": toggleAuto(); return true;
+    case "r": toggleLoop(); return true;
+    case "s": if (isPicture()) toggleSlide(); return true;
+    case "z": if (isPicture()) zoomAt(0.5, 0.5); return true;
+    case "f": toggleFull(); return true;
+    case "i": togglePip(); return true;
+    case "?": case "h": case "/": $("help").classList.toggle("on"); return true;
+    case "Escape":
+      if ($("help").classList.contains("on")) $("help").classList.remove("on");
+      else if (rates.classList.contains("on")) rates.classList.remove("on");
+      else if (zoomed) unzoom();
+      else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (now - fullLeft > 400) send({ t: "close" }); // not the Esc that just left full screen
+      return true;
+  }
+  if (/^[0-9]$/.test(key)) { seekTo(+key / 10); return true; }
+  return false;
+}
+
+window.addEventListener("pagehide", () => savePos());
+const init = /*init*/null;
+if (init) receive(init);
+send({ t: "ready" });
+</script>
+</body></html>
