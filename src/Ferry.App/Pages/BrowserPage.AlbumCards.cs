@@ -185,6 +185,7 @@ public sealed partial class BrowserPage
             }
             try
             {
+                cancel.ThrowIfCancellationRequested(); // it may have been given its turn just before
                 await read();
             }
             finally
@@ -228,6 +229,9 @@ public sealed partial class BrowserPage
         if (index >= _shownAlbums.Count - ReadMoreWithinCards)
             LoadMoreForOpenCard();
     }
+
+    /// <summary>The open album was opened from a card that is still among those shown.</summary>
+    private bool CanStepAlbum => IsOpen && _openCard is { } card && _shownAlbums.Contains(card);
 
     /// <summary>
     /// Left or Right with an album open that was opened from a card: the album of the card before or after it, in the

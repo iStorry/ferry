@@ -51,6 +51,7 @@ internal sealed partial class MediaViewer
 
     private readonly AppServices _app;
     private readonly Window _window;
+    private readonly ViewerPlacement _placement;
     private readonly Grid _bar;
     private readonly WebView2 _view = new();
     private readonly TextBlock _name = new() { FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -121,7 +122,7 @@ internal sealed partial class MediaViewer
 
         _window = new Window { Content = layout };
         _window.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        _window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 760));
+        _placement = new ViewerPlacement(_window.AppWindow, app);
         _window.Closed += (_, _) => _ = CloseAsync();
         // back in front (Alt+Tab): the page takes the keys again
         _window.Activated += (_, e) =>
@@ -609,6 +610,7 @@ internal sealed partial class MediaViewer
         _closed = true;
         if (s_open == this)
             s_open = null;
+        _placement.Save();
         if (s_prefs != _prefsAtStart)
             _app.SetState(PrefsState, s_prefs);
         await _closing.CancelAsync();

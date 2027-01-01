@@ -189,10 +189,21 @@ public sealed partial class BrowserPage
     }
 
     /// <summary>
-    /// When nothing nearer used the key. Esc or the keyboard's Back key: back to the albums. Left or Right: the album
-    /// before or after the open one (StepAlbum); a key held down goes one album only, so the site isn't asked for
+    /// Left or Right: the album before or after the open one (StepAlbum), before the control with the focus sees the key,
+    /// so it does the same with a file clicked or selected. It is the whole window's key while this page shows: the focus
+    /// may be in the sidebar or the box at the top. A box with text in it keeps it, and so does the file grid with Shift or
+    /// Ctrl, or when the album wasn't opened from a card. A key held down goes one album only, so the site isn't asked for
     /// every album passed.
     /// </summary>
+    private void OnWindowPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Handled || !IsOpen || e.Key is not (VirtualKey.Left or VirtualKey.Right) || e.OriginalSource is TextBox { Text.Length: > 0 }
+            || IsDown(VirtualKey.Menu) || IsDown(VirtualKey.Control) || IsDown(VirtualKey.Shift))
+            return;
+        e.Handled = e.KeyStatus.WasKeyDown ? CanStepAlbum : StepAlbum(e.Key == VirtualKey.Right ? 1 : -1);
+    }
+
+    /// <summary>When nothing nearer used the key. Esc or the keyboard's Back key: back to the albums.</summary>
     private void OnPageKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Handled || !IsOpen)
@@ -202,9 +213,6 @@ public sealed partial class BrowserPage
             e.Handled = true;
             CloseToHome();
         }
-        else if (e.Key is VirtualKey.Left or VirtualKey.Right && !e.KeyStatus.WasKeyDown && !IsDown(VirtualKey.Menu)
-                 && !IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift))
-            e.Handled = StepAlbum(e.Key == VirtualKey.Right ? 1 : -1);
     }
 
     // the key as it is held now, not as the window last saw it: after Alt+Tab, Alt's release may have gone elsewhere
@@ -215,13 +223,17 @@ public sealed partial class BrowserPage
 
     /// <summary>
     /// The window is in front again with an album open and the focus nowhere: the page takes it, so the arrow keys
-    /// still reach it.
+    /// still reach it. Once the window has given the focus back to what had it, as this comes before that.
     /// </summary>
     private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
     {
-        if (args.WindowActivationState != WindowActivationState.Deactivated && IsOpen && XamlRoot is { } root
-            && FocusManager.GetFocusedElement(root) is null)
-            Focus(FocusState.Programmatic);
+        if (args.WindowActivationState == WindowActivationState.Deactivated)
+            return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsLoaded && IsOpen && XamlRoot is { } root && FocusManager.GetFocusedElement(root) is null)
+                Focus(FocusState.Programmatic);
+        });
     }
 
     /// <summary>The mouse's back button: back to the albums.</summary>
@@ -456,9 +468,10 @@ public sealed partial class BrowserPage
         if (row.PictureAsked || row is not { File.Thumbnail: { } picture, Thumbnail: { } image } || _filePictures is not { } reading)
             return;
         row.PictureAsked = true;
+        var cancel = reading.Token; // now: by the time its turn comes, another page may have disposed of the source
         try
         {
-            await InSlotAsync(_pictureSlots, () => SetPictureAsync(picture, image, reading.Token), reading.Token);
+            await InSlotAsync(_pictureSlots, () => SetPictureAsync(picture, image, cancel), cancel);
         }
         catch (OperationCanceledException)
         {

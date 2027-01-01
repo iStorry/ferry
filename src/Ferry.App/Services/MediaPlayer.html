@@ -511,8 +511,9 @@ v.addEventListener("click", () => { clearTimeout(clickTimer); clickTimer = setTi
 v.addEventListener("dblclick", () => { clearTimeout(clickTimer); toggleFull(); });
 pic.addEventListener("dblclick", e => { if (e.target === pic) toggleFull(); });
 
-// buttons don't take the focus, so the keys keep working as they were
-document.addEventListener("mousedown", e => { if (e.target.closest("button,input")) e.preventDefault(); });
+// buttons don't take the focus, so the keys keep working as they were; the volume's slider does, or it couldn't be
+// dragged, and the keys are taken before they get to it
+document.addEventListener("mousedown", e => { if (e.target.closest("button")) e.preventDefault(); });
 const on = (id, f) => $(id).addEventListener("click", f);
 on("prev", () => send({ t: "file", by: -1 })); on("ePrev", () => send({ t: "file", by: -1 }));
 on("next", () => send({ t: "file", by: 1 })); on("eNext", () => send({ t: "file", by: 1 }));

@@ -107,7 +107,10 @@ public sealed partial class BrowserPage : Page
         _app.Queue.QueueReplaced += RefreshInDownloads;
         _app.Browse.Changed += OnBrowseChanged;
         if (App.Window is { } window)
+        {
             window.Activated += OnWindowActivated;
+            window.Content.PreviewKeyDown += OnWindowPreviewKeyDown;
+        }
         FollowAlbumScrolling();
         RefreshInDownloads();
         ShowWhere();
@@ -125,7 +128,10 @@ public sealed partial class BrowserPage : Page
         _app.Queue.QueueReplaced -= RefreshInDownloads;
         _app.Browse.Changed -= OnBrowseChanged;
         if (App.Window is { } window)
+        {
             window.Activated -= OnWindowActivated;
+            window.Content.PreviewKeyDown -= OnWindowPreviewKeyDown;
+        }
         _refreshInDownloads.Stop(); // done on coming back
         StopFollowingAlbumScrolling();
         // the page is kept (NavigationCacheMode): what it is reading carries on, for when it shows again
@@ -253,6 +259,7 @@ public sealed partial class BrowserPage : Page
         var seen = _app.Browse.Watcher.Find(page.Link)?.Seen;
         _newSlugs = seen is null ? [] : [.. page.Files.Select(file => file.Link.Key).Except(seen)];
         _page = page;
+        _filePictures?.Cancel();
         _filePictures?.Dispose();
         var pictures = new CancellationTokenSource();
         _filePictures = pictures;

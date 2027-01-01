@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.7 (pre-release)
+
+Fixes to the window that plays videos and shows pictures, and to going through albums on the Browser page.
+
+- The window that plays videos and shows pictures opens where it was last closed, on the same screen and at the same size.
+- Its volume slider can be dragged and clicked again; only the keys and the mute button worked.
+- On the Browser page, Left and Right go to the album before or after wherever the focus is in the window: with a
+  file clicked or selected, and after coming back with Alt+Tab. Shift or Ctrl with them still moves among the files, and
+  a box with text in it keeps them.
+- Going quickly from album to album no longer logs an error for each file picture that was still waiting to be read.
+
 ## 0.0.6 (pre-release)
 
 The window that plays videos and shows pictures from the Browser goes through albums, and plays one after another.
