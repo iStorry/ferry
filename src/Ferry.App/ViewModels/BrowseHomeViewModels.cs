@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Ferry.App.ViewModels;
 
-/// <summary>A watched album on the Browser page: how many files are new, and when it was last read.</summary>
+/// <summary>A watched album on the Search page: how many files are new, and when it was last read.</summary>
 public sealed class WatchedAlbumViewModel(WatchedAlbum album)
 {
     public WatchedAlbum Album { get; } = album;
@@ -110,8 +110,7 @@ public sealed class AlbumCardViewModel(AlbumCard album) : INotifyPropertyChanged
         if (over == IsPointerOver)
             return;
         IsPointerOver = over;
-        foreach (var name in new[] { nameof(HoverOpacity) })
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HoverOpacity)));
     }
 
     /// <summary>The album's own page has been read, or tried.</summary>

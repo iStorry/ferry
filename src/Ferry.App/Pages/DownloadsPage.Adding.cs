@@ -61,7 +61,7 @@ public sealed partial class DownloadsPage
 
     /// <summary>
     /// Links to queue (from the command box, a paste, a drop, a second launch). A link of a plugin that is off offers to
-    /// turn it on first, rather than being refused or saved as a web page; album links go on to the Browser once the files are in.
+    /// turn it on first, rather than being refused or saved as a web page; album links go on to the Search page once the files are in.
     /// </summary>
     /// <param name="details">what to send with the requests, when the links came with a login (from the browser)</param>
     /// <param name="album">a folder of their own for them, when they are a folder's files</param>
@@ -86,7 +86,7 @@ public sealed partial class DownloadsPage
             await ChooseTorrentFilesAsync(files, details);
             await AddFilesAsync(files, list.Title ?? album, details);
         }
-        // after the files: opening the Browser leaves this page
+        // after the files: opening the Search page leaves this page
         App.Window?.OpenAlbums(albums);
     }
 
@@ -118,7 +118,7 @@ public sealed partial class DownloadsPage
 
     /// <summary>
     /// Each torrent among <paramref name="lines"/>, with the files wanted from it: a cancelled one leaves the list. Not in server
-    /// mode, where the server has no Torrents plugin and nothing is read here.
+    /// mode, where all its files are downloaded.
     /// </summary>
     private async Task ChooseTorrentFilesAsync(List<string> lines, RequestDetails? details)
     {
@@ -156,7 +156,7 @@ public sealed partial class DownloadsPage
             : $"{count} of these links need {plugin}, which is off. Turn it on to download them. Without it, Ferry would save the web pages instead of the files.",
             "Turn on", "Not now");
 
-    /// <summary>Album links leave <paramref name="lines"/> for the Browser page, which lists their files to choose from.</summary>
+    /// <summary>Album links leave <paramref name="lines"/> for the Search page, which lists their files to choose from.</summary>
     private List<string> TakeAlbums(List<string> lines)
     {
         if (!_app.Browse.IsOffered)

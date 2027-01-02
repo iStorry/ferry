@@ -49,7 +49,7 @@ public sealed partial class SettingsPage : Page
     private static readonly SettingKey[] BehaviourKeys =
         [SettingKey.StartWithWindows, SettingKey.CloseToTray, SettingKey.KeepAwake, SettingKey.NotifyWhenDone, SettingKey.CheckUpdates, SettingKey.MediaRoute];
 
-    // the rows' words, where the table's help is written for the command line
+    // the rows' words, where they say more here than the table's own help
     private static readonly Dictionary<string, string> RowHelp = new()
     {
         [SettingKey.FilesAtOnce.Name] = "How many files download at the same time.",

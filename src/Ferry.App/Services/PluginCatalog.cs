@@ -22,7 +22,7 @@ public static class PluginCatalog
     /// <summary>The one entry for all that is part of Ferry.</summary>
     public const string BuiltIn = "Built in";
 
-    public const string BuiltInGlyph = "";
+    public const string BuiltInGlyph = "\ue71b";
 
     /// <summary>All of them as they are now, by group: one can be installed or removed while Ferry runs.</summary>
     public static IReadOnlyList<PluginCard> All => Build();

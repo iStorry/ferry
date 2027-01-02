@@ -121,7 +121,6 @@ public sealed class FerrySettings
 
     public bool Boolean(SettingKey key) => SettingKey.TryParseBoolean(Text(key), out var flag) && flag;
 
-    public Uri Url(SettingKey key) => new(Text(key));
 
     /// <summary>Where downloads go: the setting, else the front end's default folder.</summary>
     public string DownloadFolder =>

@@ -3,7 +3,7 @@ using Ferry.Core.Settings;
 namespace Ferry.Plugins.Official;
 
 /// <summary>
-/// The Torrents plugin's settings. They live here, not with it, as a CLI built without the engine reads the same settings file
+/// The Torrents plugin's settings. They live here, not with it, as a helper built without the engine reads the same settings file
 /// and would otherwise warn about each of them.
 /// </summary>
 public static class TorrentKeys

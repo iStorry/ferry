@@ -42,9 +42,6 @@ internal sealed class FakeSite : IDisposable
     /// <summary>The API's JSON answer by file id.</summary>
     public ConcurrentDictionary<string, string> Api { get; } = new();
 
-    /// <summary>The sign service's JSON answer by storage path.</summary>
-    public ConcurrentDictionary<string, string> Signs { get; } = new();
-
     /// <summary>Files on the CDN by name, at "/cdn/{name}"; signing their path issues a new token each time.</summary>
     public ConcurrentDictionary<string, CdnFile> Files { get; } = new();
 
@@ -185,7 +182,6 @@ internal sealed class FakeSite : IDisposable
             ("GET", _) when path.StartsWith("/f/", StringComparison.Ordinal) && Pages.TryGetValue(path[3..], out var page) =>
                 (HttpStatusCode.OK, "application/json", page),
             ("POST", "/api") when Api.TryGetValue(await ReadId(request), out var answer) => (HttpStatusCode.OK, "application/json", answer),
-            ("GET", "/sign") when Signs.TryGetValue(request.QueryString["path"] ?? "", out var sign) => (HttpStatusCode.OK, "application/json", sign),
             ("GET", "/sign") when request.QueryString["path"] is { } cdnPath && cdnPath.StartsWith("/cdn/", StringComparison.Ordinal) =>
                 (HttpStatusCode.OK, "application/json", IssueToken()),
             _ => (HttpStatusCode.NotFound, "text/plain", "not found"),

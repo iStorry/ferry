@@ -9,7 +9,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <StripSymbols>true</StripSymbols>
     <OptimizationPreference>Size</OptimizationPreference>
-    <!-- LibraryImport (source-generated P/Invoke) for kill() and the Windows console mode -->
+    <!-- LibraryImport (source-generated P/Invoke) for kill() -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

@@ -16,7 +16,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace Ferry.App.Pages;
 
 /// <summary>
-/// A tab of the Browser, kept with its place while other tabs show (<see cref="BrowserPlace"/>). Open an album or file and
+/// A tab of the Search page, kept with its place while other tabs show (<see cref="BrowserPlace"/>). Open an album or file and
 /// see what is on it (names, sizes, upload dates), narrow it down, and send the chosen
 /// files to Downloads; watch albums for new files. Pages are read where downloads happen: on this PC, or by the
 /// server in server mode. This part reads pages; BrowserPage.Filter.cs shows them, BrowserPage.Home.cs is what shows
@@ -27,7 +27,7 @@ public sealed partial class BrowserPage : Page, ITabView
     private readonly AppServices _app = App.Services;
     private const string ReadFailed = "Couldn't read the page";
 
-    // the banner's cover as shown, twice over for a sharp screen; and behind the banner, so small that scaled up it is soft
+    // the banner's cover as shown, twice over for a sharp screen
     private const int CoverPixels = 392;
 
     private readonly Throttle _refreshInDownloads;
@@ -209,6 +209,7 @@ public sealed partial class BrowserPage : Page, ITabView
         try
         {
             var page = await (ahead ?? _app.Browse.OpenAsync(link, reading.Token, fresh: fresh || watched));
+            reading.Token.ThrowIfCancellationRequested(); // read, but no longer what is wanted
             _pageName = title;
             Show(page, cover);
             Tab.ShowRead(title ?? page.Title, page.Files.Count, page.TotalSize);

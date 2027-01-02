@@ -1,7 +1,7 @@
 namespace Ferry.Core.Browse;
 
 /// <summary>
-/// The Browser's sessions and their tabs: which there are, in what order, and which one shows. A session is never empty:
+/// The Search page's sessions and their tabs: which there are, in what order, and which one shows. A session is never empty:
 /// closing its last tab leaves a fresh one, and removing the last session a fresh session. Used on one thread.
 /// </summary>
 public sealed class TabSessions
@@ -28,10 +28,10 @@ public sealed class TabSessions
     /// <summary>Those that go when Ferry quits, then the kept ones.</summary>
     public IReadOnlyList<TabSession> Sessions => [.. _sessions.Where(session => !session.IsKept), .. _sessions.Where(session => session.IsKept)];
 
-    /// <summary>The session in the Browser.</summary>
+    /// <summary>The session on the Search page.</summary>
     public TabSession Current { get; private set; }
 
-    /// <summary>The tab in the Browser.</summary>
+    /// <summary>The tab on the Search page.</summary>
     public BrowserTab Showing => Current.Showing;
 
     public IEnumerable<BrowserTab> AllTabs => _sessions.SelectMany(session => session.Tabs);
@@ -145,7 +145,7 @@ public sealed class TabSessions
         Show(tab);
     });
 
-    /// <summary>Put a tab at the end of another session, or with null of a new one. What the Browser shows stays, unless it was that tab.</summary>
+    /// <summary>Put a tab at the end of another session, or with null of a new one. What the Search page shows stays, unless it was that tab.</summary>
     public void MoveTo(BrowserTab tab, TabSession? to) => Change(() =>
     {
         if (HolderOf(tab) is not { } from || from == to)
@@ -171,7 +171,7 @@ public sealed class TabSessions
         });
     }
 
-    /// <summary>A session with a tab at the list of albums, in the Browser.</summary>
+    /// <summary>A session with a tab at the list of albums, on the Search page.</summary>
     public void NewSession() => Change(() => Current = Make([NewTabFor()]));
 
     /// <summary>Keep a session under this name, or give a kept one another.</summary>

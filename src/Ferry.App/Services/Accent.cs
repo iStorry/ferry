@@ -38,9 +38,6 @@ public static class Accent
 
     private static string _current = "";
 
-    /// <summary>What to show for a choice, and what it is saved as.</summary>
-    public static IReadOnlyList<string> Names { get; } = [.. Colors.Keys, AsWindows];
-
     /// <summary>The colour itself, in a theme.</summary>
     public static Color ColorOf(string name, bool dark) => Colors.TryGetValue(name, out var pair)
         ? dark ? pair.OnDark : pair.OnLight

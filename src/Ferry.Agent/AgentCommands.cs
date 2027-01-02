@@ -9,7 +9,7 @@ using Ferry.Plugins.Server;
 namespace Ferry.Agent;
 
 /// <summary>
-/// `ferry agent`, hidden: the server side of server mode (§4.5). `run` is the agent itself, in the foreground;
+/// `ferry agent`, hidden: the server side of server mode. `run` is the agent itself, in the foreground;
 /// `start` runs it detached; `attach` is what the PC runs over SSH, joining stdin/stdout to the agent's socket and
 /// starting the agent first if needed; `stop` asks it to stop.
 /// </summary>

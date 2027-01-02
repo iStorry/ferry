@@ -84,6 +84,7 @@ internal sealed class SegmentTransport(HttpFetcher http, string userAgent, FileL
     private const int KeyBytes = 16;
     private const int PiecesAhead = 4;
     private const int CopyBufferBytes = 1 << 16;
+    private static readonly TimeSpan IdleLimit = TimeSpan.FromSeconds(60);
 
     private readonly Dictionary<Uri, byte[]> _keys = [];
 
@@ -181,10 +182,16 @@ internal sealed class SegmentTransport(HttpFetcher http, string userAgent, FileL
         {
             while (true)
             {
+                using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+                idle.CancelAfter(IdleLimit);
                 int read;
                 try
                 {
-                    read = await from.ReadAsync(buffer, cancel);
+                    read = await from.ReadAsync(buffer, idle.Token);
+                }
+                catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+                {
+                    throw new StageException(Stage.Download, "The server stopped sending a piece.", isRetryable: true);
                 }
                 catch (IOException e)
                 {

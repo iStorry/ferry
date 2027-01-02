@@ -2,7 +2,7 @@ using Ferry.Core.Browse;
 
 namespace Ferry.Core.Tests;
 
-/// <summary>The Browser's tabs and sessions, and the file the kept ones are in.</summary>
+/// <summary>The Search page's tabs and sessions, and the file the kept ones are in.</summary>
 public sealed class TabSessionsTests
 {
     private const string Site = "https://sample.test/a/";

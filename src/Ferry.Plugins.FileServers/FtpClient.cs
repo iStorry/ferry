@@ -181,17 +181,32 @@ internal sealed partial class FtpClient : IAsyncDisposable
     /// <summary>One answer: "123 text", or "123-text" and lines up to "123 text".</summary>
     private async Task<(int Code, string Text)> ReadAnswerAsync(CancellationToken cancel)
     {
-        var line = await _reader.ReadLineAsync(cancel) ?? throw new IOException("The server closed the connection.");
+        var line = await ReadLineAsync(cancel);
         if (line.Length < 3 || !int.TryParse(line.AsSpan(0, 3), CultureInfo.InvariantCulture, out var code))
             throw new StageException(_stage, $"{_login.Host} doesn't answer like an FTP server.");
         if (line.Length > 3 && line[3] == '-')
         {
             var ending = $"{line[..3]} ";
             do
-                line = await _reader.ReadLineAsync(cancel) ?? throw new IOException("The server closed the connection.");
+                line = await ReadLineAsync(cancel);
             while (!line.StartsWith(ending, StringComparison.Ordinal));
         }
         return (code, line.Length > 4 ? line[4..].Trim() : "");
+    }
+
+    /// <summary>One line of an answer. A router may have dropped this connection unsaid while a long file went over the other, so it isn't waited on for good.</summary>
+    private async Task<string> ReadLineAsync(CancellationToken cancel)
+    {
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        idle.CancelAfter(IdleLimit);
+        try
+        {
+            return await _reader.ReadLineAsync(idle.Token) ?? throw new IOException("The server closed the connection.");
+        }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+        {
+            throw new StageException(_stage, $"{_login.Host} stopped answering.", isRetryable: true);
+        }
     }
 
     [GeneratedRegex(@"\(\|\|\|(?<port>\d+)\|\)")]

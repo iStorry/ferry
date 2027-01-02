@@ -924,10 +924,8 @@ public sealed class RemoteQueueTests : IAsyncLifetime, IDisposable
         await told.Task.WaitAsync(Patience);
 
         Assert.Equal(QueueState.Done, Assert.Single(pc.Items).State);
-        Assert.False(pc.WhenCollected.IsCompleted);
         Assert.False(pc.WhenIdle.IsCompleted);
         answer.SetResult();
-        await pc.WhenCollected.WaitAsync(Patience);
         await pc.WhenIdle.WaitAsync(Patience);
     }
 

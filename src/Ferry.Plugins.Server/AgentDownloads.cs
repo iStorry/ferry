@@ -6,7 +6,7 @@ using Ferry.Core.Updates;
 namespace Ferry.Plugins.Server;
 
 /// <summary>
-/// The agent build from GitHub, for a PC that has none next to it (the CLI on Windows or macOS): the Linux archive of
+/// The agent build from GitHub, for a PC that has none next to it (one built from source, say): the Linux archive of
 /// this very version's release, checked against its SHA256SUMS.txt, unpacked once into a cache folder.
 /// </summary>
 public static class AgentDownloads

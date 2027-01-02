@@ -114,7 +114,7 @@ public sealed class AlbumWatcher(IPageBrowser browser, string path, TimeSpan eve
         {
             page = await browser.OpenAsync(album.ToPageLink(), cancel);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (!cancel.IsCancellationRequested) // a site that takes too long is cancelled as well
         {
             if (e is not StageException)
                 problem?.Invoke($"checking the album {album.Slug}", e);

@@ -14,7 +14,6 @@ internal sealed class AgentClient : IAsyncDisposable
     private readonly Task _reading;
     private readonly Action<string, Exception>? _log;
     private int _lastId;
-    private int _unreadable;
     private bool _closed;
 
     /// <param name="onEvent">each event, in order, on the reading thread</param>
@@ -26,9 +25,6 @@ internal sealed class AgentClient : IAsyncDisposable
         _log = log;
         _reading = ReadAllAsync(onEvent, onClosed);
     }
-
-    /// <summary>Lines from the agent that weren't messages (something else wrote to the channel), passed over.</summary>
-    public int UnreadableLines => Volatile.Read(ref _unreadable);
 
     /// <summary>The connection has ended: nothing more will be answered.</summary>
     public bool IsClosed
@@ -103,8 +99,7 @@ internal sealed class AgentClient : IAsyncDisposable
                 }
                 catch (JsonException e)
                 {
-                    // nothing to do with a line that isn't a message, but it is counted and noted: the channel carries only messages
-                    Interlocked.Increment(ref _unreadable);
+                    // nothing to do with a line that isn't a message, but it is noted: the channel carries only messages
                     _log?.Invoke("a line from the agent that isn't a message", e);
                     continue;
                 }

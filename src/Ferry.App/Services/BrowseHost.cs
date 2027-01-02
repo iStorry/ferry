@@ -7,7 +7,7 @@ using Microsoft.UI.Dispatching;
 namespace Ferry.App.Services;
 
 /// <summary>
-/// The page reader and album watcher for the Browser page, as <see cref="QueueHost"/> keeps the queue. A site is browsed
+/// The page reader and album watcher for the Search page, as <see cref="QueueHost"/> keeps the queue. A site is browsed
 /// by an installed plugin, which runs on the server: the agent reads its pages and its list of albums and watches albums,
 /// over the queue's connection, and nothing is read while the server can't be reached. What was read is kept in memory
 /// only.
@@ -51,7 +51,7 @@ public sealed class BrowseHost : IAsyncDisposable
     public InstalledPlugin? Plugin =>
         _app.Installed.All.FirstOrDefault(installed => installed.Stored.Manifest.Pages is not null && installed.Plugin.IsOn(_app.Settings));
 
-    /// <summary>There is a site to browse, so the Browser has a place in the window. A decoy has none.</summary>
+    /// <summary>There is a site to browse, so the Search page has a place in the window. A decoy has none.</summary>
     public bool IsOffered => !_app.IsDecoy && Plugin is not null;
 
     /// <summary>What the browsed site's plugin is called.</summary>
@@ -160,11 +160,11 @@ public sealed class BrowseHost : IAsyncDisposable
         return _pictures[picture] = await Reader().ThumbnailAsync(picture, cancel);
     }
 
-    /// <exception cref="StageException">nothing can be read now; the message says why</exception>
     /// <summary>Where a video or picture on an open page has its bytes, as the server's plugin says, to look at without downloading it.</summary>
     /// <exception cref="StageException">it can't be read now, or couldn't be, or is no video or picture</exception>
     public Task<MediaSource> MediaAsync(BrowsedFile file, CancellationToken cancel) => Reader().MediaAsync(file, cancel);
 
+    /// <exception cref="StageException">nothing can be read now; the message says why</exception>
     private RemotePageBrowser Reader() => Browser ?? throw new StageException(Stage.Server, Unavailable ?? "");
 
     /// <summary>The reader or the watcher changed, or what the watcher watches did; on the UI thread.</summary>

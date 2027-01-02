@@ -3,7 +3,7 @@
 A plugin teaches Ferry a site: which links are its own, and how to get from one of them to the file. The plugins that
 come with Ferry are compiled in. One you write is a package, `name.ferryplugin`, that people install.
 
-**Where this stands (0.0.5):** all of it is built, and little of it has been used. Packing, checking and the agent
+**Where this stands (0.1.0):** all of it is built, and little of it has been used. Packing, checking and the agent
 loading a package have been run. Putting a package on a real server over SSH has not.
 
 ## Installing one
@@ -13,6 +13,13 @@ GitHub release in a repository that isn't public works too: Ferry asks for an ac
 repository, and keeps it, encrypted for the Windows user, for the plugin's updates. Forget token, on the plugin's page,
 removes it.
 
+Ferry reads the package, shows who it says it is from, whether it is signed, and what a plugin can do, and installs it if
+you agree. The next time Ferry connects to your server it puts the package there, in `~/.ferry/plugins`, and starts the
+agent again. Removing it is on the plugin's own page.
+
+The PC decides what the server has: a package that this PC doesn't have installed is taken off the server when Ferry
+connects, however it got there. `~/.ferry/agent.log` on the server says whether each one loaded, and why not.
+
 ## Updates
 
 A plugin installed from a GitHub release is looked for again among the files of that repository's latest release: a
@@ -20,13 +27,7 @@ package named `{id}-{version}.ferryplugin`, as the pack tool names them, with a 
 Ferry says so on the plugin's card and offers it on the plugin's page; it installs nothing by itself, and an update goes
 through the same questions as an install. So to publish an update: raise the version, pack, and attach the package to a
 new release that isn't marked a pre-release. A plugin installed from a file isn't looked for, unless its manifest names
-a release file (`--update` when packing). Ferry reads the package,
-shows who it says it is from, whether it is signed, and what a plugin can do, and installs it if you agree. The next
-time Ferry connects to your server it puts the package there, in `~/.ferry/plugins`, and starts the agent again.
-Removing it is on the plugin's own page.
-
-The PC decides what the server has: a package that this PC doesn't have installed is taken off the server when Ferry
-connects, however it got there. `~/.ferry/agent.log` on the server says whether each one loaded, and why not.
+a release file (`--update` when packing).
 
 ## What a plugin is
 

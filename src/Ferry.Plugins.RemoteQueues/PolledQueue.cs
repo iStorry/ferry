@@ -26,7 +26,6 @@ public abstract class PolledQueue : IDownloadQueue
     private readonly Dictionary<Guid, string> _ids = [];
     private readonly CancellationTokenSource _stop = new();
     private Task? _reading;
-    private TaskCompletionSource _idle = Done();
     private long _revision;
 
     /// <param name="address">where the machine is</param>
@@ -58,15 +57,6 @@ public abstract class PolledQueue : IDownloadQueue
         {
             lock (_lock)
                 return [.. _items.Values];
-        }
-    }
-
-    public Task WhenIdle
-    {
-        get
-        {
-            lock (_lock)
-                return _idle.Task;
         }
     }
 
@@ -214,6 +204,10 @@ public abstract class PolledQueue : IDownloadQueue
             {
                 now = e.Message;
             }
+            catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException)
+            {
+                now = $"{Name}'s answer could not be read."; // one odd answer doesn't end the reading
+            }
             if (now != problem)
                 ProblemChanged?.Invoke(problem = now);
             await Task.Delay(ReadEvery, Stopping);
@@ -246,7 +240,6 @@ public abstract class PolledQueue : IDownloadQueue
                     events.Add(new QueueItemRemoved(item));
                 }
             }
-            UpdateIdle();
         }
         foreach (var e in events)
             Changed?.Invoke(e);
@@ -278,7 +271,6 @@ public abstract class PolledQueue : IDownloadQueue
             kept = item with { Revision = ++_revision };
             _items[task] = kept;
             _ids[kept.Id] = task;
-            UpdateIdle();
         }
         Changed?.Invoke(new QueueItemAdded(kept));
         return kept;
@@ -290,7 +282,6 @@ public abstract class PolledQueue : IDownloadQueue
         {
             if (_ids.Remove(id, out var task))
                 _items.Remove(task);
-            UpdateIdle();
         }
     }
 
@@ -298,15 +289,6 @@ public abstract class PolledQueue : IDownloadQueue
     {
         lock (_lock)
             return _ids.GetValueOrDefault(item.Id, "");
-    }
-
-    private void UpdateIdle()
-    {
-        var busy = _items.Values.Any(item => item.State is QueueState.Waiting or QueueState.Downloading);
-        if (busy && _idle.Task.IsCompleted)
-            _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        else if (!busy)
-            _idle.TrySetResult();
     }
 
     private async Task OnTaskAsync(Guid id, Func<string, CancellationToken, Task> action)
@@ -326,12 +308,5 @@ public abstract class PolledQueue : IDownloadQueue
         {
             // not there any more
         }
-    }
-
-    private static TaskCompletionSource Done()
-    {
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        done.SetResult();
-        return done;
     }
 }

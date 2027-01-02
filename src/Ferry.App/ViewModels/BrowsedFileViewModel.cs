@@ -8,7 +8,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Ferry.App.ViewModels;
 
-/// <summary>One card of the Browser page: a file on the page that was opened, put into words.</summary>
+/// <summary>One card of the Search page: a file on the page that was opened, put into words.</summary>
 /// <param name="isNew">added to a watched album since the user last looked</param>
 /// <param name="inDownloads">already in the Downloads queue</param>
 /// <param name="downloaded">downloaded here before (<see cref="Ferry.Core.Queue.DownloadedFiles"/>), in the queue or not</param>

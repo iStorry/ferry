@@ -79,7 +79,7 @@ public sealed partial record SshTools(string Ssh, string Keygen, Version Version
             yield break;
         }
         yield return Path.Combine(AppContext.BaseDirectory, "openssh", Exe("ssh"));
-        // the CLI the app installs is in cli\, beside the app's openssh\
+        // the app's helper is in cli\, beside the app's openssh\
         yield return Path.Combine(AppContext.BaseDirectory, "..", "openssh", Exe("ssh"));
         if (OperatingSystem.IsWindows())
         {

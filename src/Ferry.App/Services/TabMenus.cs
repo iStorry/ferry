@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace Ferry.App.Services;
 
-/// <summary>The menus of the Browser's tabs and sessions, the same in the sidebar and on the Tabs page (docs/mocks/browser-tabs.html).</summary>
+/// <summary>The menus of the Search page's tabs and sessions, the same in the sidebar and on the Tabs page (docs/mocks/browser-tabs.html).</summary>
 public static class TabMenus
 {
     public const string SessionGlyph = "\uE7C4";
@@ -41,7 +41,7 @@ public static class TabMenus
         return menu;
     }
 
-    /// <summary>The sessions to change to, and what can be done with the one in the Browser.</summary>
+    /// <summary>The sessions to change to, and what can be done with the one on the Search page.</summary>
     public static MenuFlyout ForSessions(AppServices app, MainWindow window)
     {
         var sessions = app.Tabs.Sessions;

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- the Browser's place in the window: what it holds is the page of the tab that shows -->
+<!-- the Search page's place in the window: what it holds is the page of the tab that shows -->
 <Page
     x:Class="Ferry.App.Pages.BrowserPlace"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"

@@ -131,7 +131,10 @@ public sealed partial class LibraryPage : Page
             : $"Checking 0 of {games.Count} on your server…";
         ShowGames();
         if (games.Count == 0 || _app.Queue.Queue is not RemoteQueue { IsAttached: true } remote || _app.Settings.Mode != DownloadMode.Server)
+        {
+            Busy(false); // a check this one replaces may have left it on
             return;
+        }
 
         var search = new RemoteTitleSearch(remote);
         var (done, failed) = (0, 0);

@@ -4,7 +4,7 @@
 
 1. Put the version's notes in `CHANGELOG.md` under a heading with the version (`## 0.2.0`). The release notes are that
    section, and the release stops if it is missing or empty. `## 0.2.0 (pre-release)` publishes a pre-release: the app's
-   update check offers it only to people who run a pre-release already (from 0.0.8 on; older versions hear of full
+   update check offers it only to people who run a pre-release already (from 0.1.0 on; older versions hear of full
    releases only). Everyone else gets it from its page. The tag stays plain (`v0.2.0`).
 2. Tag and push a plain version: `git tag v0.2.0 && git push origin v0.2.0`. Only `vX.Y.Z` tags release, as the updater
    and the agent download look files up by that version. `.github/workflows/release.yml` runs the tests, then builds:
@@ -22,7 +22,7 @@ without signing in.
 
 | Piece | Script | Notes |
 |---|---|---|
-| Helper | `tools/publish-cli.ps1` (Windows), `tools/publish-cli.sh` (Linux) | `src/Ferry.Agent`, one file each. On Windows it answers ssh's password prompt and a browser's extension, and is Native AOT (MSVC linker, found through `vswhere`). On Linux it is the server's agent: a trimmed self-contained single file, because a Native AOT build would need the glibc of the machine that built it; it cross-builds, so both Linux RIDs come from one x64 runner, and it carries the torrent engine, which Native AOT can't. |
+| Helper | `tools/publish-cli.ps1` (Windows), `tools/publish-cli.sh` (Linux) | `src/Ferry.Agent`, one file each. On Windows it answers ssh's password prompt and a browser's extension, and is Native AOT (MSVC linker, found through `vswhere`). On Linux it is the server's agent: a self-contained single file, not trimmed, because it loads the plugins people install, and a Native AOT build would need the glibc of the machine that built it. It cross-builds, so both Linux RIDs come from one x64 runner, and it carries the torrent engine, which Native AOT can't. |
 | Agent, from Windows | `tools/publish-agent.ps1` | The same Linux single files, for a build of your own. The PC and the agent must be the same build, so build again after a change. |
 | App | `tools/publish-app.ps1 [-Prebuilt] [-SmokeTest]` | Self-contained (.NET and the Windows App SDK inside), ReadyToRun, not trimmed. Builds the helper (`cli\`) and the agents (`agent\`) from the same source first; `-Prebuilt` takes them from `artifacts/cli`. Puts the OpenSSH client server mode runs in `openssh\` (`tools/fetch-openssh.ps1`: a pinned release, refused unless its SHA-256 is the pinned one). |
 | Setup | `installer/build.ps1 -Version x.y.z` | Inno Setup 6 (`installer/ferry.iss`). Waits for a running Ferry to close; `/RELAUNCH=1` starts it again after an update. |

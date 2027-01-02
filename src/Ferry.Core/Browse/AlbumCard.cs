@@ -30,7 +30,7 @@ public sealed record AlbumListing(string Id, string Name);
 public sealed record AlbumDetails(int? Files, long? Size);
 
 /// <summary>
-/// Reads the albums a site lists, for the Browser page's home: a plugin does on the server, and the PC asks the server.
+/// Reads the albums a site lists, for the Search page's home: a plugin does on the server, and the PC asks the server.
 /// </summary>
 public interface IAlbumDirectory
 {

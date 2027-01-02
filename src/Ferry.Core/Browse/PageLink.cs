@@ -12,7 +12,7 @@ public enum PageKind
     File,
 }
 
-/// <summary>A page the Browser can open: an album or a file, on a site some plugin reads.</summary>
+/// <summary>A page Search can open: an album or a file, on a site some plugin reads.</summary>
 /// <param name="Original">the link as it was given</param>
 /// <param name="Slug">what names the album or file on its site, whichever of the site's hosts the link was on</param>
 public sealed record PageLink(Uri Original, PageKind Kind, string Slug);

@@ -16,7 +16,7 @@ using Windows.UI.Core;
 namespace Ferry.App;
 
 /// <summary>
-/// The Browser's tabs, listed under it in the sidebar on every page (docs/mocks/browser-tabs.html): going to one, opening,
+/// The Search page's tabs, listed under it in the sidebar on every page (docs/mocks/browser-tabs.html): going to one, opening,
 /// closing and reordering them, changing session, and their keys.
 /// </summary>
 public sealed partial class MainWindow
@@ -28,7 +28,7 @@ public sealed partial class MainWindow
     private BrowserTab? _shownTab; // the one last scrolled to
     private bool _draggingTab; // the list is the drag's until it is done
 
-    /// <summary>The tabs under Browser as they are now, with the one showing marked while the Browser shows.</summary>
+    /// <summary>The tabs under Search as they are now, with the one showing marked while the Search page shows.</summary>
     private void UpdateTabs()
     {
         var shown = BrowserItem.Visibility;
@@ -36,7 +36,7 @@ public sealed partial class MainWindow
         if (shown != Visibility.Visible || _draggingTab)
             return;
         var browsing = ContentFrame.Content is BrowserPlace;
-        // the tab showing has the fill then, and Browser above it only the ink
+        // the tab showing has the fill then, and Search above it only the ink
         if (browsing)
             BrowserItem.BorderBrush = _noFill;
         else
@@ -64,7 +64,7 @@ public sealed partial class MainWindow
         TabList.ScrollIntoView(_sideTabs.First(row => row.Tab == session.Showing));
     }
 
-    /// <summary>What has the fill for a place: with the Browser showing, the row of its tab.</summary>
+    /// <summary>What has the fill for a place: with the Search page showing, the row of its tab.</summary>
     private FrameworkElement FilledFor(RadioButton place) =>
         place == BrowserItem && ContentFrame.Content is BrowserPlace && _sideTabs.FirstOrDefault(row => row.IsShowing) is { } showing
         && TabList.ContainerFromItem(showing) is FrameworkElement row ? row : place;
@@ -92,7 +92,7 @@ public sealed partial class MainWindow
             GoTo(BrowserItem, typeof(TabsPage), null);
     }
 
-    /// <summary>The Browser, at the tab that shows.</summary>
+    /// <summary>The Search page, at the tab that shows.</summary>
     /// <param name="looking">the tab was chosen: what is new in it is read</param>
     private void ShowTabs(bool looking)
     {
@@ -128,7 +128,7 @@ public sealed partial class MainWindow
         ShowTabs(looking: false);
     }
 
-    /// <summary>A session in the Browser, at the tab it was left at. Only that one is read.</summary>
+    /// <summary>A session on the Search page, at the tab it was left at. Only that one is read.</summary>
     public void UseSession(TabSession session)
     {
         _app.Tabs.Sessions.Use(session);

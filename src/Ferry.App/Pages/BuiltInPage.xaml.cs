@@ -43,7 +43,7 @@ public sealed partial class BuiltInPage : Page
         Header.What = "Links Ferry reads by itself. There is nothing to turn on or set up.";
         Header.ShowOn(true);
         Header.ShowFacts(off > 0
-            ? Pill.Make($"{off} turned off", ActualTheme, ThemeBrushes.Caution, "")
+            ? Pill.Make($"{off} turned off", ActualTheme, ThemeBrushes.Caution, "\ue8d7")
             : Pill.Make("Always on", ActualTheme));
 
         Readers.Children.Clear();

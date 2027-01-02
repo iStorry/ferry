@@ -10,7 +10,7 @@ namespace Ferry.Plugins.BrowserLink;
 
 /// <summary>
 /// What the Browser Link plugin adds to Ferry: "Download with Ferry" on a link in Chrome or Edge, with the browser's cookies
-/// for that link's site. The extension talks to the CLI (<see cref="BrowserHost"/>), which hands the link to the app.
+/// for that link's site. The extension talks to the helper (<see cref="BrowserHost"/>), which hands the link to the app.
 /// </summary>
 public static class BrowserLinkPlugin
 {
@@ -46,11 +46,11 @@ public static class BrowserLinkPlugin
     /// <summary>Where a link from the browser waits for the app. Encrypted for this user, with cookies among it, so a shared place is fine; the app takes it at once.</summary>
     public static SecretStore Handoffs => new(Path.Combine(Path.GetTempPath(), "ferry-browser-link"));
 
-    /// <summary>Lets Chrome and Edge start the CLI for the extension: for this user only, nothing system-wide.</summary>
+    /// <summary>Lets Chrome and Edge start the helper for the extension: for this user only, nothing system-wide.</summary>
     /// <param name="folder">where to keep the description they read</param>
-    /// <param name="cli">the CLI's program</param>
+    /// <param name="helper">the helper's program</param>
     [SupportedOSPlatform("windows")]
-    public static void Install(string folder, string cli)
+    public static void Install(string folder, string helper)
     {
         Directory.CreateDirectory(folder);
         var manifest = Path.Combine(folder, $"{HostName}.json");
@@ -60,7 +60,7 @@ public static class BrowserLinkPlugin
             json.WriteStartObject();
             json.WriteString("name", HostName);
             json.WriteString("description", "Ferry: downloads from the browser");
-            json.WriteString("path", cli);
+            json.WriteString("path", helper);
             json.WriteString("type", "stdio");
             json.WriteStartArray("allowed_origins");
             foreach (var id in ExtensionIds)

@@ -7,8 +7,6 @@ namespace Ferry.Plugins.Server;
 /// <summary>Where server mode keeps its OpenSSH files on this PC: a private "ssh" folder beside the settings.</summary>
 public sealed record OpenSshPaths(string Folder)
 {
-    public static OpenSshPaths For(AppPaths paths) => new(Path.Combine(paths.ConfigFolder, "ssh"));
-
     /// <summary>Beside <paramref name="secrets"/>' folder, so whatever moves the secrets (FERRY_CONFIG_PATH) moves these too.</summary>
     public static OpenSshPaths For(SecretStore secrets) =>
         new(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(secrets.Folder))!, "ssh"));

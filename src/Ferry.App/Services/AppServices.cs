@@ -88,15 +88,15 @@ public sealed class AppServices
 
     public QueueHost Queue { get; }
 
-    /// <summary>The queue's speed over the last minute, for the Downloads page's graph.</summary>
+    /// <summary>The queue's speed over the last minute, for the Server page's graph.</summary>
     public QueueSpeed Speed { get; }
 
     public Updater Updater { get; }
 
-    /// <summary>The page reader and album watcher, for the Browser page, while an installed plugin has a site to browse.</summary>
+    /// <summary>The page reader and album watcher, for the Search page, while an installed plugin has a site to browse.</summary>
     public BrowseHost Browse { get; }
 
-    /// <summary>The Browser's tabs and sessions.</summary>
+    /// <summary>The Search page's tabs and sessions.</summary>
     public BrowserTabs Tabs { get; }
 
     /// <summary>The server's own files: looking through them, and bringing them here.</summary>

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Publish the ferry CLI as one Native AOT binary for win-x64 or win-arm64 (either builds on an x64 machine).
+    Publish the app's helper (src/Ferry.Agent) as one Native AOT binary for win-x64 or win-arm64 (either builds on an x64 machine).
 .DESCRIPTION
     Writes artifacts/cli/ferry-<rid>.exe. Native AOT needs the MSVC linker (Visual Studio or its Build Tools with
     "Desktop development with C++"); the Visual Studio Installer folder is put on PATH so the build can find vswhere.

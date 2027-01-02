@@ -165,7 +165,7 @@ internal static class MegaNames
             using var json = JsonDocument.Parse(text.AsMemory(4));
             return json.RootElement.TryGetProperty("n", out var name) ? name.GetString() : null;
         }
-        catch (Exception e) when (e is FormatException or CryptographicException or JsonException)
+        catch (Exception e) when (e is FormatException or CryptographicException or JsonException or InvalidOperationException)
         {
             return null; // the link's own name is good enough
         }

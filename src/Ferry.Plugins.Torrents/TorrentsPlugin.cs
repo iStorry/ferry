@@ -5,7 +5,7 @@ namespace Ferry.Plugins.Torrents;
 
 /// <summary>
 /// What the Torrents plugin adds to Ferry: magnet links and .torrent files. The app has it, and a Linux agent built for it
-/// (publish-agent.ps1); the Native AOT CLI on Windows can't carry the engine. Off on a new install: it shares with strangers
+/// (publish-agent.ps1); the Native AOT helper on Windows can't carry the engine. Off on a new install: it shares with strangers
 /// while it runs, and what is downloaded is the user's to answer for.
 /// </summary>
 public static class TorrentsPlugin

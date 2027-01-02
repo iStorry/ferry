@@ -2,8 +2,8 @@
 .SYNOPSIS
     Publish Ferry for Windows: self-contained, ReadyToRun, ready for the installer or a portable zip.
 .DESCRIPTION
-    Writes artifacts/publish/app-<rid>/ with Ferry.exe, the ferry CLI in cli\, the Linux agent builds in agent\ and the
-    OpenSSH client in openssh\ (fetch-openssh.ps1). The app, CLI and agents are built here from the same source
+    Writes artifacts/publish/app-<rid>/ with Ferry.exe, its helper in cli\, the Linux agent builds in agent\ and the
+    OpenSSH client in openssh\ (fetch-openssh.ps1). The app, helper and agents are built here from the same source
     (publish-cli.ps1, publish-agent.ps1), since the PC and the agent have to be the same build. -Prebuilt uses the ones
     already in artifacts/cli instead (the release workflow puts its own builds there); it fails if the agents aren't there.
     -SmokeTest starts the published app with throwaway settings and checks its window comes up.
@@ -37,7 +37,7 @@ dotnet publish (Join-Path $root 'src\Ferry.App\Ferry.App.csproj') -c Release -r 
     -p:PublishReadyToRun=true -o $out @versionArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# the CLI, next to the app (the installer can put this folder on PATH)
+# the helper, next to the app
 $cli = Join-Path $root "artifacts\cli\ferry-$Rid.exe"
 if (-not $Prebuilt -or -not (Test-Path $cli)) {
     & (Join-Path $PSScriptRoot 'publish-cli.ps1') -Rid $Rid -Version $Version

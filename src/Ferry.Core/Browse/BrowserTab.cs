@@ -1,6 +1,6 @@
 namespace Ferry.Core.Browse;
 
-/// <summary>How a Browser tab's page stands.</summary>
+/// <summary>How a Search tab's page stands.</summary>
 public enum TabState
 {
     /// <summary>Nothing has been read for it: it is read when it is looked at.</summary>
@@ -25,7 +25,7 @@ public interface ITabView
     void Close();
 }
 
-/// <summary>A tab of the Browser: an album's or a file's page, or the list of albums, latest or searched.</summary>
+/// <summary>A tab of the Search page: an album's or a file's page, or the list of albums, latest or searched.</summary>
 public sealed class BrowserTab
 {
     private readonly Action _changed;

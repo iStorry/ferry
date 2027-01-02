@@ -118,7 +118,7 @@ public sealed class SettingsStore(AppPaths paths, IReadOnlyDictionary<string, st
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var ordered = file.OrderBy(e => e.Key, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
-            // a temp file of this process's own (the app and the CLI may write at once), flushed to disk before it
+            // a temp file of this process's own (the app and its helper may write at once), flushed to disk before it
             // replaces the old file, so a crash or a power cut leaves one whole file or the other
             var temporary = $"{path}.{Environment.ProcessId}{TempSuffix}";
             using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))

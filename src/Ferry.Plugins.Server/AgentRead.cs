@@ -4,7 +4,7 @@ namespace Ferry.Plugins.Server;
 
 /// <summary>
 /// <c>ferry agent read &lt;item&gt; &lt;offset&gt; &lt;length&gt;</c>, run on the server over ssh, one per part of a file
-/// coming over (docs/openssh-plan.md §5): that part of a finished file, on stdout. Only an item the agent's queue
+/// coming over: that part of a finished file, on stdout. Only an item the agent's queue
 /// has as done, and only its own file, somewhere under its own folder: the PC never names a path. It runs as a process of its
 /// own beside the agent, so it reads the queue from the agent's queue.json.
 /// </summary>

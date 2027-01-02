@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Ferry.App;
 
-/// <summary>What arrives for a page that isn't showing (links, copied links), held until it takes them, or goes to the Browser (albums, a search).</summary>
+/// <summary>What arrives for a page that isn't showing (links, copied links), held until it takes them, or goes to the Search page (albums, a search).</summary>
 public sealed partial class MainWindow
 {
     private readonly List<LinkBatch> _pendingLinks = []; // for the Downloads page, which may not be showing, or for the server, which may not have answered
@@ -49,7 +49,7 @@ public sealed partial class MainWindow
             TakeHeldLinksToDownloads();
     }
 
-    /// <summary>Album links (pasted on Downloads, or in the command box): each in a tab of its own, in the Browser.</summary>
+    /// <summary>Album links (pasted on Downloads, or in the command box): each in a tab of its own, on the Search page.</summary>
     public void OpenAlbums(IReadOnlyCollection<string> links)
     {
         if (links.Count == 0)

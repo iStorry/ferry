@@ -29,7 +29,7 @@ public sealed record SshTarget(string Host, int Port, string User, string KeyFil
                                TimeSpan Keepalive, string? KeyExchanges = null);
 
 /// <summary>
-/// The arguments of every ssh run, built in one place so every run behaves the same (docs/openssh-plan.md §3.1): the
+/// The arguments of every ssh run, built in one place so every run behaves the same: the
 /// user's ~/.ssh/config and known_hosts are never read, nothing is ever asked on a terminal, a dead connection ends the
 /// process, and the remote command comes last, after "--".
 /// </summary>

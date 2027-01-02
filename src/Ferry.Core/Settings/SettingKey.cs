@@ -37,12 +37,12 @@ public enum SettingType
 
 /// <summary>
 /// One setting: its environment name, type, default and limits. <see cref="All"/> is the one list of settings; the
-/// settings file, the environment, the CLI editor and the app's Settings page all read it.
+/// settings file, the environment and the app's Settings page all read it.
 /// </summary>
 /// <param name="Name">the environment variable and settings-file key ("FERRY_FILES_AT_ONCE")</param>
 /// <param name="Default">the value as text; empty for "none", or for a default the front end decides
 /// (<see cref="DownloadDir"/>)</param>
-/// <param name="Shown">on the app's Settings page and the CLI editor's first screen; the rest are "Advanced"</param>
+/// <param name="Shown">on the app's Settings page; the rest are "Advanced"</param>
 /// <param name="AppOnly">only the Windows app reads it</param>
 public sealed record SettingKey(string Name, SettingType Type, string Default, string Help, bool Shown = false,
                                 bool AppOnly = false)

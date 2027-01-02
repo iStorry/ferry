@@ -342,7 +342,7 @@ public sealed class SitePluginTests : IDisposable
     }
 
     [Fact]
-    public void ApplesPlacementRules()
+    public void AppliesPlacementRules()
     {
         // a full path of this machine's kind: a drive letter is no root on Linux
         var isos = Path.GetFullPath("ISOs");

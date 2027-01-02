@@ -7,7 +7,7 @@ using Ferry.Plugins.VideoStreams;
 
 namespace Ferry.Core.Tests;
 
-/// <summary>HLS and DASH as the Video Streams plugin reads and fetches them, against a server of this test's own.</summary>
+/// <summary>HLS and DASH as the Video Streams plugin reads and fetches them, against a server on loopback.</summary>
 public sealed class VideoStreamTests
 {
     private static readonly Uri At = new("https://x.example/v/m.mpd");
@@ -111,7 +111,7 @@ public sealed class VideoStreamTests
         var secret = Encoding.ASCII.GetBytes("the second piece, which is encrypted");
         using var aes = Aes.Create();
         aes.Key = key;
-        using var server = new PieceServer(new Dictionary<string, byte[]>
+        using var server = Serve(new Dictionary<string, byte[]>
         {
             ["/init"] = "INIT|"u8.ToArray(),
             ["/one"] = "one|"u8.ToArray(),
@@ -141,7 +141,8 @@ public sealed class VideoStreamTests
     [Fact]
     public async Task AWholeFileInPlaceOfTheBytesAskedForIsRefused()
     {
-        using var server = new PieceServer(new Dictionary<string, byte[]> { ["/one"] = "0123456789abcdef"u8.ToArray() });
+        var ignoresRanges = false;
+        using var server = Serve(new Dictionary<string, byte[]> { ["/one"] = "0123456789abcdef"u8.ToArray() }, () => ignoresRanges);
         var folder = Directory.CreateTempSubdirectory().FullName;
         try
         {
@@ -149,9 +150,9 @@ public sealed class VideoStreamTests
             var ranged = new SegmentList([new MediaSegment(new Uri(server.Url, "/one"), (4, 7), null, null)]);
             await Transfer(ranged, part);
             Assert.Equal("4567", File.ReadAllText(part));
-            Assert.Equal("bytes=4-7", server.Requests.Single().Range);
+            Assert.Equal("bytes=4-7", server.Requests.Single().Headers["Range"]);
 
-            server.IgnoresRanges = true;
+            ignoresRanges = true;
             File.Delete(part);
             var e = await Assert.ThrowsAsync<StageException>(() => Transfer(ranged, part));
             Assert.False(e.IsRetryable);
@@ -171,59 +172,17 @@ public sealed class VideoStreamTests
     }
 
     /// <summary>Serves pieces by path, honouring a Range header unless told to answer with the whole file instead.</summary>
-    private sealed class PieceServer : IDisposable
+    private static FakeWeb Serve(Dictionary<string, byte[]> pieces, Func<bool>? ignoresRanges = null) => new((request, response) =>
     {
-        private readonly HttpListener _listener;
-        private readonly IReadOnlyDictionary<string, byte[]> _pieces;
-
-        public PieceServer(IReadOnlyDictionary<string, byte[]> pieces)
+        if (!pieces.TryGetValue(request.Url!.AbsolutePath, out var bytes))
+            return FakeWeb.StatusAsync(response, HttpStatusCode.NotFound);
+        if (request.Headers["Range"] is { } range && ignoresRanges?.Invoke() != true)
         {
-            _pieces = pieces;
-            (_listener, Url) = TestListener.Start();
-            _ = ServeAsync();
+            var ends = range["bytes=".Length..].Split('-').Select(int.Parse).ToArray();
+            response.StatusCode = (int)HttpStatusCode.PartialContent;
+            response.Headers["Content-Range"] = $"bytes {ends[0]}-{ends[1]}/{bytes.Length}";
+            bytes = bytes[ends[0]..(ends[1] + 1)];
         }
-
-        public Uri Url { get; }
-
-        public bool IgnoresRanges { get; set; }
-
-        public List<(string Path, string? Range)> Requests { get; } = [];
-
-        public void Dispose() => _listener.Close();
-
-        private async Task ServeAsync()
-        {
-            while (_listener.IsListening)
-            {
-                HttpListenerContext context;
-                try
-                {
-                    context = await _listener.GetContextAsync();
-                }
-                catch (Exception e) when (e is HttpListenerException or ObjectDisposedException)
-                {
-                    return;
-                }
-                using var response = context.Response;
-                var path = context.Request.Url!.AbsolutePath;
-                var range = context.Request.Headers["Range"];
-                lock (Requests)
-                    Requests.Add((path, range));
-                if (!_pieces.TryGetValue(path, out var bytes))
-                {
-                    response.StatusCode = (int)HttpStatusCode.NotFound;
-                    continue;
-                }
-                if (range is not null && !IgnoresRanges)
-                {
-                    var ends = range["bytes=".Length..].Split('-').Select(int.Parse).ToArray();
-                    response.StatusCode = (int)HttpStatusCode.PartialContent;
-                    response.Headers["Content-Range"] = $"bytes {ends[0]}-{ends[1]}/{bytes.Length}";
-                    bytes = bytes[ends[0]..(ends[1] + 1)];
-                }
-                response.ContentLength64 = bytes.Length;
-                await response.OutputStream.WriteAsync(bytes);
-            }
-        }
-    }
+        return FakeWeb.BytesAsync(response, "application/octet-stream", bytes);
+    });
 }

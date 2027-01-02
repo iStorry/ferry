@@ -7,6 +7,7 @@ using Ferry.Core.Plugins;
 using Ferry.Core.Settings;
 using Ferry.Core.Sites;
 using Ferry.Plugins.Server;
+using Ferry.Plugins.Host;
 
 namespace Ferry.Core.Tests;
 
@@ -67,6 +68,20 @@ public sealed class PluginTests : IDisposable
     {
         using var entry = zip.CreateEntry(name).Open();
         entry.Write(bytes);
+    }
+
+    [Fact]
+    public async Task APluginThatFailsAsItStartsIsAFailureToReadNotTheAgents()
+    {
+        var page = new PageLink(new Uri("https://example.test/a/one"), PageKind.Album, "one");
+        var browsing = new GuardedBrowsing(() => throw new InvalidOperationException("no cookie jar"), "Example");
+        var lookup = new GuardedLookup(() => throw new InvalidOperationException("no cookie jar"), "Example");
+        var failures = new[]
+        {
+            await Assert.ThrowsAsync<StageException>(() => browsing.OpenAsync(page, default)),
+            await Assert.ThrowsAsync<StageException>(() => lookup.SearchAsync("one", default)),
+        };
+        Assert.All(failures, e => Assert.Equal("The Example plugin failed: no cookie jar", e.Message));
     }
 
     [Fact]

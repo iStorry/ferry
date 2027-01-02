@@ -17,11 +17,11 @@ public sealed record ServerSetupRequest(string Host, int Port, string User, stri
 /// <param name="FreeBytes">free space in the server's download folder, when the agent can tell</param>
 /// <param name="CreatedKey">Ferry made a key of its own (the user logged in with a password)</param>
 /// <param name="KeyFile">the private key file Ferry logs in with from now on</param>
-public sealed record ServerSetupResult(string Display, string HostKey, string Rid, string AgentVersion, long? FreeBytes, bool CreatedKey,
+public sealed record ServerSetupResult(string Display, string HostKey, string Rid, long? FreeBytes, bool CreatedKey,
                                        string KeyFile = "");
 
 /// <summary>
-/// Setting up server mode (§4.5, docs/openssh-plan.md §4): record the server's key and have it confirmed, swap a
+/// Setting up server mode: record the server's key and have it confirmed, swap a
 /// password for a key of Ferry's own, check the server, upload and start the agent, and say hello. Only once all of
 /// that worked are the key and known_hosts moved into place and the settings (mode, host, user, fingerprint, key file)
 /// saved; until then they are scratch files beside them.
@@ -125,7 +125,7 @@ public static class ServerSetup
             foreach (var (key, value) in saved)
                 planned[key] = value;
             progress("Talking to the agent");
-            var (version, free, session) = await HelloAsync(connection, installer, planned, cancel);
+            var (free, session) = await HelloAsync(connection, installer, planned, cancel);
             await session.DisposeAsync();
 
             // all of it worked: the scratch files take their places, and a key moved over before OpenSSH isn't needed
@@ -144,7 +144,7 @@ public static class ServerSetup
                 ServerLogin.Forget(secrets);
             foreach (var (key, value) in saved)
                 store.Set(key, value);
-            return new ServerSetupResult(profile.Display, offered.Fingerprint, rid, version, free, request.Password is not null, keyPath);
+            return new ServerSetupResult(profile.Display, offered.Fingerprint, rid, free, request.Password is not null, keyPath);
         }
         catch (Exception) when (authorized is not null)
         {
@@ -217,8 +217,8 @@ public static class ServerSetup
         chosen is not null
             ? $"The agent build {chosen} doesn't exist."
             : $"There is no agent build for {rid} here, and no GitHub release of Ferry {Product.Version} to fetch it from. " +
-              $"Put ferry-{rid} (the Linux build of ferry) next to this program, or choose it with FERRY_SERVER_AGENT " +
-              "(or --agent at setup). In a build of your own, tools/publish-agent.ps1 makes it.";
+              $"Put ferry-{rid} (the Linux build of ferry) next to this program, or choose it with FERRY_SERVER_AGENT. " +
+              "In a build of your own, tools/publish-agent.ps1 makes it.";
 
     /// <summary>The server's agent is another version and nothing here could replace it: what to do, for the user, with no retry.</summary>
     public static string AgentNotReplaced(AgentVersionException mismatch) =>
@@ -259,7 +259,7 @@ public static class ServerSetup
     /// Hello to the agent just started, with the settings it will run with; an older running build is replaced. The
     /// talk stays open for more questions, and ends when the returned session is disposed.
     /// </summary>
-    private static async Task<(string Version, long? Free, AgentTalk Session)> HelloAsync(
+    private static async Task<(long? Free, AgentTalk Session)> HelloAsync(
         ServerConnection connection, AgentInstaller installer, Dictionary<string, string> settings, CancellationToken cancel)
     {
         for (var attempt = 1; ; attempt++)
@@ -288,7 +288,7 @@ public static class ServerSetup
                 if (hello.Error is { } error)
                     throw new StageException(Stage.Server, $"The agent on {connection.Display} refused: {error}");
                 var space = await talk.Client.SendAsync(new AgentRequest(0, AgentCommand.Space), cancel);
-                return (hello.Version ?? "?", space.FreeBytes, talk);
+                return (space.FreeBytes, talk);
             }
             catch
             {

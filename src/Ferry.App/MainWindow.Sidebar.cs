@@ -19,7 +19,7 @@ public sealed partial class MainWindow
     private const double CompactSidebar = 64;
     // lower than this, how the queue is going would leave no room for the places
     private const double GoingHeight = 600;
-    // the same, with the Browser and its tabs among them
+    // the same, with the Search page and its tabs among them
     private const double GoingHeightWithTabs = 740;
     // a place's own, with the gap after it
     private const double PlaceHeight = 44;
@@ -36,7 +36,7 @@ public sealed partial class MainWindow
 
     public event Action? SaysGoingChanged;
 
-    /// <summary>What plugins add to the window is there while they offer it: the Browser while one has a site to browse, the Library while one looks titles up, the server's files while there is a server.</summary>
+    /// <summary>What plugins add to the window is there while they offer it: the Search page while one has a site to browse, the Library while one looks titles up, the server's files while there is a server.</summary>
     private void UpdatePlugins()
     {
         var browse = _app.Browse.IsOffered;

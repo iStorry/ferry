@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Navigation;
 namespace Ferry.App.Pages;
 
 /// <summary>
-/// The Browser: the page of the tab that shows (docs/mocks/browser-tabs.html), made when the tab is first looked at and kept
+/// The Search page: the page of the tab that shows (docs/mocks/browser-tabs.html), made when the tab is first looked at and kept
 /// with it, so each tab comes back as it was left.
 /// </summary>
 public sealed partial class BrowserPlace : Page

@@ -7,14 +7,14 @@ using Ferry.Core.Sites;
 
 namespace Ferry.Plugins.BrowserLink;
 
-/// <summary>The browser's end of Browser Link: Chrome and Edge start the CLI with the extension's origin, and speak length-prefixed JSON on its stdin.</summary>
+/// <summary>The browser's end of Browser Link: Chrome and Edge start the helper with the extension's origin, and speak length-prefixed JSON on its stdin.</summary>
 public static class BrowserHost
 {
     private const string OriginPrefix = "chrome-extension://";
     private const int MostMessageBytes = 1 << 20;
     private const string MagnetScheme = "magnet";
 
-    /// <summary>The CLI was started by a browser, for the extension.</summary>
+    /// <summary>The helper was started by a browser, for the extension.</summary>
     public static bool IsStartedFor(string[] args) => args is [var origin, ..] && origin.StartsWith(OriginPrefix, StringComparison.Ordinal);
 
     /// <summary>Takes one message and gives it to the app, which is started if need be.</summary>
@@ -43,11 +43,15 @@ public static class BrowserHost
     {
         using var json = JsonDocument.Parse(message);
         var root = json.RootElement;
-        var link = root.GetProperty("url").GetString() ?? throw new JsonException("no link");
-        var referer = root.TryGetProperty("referer", out var from) ? from.GetString() : null;
-        var cookies = root.TryGetProperty("cookies", out var given) ? given.GetString() : null;
+        if (root.ValueKind != JsonValueKind.Object || Text(root, "url") is not { } link)
+            throw new JsonException("no link");
+        var referer = Text(root, "referer");
+        var cookies = Text(root, "cookies");
         return (link, RequestDetails.TryCreate(referer, cookies, [], out var details, out _) ? details : RequestDetails.None);
     }
+
+    private static string? Text(JsonElement message, string name) =>
+        message.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     /// <summary>The message names a link the app can take: a web link, or a magnet link.</summary>
     private static bool IsWebLink(byte[] message)

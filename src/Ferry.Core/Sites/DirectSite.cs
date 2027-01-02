@@ -28,8 +28,7 @@ public sealed class DirectSite(HttpFetcher http, string userAgent, bool refuseUn
 
     public bool TryParseFile(Uri link, [NotNullWhen(true)] out FileLink? file, [NotNullWhen(false)] out string? reason)
     {
-        // the part after # never reaches the server
-        file = new FileLink(SiteId, link, new UriBuilder(link) { Fragment = "" }.Uri.ToString());
+        file = new FileLink(SiteId, link, LinkKeys.WithoutFragment(link));
         reason = null;
         return true;
     }

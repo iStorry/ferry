@@ -141,10 +141,9 @@ public static class Dialogs
     }
 
     /// <summary>
-    /// A form, with no icon (its fields say what it is about), whose buttons the caller sets up; show it with
-    /// <see cref="ShowFormAsync"/>. Null if it can't be shown.
+    /// The dialog itself, with no icon, whose buttons the caller sets up. Null if it can't be shown.
     /// </summary>
-    public static ContentDialog? Form(XamlRoot? root, string title, UIElement content)
+    private static ContentDialog? Form(XamlRoot? root, string title, UIElement content)
     {
         root ??= App.Window?.Content?.XamlRoot;
         if (root is null)
@@ -173,9 +172,6 @@ public static class Dialogs
             button.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         }
     }
-
-    /// <summary>Show a dialog from <see cref="Form"/>, after any that is open.</summary>
-    public static Task<ContentDialogResult> ShowFormAsync(ContentDialog dialog) => ShowAsync(dialog);
 
     /// <summary>
     /// Say what is about to happen, counting down, with a way out; true when the time ran out, false when the user

@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
-# Publish the ferry CLI as one file for a Linux RID (linux-x64, linux-arm64).
+# Publish the server's agent (src/Ferry.Agent) as one file for a Linux RID (linux-x64, linux-arm64).
 # Usage: publish-cli.sh [rid] [version]. Writes artifacts/cli/ferry-<rid>.
-# A self-contained single file, not trimmed, as it loads the plugins people install. Native AOT would tie the binary to the glibc of the build
-# machine, so a server older than it couldn't run the agent; .NET's own runtime host is built for older ones. It also
-# cross-builds, so both Linux RIDs come from one x64 machine.
+# A self-contained single file, not trimmed, as it loads the plugins people install. Native AOT would tie the binary to the
+# glibc of the build machine, so a server older than it couldn't run the agent; .NET's own runtime host is built for older
+# ones. It also cross-builds, so both Linux RIDs come from one x64 machine.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 

@@ -19,9 +19,6 @@ public interface IDownloadQueue : IAsyncDisposable
     /// <summary>In the order they are downloaded in.</summary>
     IReadOnlyList<QueueItem> Items { get; }
 
-    /// <summary>Completes when nothing is waiting or downloading.</summary>
-    Task WhenIdle { get; }
-
     QueueItem? Find(Guid id);
 
     /// <summary>

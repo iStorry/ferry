@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <IsAotCompatible>true</IsAotCompatible>
-    <!-- LibraryImport (source-generated P/Invoke, AOT-safe): the job that ends ssh with the app, the terminal's size -->
+    <!-- LibraryImport (source-generated P/Invoke, AOT-safe): the job that ends ssh with the app, askpass's short path -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

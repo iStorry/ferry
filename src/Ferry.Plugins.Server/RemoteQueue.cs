@@ -38,7 +38,6 @@ public sealed class RemoteQueue : IDownloadQueue
     private bool _held;
     private bool _synced; // a hello has said what the server has: an item with no view is one the server no longer has
     private TaskCompletionSource _idle = Completed();
-    private TaskCompletionSource _collected = Completed();
 
     // an agent that doesn't answer at all (hung, or a connection gone quiet) is a failure to show, not a wait for ever
     private static readonly TimeSpan AnswerTimeout = TimeSpan.FromMinutes(1);
@@ -117,25 +116,13 @@ public sealed class RemoteQueue : IDownloadQueue
         }
     }
 
-    public Task WhenIdle
+    /// <summary>Completes when nothing is waiting, downloading or coming over, and the server has heard of what came; for tests.</summary>
+    internal Task WhenIdle
     {
         get
         {
             lock (_lock)
                 return _idle.Task;
-        }
-    }
-
-    /// <summary>
-    /// Completes when the server has heard of every file brought over so far. Until then it still offers them, so a
-    /// process that stops first would bring them over again next time.
-    /// </summary>
-    public Task WhenCollected
-    {
-        get
-        {
-            lock (_lock)
-                return _collected.Task;
         }
     }
 
@@ -758,23 +745,16 @@ public sealed class RemoteQueue : IDownloadQueue
         Raise(events);
     }
 
-    /// <summary>Note whether the queue is idle and whether the server has heard of what came over; under the lock.</summary>
+    /// <summary>Note whether the queue is idle; under the lock.</summary>
     private void NoteHowItStands()
     {
-        var collecting = _views.Exists(v => v.Overlay is { CollectPending: true });
-        var busy = collecting || _views.Exists(v => v.Overlay is null
+        var busy = _views.Exists(v => v.Overlay is null
             ? v.Server.State is QueueState.Waiting or QueueState.Resolving or QueueState.Downloading
-            : v.Overlay.Run is not null || v.Overlay.State is QueueState.OnServer or QueueState.Transferring);
-        Settle(ref _idle, !busy);
-        Settle(ref _collected, !collecting);
-    }
-
-    private static void Settle(ref TaskCompletionSource signal, bool settled)
-    {
-        if (settled)
-            signal.TrySetResult();
-        else if (signal.Task.IsCompleted)
-            signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            : v.Overlay is { CollectPending: true } or { Run: not null } or { State: QueueState.OnServer or QueueState.Transferring });
+        if (!busy)
+            _idle.TrySetResult();
+        else if (_idle.Task.IsCompleted)
+            _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private async Task TransferAsync(View view, AgentClient client, CancellationToken stop)

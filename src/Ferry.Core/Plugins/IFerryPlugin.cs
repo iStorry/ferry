@@ -31,7 +31,7 @@ public interface IFerryPlugin
     LinkClaims Claims { get; }
 }
 
-/// <summary>A plugin whose site has albums to look through: the Browser page shows them, and the server watches them for new files.</summary>
+/// <summary>A plugin whose site has albums to look through: the Search page shows them, and the server watches them for new files.</summary>
 public interface IBrowsingPlugin : IFerryPlugin
 {
     /// <summary>Which of its links are an album's page and which a file's.</summary>

@@ -19,7 +19,7 @@ namespace Ferry.Plugins.Host;
 public sealed record InstalledPlugin(string Id, string Version, string Sha256, SitePlugin? Plugin, string? Problem, SiteBrowsing? Browsing = null,
                                      Func<PluginContext, ITitleLookup>? Lookup = null, Action<PassedCheck>? Passed = null);
 
-/// <summary>A plugin's site as the Browser page needs it: which links are its pages, and what reads them.</summary>
+/// <summary>A plugin's site as the Search page needs it: which links are its pages, and what reads them.</summary>
 /// <param name="Make">what reads the site, with the settings in the context; a throw inside it is said of the plugin</param>
 public sealed record SiteBrowsing(LinkClaims Claims, PagePatterns Pages, Func<PluginContext, ISiteBrowsing> Make);
 
@@ -78,8 +78,8 @@ public static class InstalledPlugins
                 || !(browsing?.Lists ?? []).SequenceEqual(manifest.Lists ?? [])
                 || loaded is ILookupPlugin != manifest.LooksUpTitles)
                 throw new PluginException("Its code and its manifest disagree about its name, its switch or what it offers. It needs packing again.");
-            var site = browsing is null ? null : new SiteBrowsing(loaded.Claims, browsing.Pages, context => new GuardedBrowsing(browsing.Browse(context), plugin.Name));
-            Func<PluginContext, ITitleLookup>? lookup = loaded is ILookupPlugin looks ? context => new GuardedLookup(looks.Lookup(context), plugin.Name) : null;
+            var site = browsing is null ? null : new SiteBrowsing(loaded.Claims, browsing.Pages, context => new GuardedBrowsing(() => browsing.Browse(context), plugin.Name));
+            Func<PluginContext, ITitleLookup>? lookup = loaded is ILookupPlugin looks ? context => new GuardedLookup(() => looks.Lookup(context), plugin.Name) : null;
             Action<PassedCheck>? passed = loaded is ICheckedPlugin checks ? pass => Hear(plugin.Name, log, () => checks.Passed(pass)) : null;
             return new InstalledPlugin(manifest.Id, manifest.Version, package.Sha256, Guarded(plugin, log), null, site, lookup, passed);
         }
@@ -224,15 +224,18 @@ internal sealed class GuardedLister(IFileLister lister, string plugin) : IFileLi
 }
 
 /// <summary>A plugin's reader of its site, asked through the same wall.</summary>
-internal sealed class GuardedBrowsing(ISiteBrowsing site, string plugin) : ISiteBrowsing
+/// <param name="make">made when it is first asked something: the agent makes it as it starts, and a throw there would stop the agent</param>
+internal sealed class GuardedBrowsing(Func<ISiteBrowsing> make, string plugin) : ISiteBrowsing
 {
-    public Task<BrowsedPage> OpenAsync(PageLink link, CancellationToken cancel) => Guard(() => site.OpenAsync(link, cancel));
+    private readonly Lazy<ISiteBrowsing> _site = new(make);
 
-    public Task<IReadOnlyList<AlbumCard>> AlbumsAsync(AlbumQuery query, CancellationToken cancel) => Guard(() => site.AlbumsAsync(query, cancel));
+    public Task<BrowsedPage> OpenAsync(PageLink link, CancellationToken cancel) => Guard(() => _site.Value.OpenAsync(link, cancel));
 
-    public Task<byte[]> ThumbnailAsync(Uri picture, CancellationToken cancel) => Guard(() => site.ThumbnailAsync(picture, cancel));
+    public Task<IReadOnlyList<AlbumCard>> AlbumsAsync(AlbumQuery query, CancellationToken cancel) => Guard(() => _site.Value.AlbumsAsync(query, cancel));
 
-    public Task<AlbumDetails> DetailsAsync(PageLink album, CancellationToken cancel) => Guard(() => site.DetailsAsync(album, cancel));
+    public Task<byte[]> ThumbnailAsync(Uri picture, CancellationToken cancel) => Guard(() => _site.Value.ThumbnailAsync(picture, cancel));
+
+    public Task<AlbumDetails> DetailsAsync(PageLink album, CancellationToken cancel) => Guard(() => _site.Value.DetailsAsync(album, cancel));
 
     private async Task<T> Guard<T>(Func<Task<T>> read)
     {
@@ -248,13 +251,16 @@ internal sealed class GuardedBrowsing(ISiteBrowsing site, string plugin) : ISite
 }
 
 /// <summary>A plugin's search of its site, asked through the same wall.</summary>
-internal sealed class GuardedLookup(ITitleLookup lookup, string plugin) : ITitleLookup
+/// <param name="make">made when it is first asked something, as above</param>
+internal sealed class GuardedLookup(Func<ITitleLookup> make, string plugin) : ITitleLookup
 {
+    private readonly Lazy<ITitleLookup> _lookup = new(make);
+
     public async Task<IReadOnlyList<FoundTitle>> SearchAsync(string name, CancellationToken cancel)
     {
         try
         {
-            return await lookup.SearchAsync(name, cancel);
+            return await _lookup.Value.SearchAsync(name, cancel);
         }
         catch (Exception e) when (e is not (StageException or OperationCanceledException))
         {

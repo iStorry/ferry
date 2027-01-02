@@ -1,6 +1,6 @@
 namespace Ferry.Core.Queue;
 
-/// <summary>The last few speeds measured, oldest first, for the Downloads page's graph.</summary>
+/// <summary>The last few speeds measured, oldest first, for the Server page's graph.</summary>
 public sealed class SpeedHistory(int capacity)
 {
     private readonly Queue<double> _samples = new(capacity);

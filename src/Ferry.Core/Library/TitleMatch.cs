@@ -166,7 +166,7 @@ public static partial class TitleMatch
                            .Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
-    /// <summary>Without small words at the end, nor at the start but an article: "of Abyss" is "Abyss", "Agents of" is "Keepers".</summary>
+    /// <summary>Without small words at the end, nor at the start but an article: "of Abyss" is "Abyss", "Keepers of" is "Keepers".</summary>
     private static string[] Trimmed(string[] words)
     {
         var (from, to) = (0, words.Length);

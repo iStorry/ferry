@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      # Windows builds everything, the WinUI app too; Linux builds Core, the plugins, the CLI and the tests
+      # Windows builds everything, the WinUI app too; Linux builds Core, the plugins, the agent and the tests
       - name: Build, format, test (Windows)
         if: runner.os == 'Windows'
         run: |

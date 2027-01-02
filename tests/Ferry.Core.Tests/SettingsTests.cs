@@ -5,7 +5,7 @@ using Ferry.Plugins.Server;
 
 namespace Ferry.Core.Tests;
 
-/// <summary>Settings: environment over file over default, problems reported, the file saved safely, the Go import.</summary>
+/// <summary>Settings: environment over file over default, problems reported, the file saved safely.</summary>
 public sealed class SettingsTests : IDisposable
 {
     private const long MiB = 1 << 20;

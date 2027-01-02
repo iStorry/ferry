@@ -30,14 +30,7 @@ public sealed class Aria2Queue(HttpFetcher http, Uri address, string? token, Fun
         foreach (var answer in new[] { await AskAsync("aria2.tellActive", cancel), await AskAsync("aria2.tellWaiting", cancel, 0, MostListed), await AskAsync("aria2.tellStopped", cancel, 0, MostListed) })
         {
             using var json = JsonAnswer.Parse(answer, Name, Stage.Server);
-            try
-            {
-                tasks.AddRange(json.RootElement.GetProperty("result").EnumerateArray().Select(Read));
-            }
-            catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException)
-            {
-                throw new StageException(Stage.Server, $"{Name}'s answer could not be read.", inner: e);
-            }
+            tasks.AddRange(json.RootElement.GetProperty("result").EnumerateArray().Select(Read));
         }
         return tasks;
     }

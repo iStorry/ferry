@@ -79,7 +79,8 @@ public sealed class DownloadQueue : IDownloadQueue
         }
     }
 
-    public Task WhenIdle
+    /// <summary>Completes when nothing is waiting or downloading; for tests.</summary>
+    internal Task WhenIdle
     {
         get
         {

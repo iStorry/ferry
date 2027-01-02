@@ -3,7 +3,7 @@ using Ferry.Core.Browse;
 
 namespace Ferry.App.Services;
 
-/// <summary>The albums read so far for one Browser tab: the latest, those its search finds, or another of the site's lists, a page at a time. Used on the UI thread only.</summary>
+/// <summary>The albums read so far for one Search tab: the latest, those its search finds, or another of the site's lists, a page at a time. Used on the UI thread only.</summary>
 public sealed class AlbumList(BrowseHost browse)
 {
     private List<AlbumCard>? _albums;

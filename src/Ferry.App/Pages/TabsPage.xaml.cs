@@ -14,7 +14,7 @@ using Windows.System;
 namespace Ferry.App.Pages;
 
 /// <summary>
-/// The Browser's tabs as cards, a session at a time, over the tab that shows, which Escape goes
+/// The Search page's tabs as cards, a session at a time, over the tab that shows, which Escape goes
 /// back to. Looking into another session reads nothing: that waits until it is opened.
 /// </summary>
 public sealed partial class TabsPage : Page

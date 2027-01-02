@@ -13,8 +13,6 @@ public sealed class SecretStore(string folder)
 {
     private const string Suffix = ".secret";
 
-    public static SecretStore For(AppPaths paths) => new(Path.Combine(paths.ConfigFolder, "secrets"));
-
     /// <summary>The folder the secrets are in.</summary>
     public string Folder => folder;
 

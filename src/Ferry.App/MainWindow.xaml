@@ -36,7 +36,7 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <!-- with more Browser tabs than fit, their list gets shorter and scrolls; everything else stays where it is -->
+                <!-- with more Search tabs than fit, their list gets shorter and scrolls; everything else stays where it is -->
                 <services:SidePanel x:Name="PlacesTop" Spacing="4">
                     <!-- how fast, on every page, when there is room and something in the queue; else it is at the top of the Downloads page -->
                     <StackPanel x:Name="Going" Padding="12,8,12,8" Visibility="Collapsed">
@@ -90,7 +90,7 @@
                         </Grid>
                     </RadioButton>
 
-                    <!-- the session in the Browser and its tabs, on every page (MainWindow.Tabs.cs) -->
+                    <!-- the session on the Search page and its tabs, on every page (MainWindow.Tabs.cs) -->
                     <Button x:Name="SessionLine" Style="{StaticResource PillButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Height="40"
                             Padding="12,0" CornerRadius="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontWeight="Normal" Click="OnSessionLine" Visibility="Collapsed">
                         <Grid>

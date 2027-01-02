@@ -21,7 +21,7 @@ public readonly record struct SizeRange(long? Min, long? Max)
         (Min, Max) is (null, null) || size is { } known && (Min is not { } min || known >= min) && (Max is not { } max || known < max);
 }
 
-/// <summary>Which of a page's files the Browser shows, and in what order.</summary>
+/// <summary>Which of a page's files the Search page shows, and in what order.</summary>
 /// <param name="Text">words that must all be in a file's name, in any case; blank for any name</param>
 /// <param name="Kinds">the kinds shown; empty for every kind</param>
 /// <param name="HideInDownloads">leave out files already in the Downloads queue</param>

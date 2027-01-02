@@ -7,7 +7,7 @@ namespace Ferry.Plugins.Server;
 /// <summary>
 /// How ssh logs in to the server: a private key file (<see cref="ServerKeys.ServerKey"/>), and its passphrase when it
 /// has one (kept in the <see cref="SecretStore"/>, handed over through <see cref="Askpass"/>). After setup it is keys
-/// only: a password is used once, to add Ferry's own key (docs/openssh-plan.md, decision 2).
+/// only: a password is used once, to add Ferry's own key.
 /// </summary>
 public sealed record OpenSshLogin(string KeyFile, string? Passphrase)
 {

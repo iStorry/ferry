@@ -212,7 +212,7 @@ public sealed partial class MainWindow
         var off = links.Select(link => sites?.OffSiteOf(link)).OfType<Core.Sites.ISite>().FirstOrDefault();
         var lines = new List<CommandItem>
         {
-            new(off is null ? "" : "",
+            new(off is null ? "\ue896" : "\uea86",
                 off is null ? count == 1 ? "Add this link" : $"Add {count} links" : $"{off.Name} is off",
                 off is null ? _app.Settings.Boolean(SettingKey.AskBeforeAdding) ? "Shows each one's name and size first" : "" : $"Turn it on to download {(count == 1 ? "this" : "these")}",
                 "Enter",
@@ -230,7 +230,7 @@ public sealed partial class MainWindow
             var kinds = links.Select(link => sites.TryParse(link, out var file, out _) ? sites.NameOf(file.SiteId) : null).OfType<string>()
                 .GroupBy(name => name, StringComparer.Ordinal);
             foreach (var kind in kinds)
-                lines.Add(new CommandItem("", kind.Key, kind.Count() == 1 ? "" : $"{kind.Count()} links"));
+                lines.Add(new CommandItem("\ue71b", kind.Key, kind.Count() == 1 ? "" : $"{kind.Count()} links"));
         }
         return lines;
     }
@@ -277,7 +277,7 @@ public sealed partial class MainWindow
             yield return new CommandItem(plugin.Glyph, plugin.Name, "Plugin", Run: () => Done(() => ShowPlugin(plugin.Name)));
     }
 
-    /// <summary>The Browser's tabs, by their names, in every session.</summary>
+    /// <summary>The Search page's tabs, by their names, in every session.</summary>
     private IEnumerable<CommandItem> OpenTabs(string words)
     {
         if (BrowserItem.Visibility != Visibility.Visible)

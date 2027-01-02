@@ -25,7 +25,6 @@ public sealed class ServerSession : IAsyncDisposable
     private readonly ConnectionFiles _files = new();
     private readonly SemaphoreSlim _connecting = new(1, 1);
     private readonly CancellationTokenSource _closing = new();
-    private readonly TaskCompletionSource _gaveUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Lock _lock = new();
     private ServerConnection? _connection;
     private AgentChannel? _channel;
@@ -51,14 +50,9 @@ public sealed class ServerSession : IAsyncDisposable
     /// </summary>
     public event Action<Exception>? ReconnectFailed;
 
-    /// <summary>Completes after a <see cref="ReconnectFailed"/> with no more tries: nothing will come from the server now without the user.</summary>
-    public Task GaveUp => _gaveUp.Task;
-
     /// <summary>Connect to the server set up in <paramref name="settings"/>, with the login saved beside <paramref name="secrets"/>.</summary>
     /// <param name="requests">the request details saved from last time (<see cref="RequestStore"/>), by item, for the queue</param>
     /// <param name="log">where the queue notes a listener's failure, or a line from the agent that isn't a message</param>
-    /// <param name="holdTransfers">nothing comes over until the queue is let go (<see cref="RemoteQueue.SetHeldAsync"/>): for
-    /// what only looks at the server, and for what has to be listening first</param>
     /// <param name="plugins">the plugins installed on this PC, which the server is to have, no more and no fewer; null to leave the server's as they are</param>
     /// <exception cref="HostKeyChangedException">the server's key is not the confirmed one</exception>
     /// <exception cref="StageException">no server set up, no login, no OpenSSH client, the server can't be reached, or
@@ -66,12 +60,11 @@ public sealed class ServerSession : IAsyncDisposable
     /// <exception cref="AgentVersionException">the server runs another build and there's no agent build here to replace it</exception>
     public static async Task<ServerSession> OpenAsync(FerrySettings settings, SecretStore secrets, CancellationToken cancel,
                                                       IReadOnlyDictionary<Guid, RequestDetails>? requests = null, Action<string, Exception>? log = null,
-                                                      bool holdTransfers = false, PluginStore? plugins = null)
+                                                      PluginStore? plugins = null)
     {
         var session = new ServerSession(settings, secrets, requests, log, plugins);
         try
         {
-            await session.Queue.SetHeldAsync(holdTransfers);
             await session.ConnectAsync(cancel);
         }
         catch
@@ -271,7 +264,6 @@ public sealed class ServerSession : IAsyncDisposable
             {
                 ReconnectStopped();
                 ReconnectFailed?.Invoke(e);
-                _gaveUp.TrySetResult();
                 return; // never retried without the user
             }
 #pragma warning disable CA1031 // whatever went wrong (a full disk for the agent cache, say), the loop must go on trying

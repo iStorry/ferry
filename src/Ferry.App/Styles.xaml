@@ -27,7 +27,6 @@
             <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#1B2225" />
             <SolidColorBrush x:Key="FerryCardHoverBrush" Color="#222B2F" />
             <SolidColorBrush x:Key="FerryRaisedBrush" Color="#242D31" />
-            <SolidColorBrush x:Key="FerrySunkBrush" Color="#0AF0F5F6" />
             <SolidColorBrush x:Key="FerryEdgeBrush" Color="#0DF0F5F6" />
             <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="#1AF0F5F6" />
             <SolidColorBrush x:Key="DividerStrokeColorDefaultBrush" Color="#1AF0F5F6" />
@@ -161,10 +160,6 @@
             <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#242D31" />
             <SolidColorBrush x:Key="ContentDialogSeparatorBorderBrush" Color="Transparent" />
             <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#1AF0F5F6" />
-            <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#1B2225" />
-            <SolidColorBrush x:Key="ExpanderContentBackground" Color="#1B2225" />
-            <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="Transparent" />
 
             <!-- a list's selection is a quiet fill, with no bar of accent: nothing about it is moving -->
             <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#1AF0F5F6" />
@@ -180,7 +175,6 @@
             <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="FerryCardHoverBrush" Color="#F6F8F9" />
             <SolidColorBrush x:Key="FerryRaisedBrush" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="FerrySunkBrush" Color="#0A10191D" />
             <SolidColorBrush x:Key="FerryEdgeBrush" Color="#0F10191D" />
             <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="#1A10191D" />
             <SolidColorBrush x:Key="DividerStrokeColorDefaultBrush" Color="#1A10191D" />
@@ -307,10 +301,6 @@
             <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#E4EAEC" />
             <SolidColorBrush x:Key="ContentDialogSeparatorBorderBrush" Color="Transparent" />
             <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#1A10191D" />
-            <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="ExpanderContentBackground" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="Transparent" />
 
             <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#1A10191D" />
             <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#1F10191D" />
@@ -329,7 +319,6 @@
             <SolidColorBrush x:Key="FerryHoldWashBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="FerryBadWashBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="FerryCardHoverBrush" Color="{ThemeResource SystemColorWindowColor}" />
-            <SolidColorBrush x:Key="FerrySunkBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="FerryRaisedBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <!-- with no fills of their own, cards are told apart by a line -->
             <SolidColorBrush x:Key="FerryEdgeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
@@ -920,7 +909,7 @@
         </Setter>
     </Style>
 
-    <!-- a Browser tab in the sidebar: a quiet fill under the pointer. That of the one showing is the row's own -->
+    <!-- a Search tab in the sidebar: a quiet fill under the pointer. That of the one showing is the row's own -->
     <Style x:Key="SideTabStyle" TargetType="ListViewItem">
         <Setter Property="Height" Value="40" />
         <Setter Property="MinWidth" Value="0" />

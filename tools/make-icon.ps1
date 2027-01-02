@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Draw Ferry's icon: a rounded square in tide to deep harbour, with a download arrow landing on water (docs/mocks/ferry.js, mark).
+    Draw Ferry's icon: a rounded square in tide to deep harbour, with a download arrow landing on water.
 .DESCRIPTION
     Writes src/Ferry.App/Assets/AppIcon.png (256 px, for the title bar and About) and AppIcon.ico (16 to 256 px, for
     the window, the taskbar and the installer). Windows PowerShell 5.1 or later on Windows (System.Drawing).
@@ -28,7 +28,7 @@ function Draw-Icon([int]$size) {
     $brush = New-Object System.Drawing.Drawing2D.LinearGradientBrush $rect, ([System.Drawing.Color]::FromArgb(255, 47, 191, 174)), ([System.Drawing.Color]::FromArgb(255, 11, 79, 99)), 45.0
     $g.FillPath($brush, $path)
 
-    # the arrow landing on water, on a grid of 32 as docs/mocks/ferry.js draws it: a stem, a head, and a wave
+    # the arrow landing on water, on a grid of 32: a stem, a head, and a wave
     function At([double]$x, [double]$y) { New-Object System.Drawing.PointF ([single]($x * $size / 32)), ([single]($y * $size / 32)) }
     $w = [single]([Math]::Max(1.5, $size * 0.08))
     $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), $w

@@ -5,7 +5,8 @@ rules below are from memory, so check them when you sign up.
 
 ## Steps
 
-1. Replace `extensions/browser/icons/icon128.png` if Ferry has its own icon by then.
+1. Replace `extensions/browser/icons/icon128.png`, which is still an older icon, with Ferry's own
+   (`src/Ferry.App/Assets/AppIcon.png`, at 128 by 128).
 2. Build the zip:
 
    ```powershell

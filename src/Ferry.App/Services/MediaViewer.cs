@@ -17,9 +17,9 @@ using Windows.System;
 namespace Ferry.App.Services;
 
 /// <summary>
-/// A window that plays a video or shows a picture from the Browser without downloading it, goes to the one before or
+/// A window that plays a video or shows a picture from the Search page without downloading it, goes to the one before or
 /// after among the open album's videos and pictures, and to the album before or after (the arrow keys, as on the
-/// Browser). The server's plugin says where each one is; the bytes come through the server or straight to this PC
+/// Search page). The server's plugin says where each one is; the bytes come through the server or straight to this PC
 /// (<see cref="SettingKey.MediaRoute"/>, switched here for what is open), through a <see cref="MediaRelay"/> that sends
 /// what the site asks for with them. A folder of the server's own files plays here too (<see cref="ShowFolder"/>): those are
 /// read from the server as they play, and have no albums beside them and no other way to come. One window at a time:
@@ -78,7 +78,7 @@ internal sealed partial class MediaViewer
     private string? _album;
     private Func<int, string?>? _stepAlbum;
     private Func<BrowsedFile, Task<bool>> _download;
-    private object? _from; // the Browser tab it follows
+    private object? _from; // the Search tab it follows
     private ServerFolder? _server; // reads the files when they are the server's own, not a site's
     private bool _awaitingAlbum;
     private CancellationTokenSource? _loading;
@@ -170,11 +170,11 @@ internal sealed partial class MediaViewer
     /// <param name="files">the open album's videos and pictures, in the order it shows them</param>
     /// <param name="album">the album's name, when it has one</param>
     /// <param name="stepAlbum">
-    /// opens the album <c>by</c> places before or after the open one on the Browser, which then hands it over
+    /// opens the album <c>by</c> places before or after the open one on the Search page, which then hands it over
     /// (<see cref="AlbumOpened"/>); returns null when it does, else why it can't
     /// </param>
     /// <param name="download">adds one of them to Downloads; true when it is there</param>
-    /// <param name="from">the Browser tab it is opened from, whose albums it follows from now on</param>
+    /// <param name="from">the Search tab it is opened from, whose albums it follows from now on</param>
     public static void Show(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum,
                             Func<BrowsedFile, Task<bool>> download, object from) =>
         Show(app, files, index, album, stepAlbum, download, from, server: null);
@@ -272,7 +272,7 @@ internal sealed partial class MediaViewer
         Load();
     }
 
-    /// <summary>The album before or after, opened on the Browser; this shows it when it is read.</summary>
+    /// <summary>The album before or after, opened on the Search page; this shows it when it is read.</summary>
     private void StepAlbum(int by)
     {
         if (_server is not null)

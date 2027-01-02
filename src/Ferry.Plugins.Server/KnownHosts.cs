@@ -35,7 +35,7 @@ public sealed record HostKey(string Hosts, string Type, string Key)
 }
 
 /// <summary>
-/// Ferry's own known_hosts (docs/openssh-plan.md §4.5): one line, the key the user confirmed. The user's
+/// Ferry's own known_hosts: one line, the key the user confirmed. The user's
 /// ~/.ssh/known_hosts is never read or written. A server's key is recorded by ssh itself, with no login offered:
 /// ssh-keyscan for Windows (9.5p2) can't do the key exchange it offers to an OpenSSH 10 server.
 /// </summary>

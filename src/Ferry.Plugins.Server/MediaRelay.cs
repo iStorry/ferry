@@ -139,6 +139,10 @@ public sealed class MediaRelay : IAsyncDisposable
             {
                 socket = await _listener.AcceptSocketAsync(stop);
             }
+            catch (SocketException e) when (e.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted)
+            {
+                continue; // gone before it was taken: the next one is waited for
+            }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or SocketException)
             {
                 return;

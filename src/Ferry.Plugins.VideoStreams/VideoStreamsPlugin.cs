@@ -18,7 +18,7 @@ public static class VideoStreamsPlugin
     public static SitePlugin Plugin { get; } = new("Video Streams", Enabled)
     {
         BuiltIn = true,
-        About = new(PluginGroup.Links, "\uE714", [".m3u8 links", ".mpd links"], ["DASH with separate picture and sound needs ffmpeg.", "DASH is only ever read from its first period.", "DRM and live streams are refused."]),
+        About = new(PluginGroup.Links, "\uE714", [".m3u8 links", ".mpd links"], ["Separate picture and sound need ffmpeg.", "DASH is only ever read from its first period.", "DRM and live streams are refused."]),
         SiteIds = [HlsSite.SiteId, DashSite.SiteId],
         Options = [Ffmpeg],
         Sites = context => [new HlsSite(context.Http, context.UserAgent, context.Settings.Text(Ffmpeg)), new DashSite(context.Http, context.UserAgent, context.Settings.Text(Ffmpeg))],

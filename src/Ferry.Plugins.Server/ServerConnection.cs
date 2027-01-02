@@ -37,14 +37,10 @@ public sealed record ServerProfile(string Host, int Port, string User, string? H
 public sealed class HostKeyChangedException(string server, string expected, string offered)
     : Exception($"{server} answered with a different host key ({offered}) than the one confirmed at setup ({expected}). " +
                 "Someone may be intercepting the connection, or the server was reinstalled. Nothing was sent; if the change " +
-                "is expected, run the server setup again.")
-{
-    public string Expected { get; } = expected;
-    public string Offered { get; } = offered;
-}
+                "is expected, run the server setup again.");
 
 /// <summary>
-/// The server, reached with the OpenSSH client (docs/openssh-plan.md §3): every command, the agent's attach channel,
+/// The server, reached with the OpenSSH client: every command, the agent's attach channel,
 /// an upload and each read of a file is its own run of ssh, with the same options, checked against Ferry's own
 /// known_hosts. Nothing is held open between runs (Windows' OpenSSH can't share a connection), so creating one costs
 /// nothing and the first command is the first login.
@@ -71,9 +67,6 @@ public sealed class ServerConnection : IAsyncDisposable
         (_tools, _profile, _target, _login, _secret) = (tools, profile, target, login, secret);
     }
 
-    /// <summary>The fingerprint of the server's key that every run is checked against ("SHA256:...").</summary>
-    public string HostKey => _profile.HostKey ?? "";
-
     public string Display => _profile.Display;
 
     /// <summary>Whether the server set up in the settings is connected to in a quantum-safe way, as far as Ferry has connected to it.</summary>
@@ -90,7 +83,7 @@ public sealed class ServerConnection : IAsyncDisposable
     {
         var profile = ServerProfile.From(settings);
         if (!profile.IsSet)
-            throw new StageException(Stage.Server, "No server is set up yet: run the server setup ('ferry server setup').");
+            throw new StageException(Stage.Server, "No server is set up yet: run the server setup.");
         if (profile.HostKey is null)
             throw new StageException(Stage.Server, $"The host key of {profile.Display} was never confirmed; run the server setup again.");
         var paths = OpenSshPaths.For(secrets);
@@ -392,8 +385,8 @@ public sealed class AgentChannel : IAsyncDisposable
 }
 
 /// <summary>
-/// The server's finished files, each part read over an ssh of its own by the agent itself (<c>agent read</c>,
-/// docs/openssh-plan.md §5): the PC names the item, never a path, and the agent serves only a file it finished.
+/// The server's finished files, each part read over an ssh of its own by the agent itself (<c>agent read</c>):
+/// the PC names the item, never a path, and the agent serves only a file it finished.
 /// </summary>
 internal sealed class SshFiles(ServerConnection connection) : IRemoteFiles
 {

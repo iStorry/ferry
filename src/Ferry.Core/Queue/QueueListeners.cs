@@ -1,8 +1,8 @@
 namespace Ferry.Core.Queue;
 
 /// <summary>
-/// How every queue tells its listeners of a change: one that fails (a full disk under "ferry get > file", a fault in
-/// the UI) is reported and the queue goes on, as a listener is never a reason for a download to stop.
+/// How every queue tells its listeners of a change: one that fails (a fault in the UI, a connection
+/// gone) is reported and the queue goes on, as a listener is never a reason for a download to stop.
 /// </summary>
 public static class QueueListeners
 {

@@ -38,7 +38,6 @@ jobs:
       matrix:
         include:
           - { rid: win-x64, os: windows-latest }
-          - { rid: win-arm64, os: windows-latest }
           # single files that cross-build (see tools/publish-cli.sh), so both come from x64
           - { rid: linux-x64, os: ubuntu-latest }
           - { rid: linux-arm64, os: ubuntu-latest }
@@ -58,7 +57,7 @@ jobs:
       - name: Publish (Linux)
         if: runner.os != 'Windows'
         run: sh tools/publish-cli.sh ${{ matrix.rid }} "$VERSION"
-      # only what this runner can run: not win-arm64 or linux-arm64 on x64
+      # only what this runner can run: not linux-arm64 on x64
       - name: Smoke test
         if: matrix.rid == 'win-x64' || matrix.rid == 'linux-x64'
         shell: bash
@@ -110,7 +109,7 @@ jobs:
           pattern: agent-*
           path: artifacts/cli
           merge-multiple: true
-      - name: The native CLI for the app's cli folder
+      - name: The helper for the app's cli folder
         shell: pwsh
         run: |
           Expand-Archive "cli-archive/ferry-$env:VERSION-win-x64.zip" -DestinationPath cli-archive/x
@@ -127,7 +126,7 @@ jobs:
           ./installer/build.ps1 -Version $env:VERSION -SkipPublish
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item "artifacts/installer/Ferry-$env:VERSION-setup.exe" dist/
-          # "-portable": GitHub compares asset names without case, so "Ferry-…-win-x64.zip" would clash with the CLI's
+          # "-portable": GitHub compares asset names without case, so "Ferry-…-win-x64.zip" would clash with the helper's
           Compress-Archive -Path artifacts/publish/app-win-x64/* -DestinationPath "dist/Ferry-$env:VERSION-win-x64-portable.zip"
       - uses: actions/upload-artifact@v4
         with:
@@ -158,7 +157,7 @@ jobs:
           rm -f dist/ferry-*-win-*.zip
           (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           # the CHANGELOG section for this version (the test job checked it is there); "## 1.1.0 (pre-release)" makes it
-          # a pre-release, which the app's update check (GitHub's latest release) doesn't offer
+          # a pre-release, which the app's update check offers only to people who run a pre-release
           heading=$(grep -xE "## ${version}( \(pre-release\))?" CHANGELOG.md | head -n 1)
           awk -v h="$heading" '$0==h{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.md
           [ -s notes.md ] || { echo "::error::the CHANGELOG section for $version is empty"; exit 1; }

@@ -2,7 +2,7 @@
 .SYNOPSIS
     Put the OpenSSH client the app carries into a folder: ssh.exe, ssh-keygen.exe, the DLLs beside them, and the licence.
 .DESCRIPTION
-    Server mode runs the OpenSSH client (docs/openssh-plan.md). The app carries its own, so every user gets a known
+    Server mode runs the OpenSSH client. The app carries its own, so every user gets a known
     version (8.4 or newer, which askpass needs) and Windows 10 works without the optional feature. It is a pinned
     release of Microsoft's Win32-OpenSSH, downloaded once into artifacts\openssh\ and refused unless its SHA-256 is the
     one below (the digest GitHub publishes for the release asset). To move to a newer release, change $Release and

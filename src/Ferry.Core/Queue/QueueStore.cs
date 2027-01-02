@@ -15,7 +15,7 @@ public sealed record SavedQueueItem(Guid Id, string Link, string Folder, string?
 }
 
 /// <summary>
-/// The app's queue on disk (<see cref="Settings.AppPaths.QueueFile"/>), so unfinished files survive a restart. The
+/// A queue on disk, so unfinished files survive a restart. The
 /// downloaded bytes themselves are in each file's part file; this only remembers which files there were.
 /// </summary>
 public sealed class QueueStore(string path)

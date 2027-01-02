@@ -162,7 +162,7 @@ public sealed class AgentHost : IAsyncDisposable
 
     /// <summary>
     /// The agent's lock, or null if another agent holds it. Whoever holds it is the one agent on these paths, so two
-    /// PCs (or the app and the CLI) starting one at the same moment can't end up with two on one queue.
+    /// PCs starting one at the same moment can't end up with two on one queue.
     /// </summary>
     public static FileStream? TryLock(AgentPaths paths)
     {

@@ -96,8 +96,9 @@
                             </services:CardRow>
                             <StackPanel x:Name="Notices" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" services:Motion.Arrives="True" Margin="0,8,16,4">
                                 <Grid><TextBlock Text="OpenSSH (Win32-OpenSSH), in openssh\" LineHeight="32" /><TextBlock Text="BSD" LineHeight="32" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></Grid>
-                                <Grid><TextBlock Text="Windows App SDK" LineHeight="32" /><TextBlock Text="MIT" LineHeight="32" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></Grid>
-                                <Grid><TextBlock Text=".NET runtime" LineHeight="32" /><TextBlock Text="MIT" LineHeight="32" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></Grid>
+                                <Grid><TextBlock Text="Windows App SDK" LineHeight="32" /><TextBlock Text="Microsoft" LineHeight="32" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></Grid>
+                                <Grid><TextBlock Text=".NET runtime, System.CommandLine" LineHeight="32" /><TextBlock Text="MIT" LineHeight="32" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></Grid>
+                                <Grid><TextBlock Text="MonoTorrent" LineHeight="32" /><TextBlock Text="MIT" LineHeight="32" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></Grid>
                             </StackPanel>
                         </Grid>
                     </Border>

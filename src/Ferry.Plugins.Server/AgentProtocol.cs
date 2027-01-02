@@ -178,7 +178,7 @@ internal sealed record AgentMessage(int? Answers = null, string? Error = null, S
                                     AlbumDetails? Details = null, List<FoundTitle>? Titles = null, PersonCheck? Check = null,
                                     MediaSource? Media = null, List<Guid>? Order = null, bool? Unencrypted = null, byte[]? Seal = null);
 
-/// <summary>The one plugin whose site the agent browses, for the Browser page: its pages, its list of albums, and albums watched.</summary>
+/// <summary>The one plugin whose site the agent browses, for the Search page: its pages, its list of albums, and albums watched.</summary>
 /// <param name="Name">what people call the plugin</param>
 /// <param name="IsOn">whether it is on, as the settings are</param>
 /// <param name="TryReadPage">a link of its own as the page it is, as the settings are; false when it is no page of this site</param>
@@ -218,7 +218,6 @@ internal sealed record RemoteItem(Guid Id, string SiteId, string Link, string Ke
 public sealed class AgentVersionException(string pcVersion, string agentVersion)
     : Exception($"The server runs Ferry agent {agentVersion}, but this is Ferry {pcVersion}.")
 {
-    public string PcVersion { get; } = pcVersion;
     public string AgentVersion { get; } = agentVersion;
 }
 

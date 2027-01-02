@@ -9,7 +9,7 @@ using System.Security.Cryptography;
 namespace Ferry.Plugins.Server;
 
 /// <summary>
-/// Puts the agent on the server and starts it. The agent is the Linux build of the ferry CLI, uploaded to
+/// Puts the agent on the server and starts it. The agent is the Linux build of ferry, uploaded to
 /// ~/.ferry/bin/ferry-{hash} (checked by SHA-256 before it is made executable), with ~/.ferry/bin/current pointing at
 /// it. No root, no package, no open port.
 /// </summary>
@@ -243,14 +243,14 @@ public static class AgentBinaries
 
     /// <summary>
     /// The agent build for <paramref name="rid"/>: <paramref name="chosen"/> if given, else "ferry-{rid}" next to this
-    /// program or in its "agent" folder, else this program itself when it is that build (the CLI on Linux).
+    /// program or in its "agent" folder, else this program itself when it is that build.
     /// </summary>
     public static string? Find(string rid, string? chosen = null)
     {
         if (chosen is { Length: > 0 })
             return File.Exists(chosen) ? Path.GetFullPath(chosen) : null;
         var folder = AppContext.BaseDirectory;
-        // beside the program, in its agent folder, or (the CLI the app installs, in cli\) in the app's agent folder
+        // beside the program, in its agent folder, or (the app's helper, in cli\) in the app's agent folder
         foreach (var candidate in new[] { Path.Combine(folder, $"ferry-{rid}"), Path.Combine(folder, "agent", $"ferry-{rid}"),
                                           Path.Combine(folder, "..", "agent", $"ferry-{rid}") })
         {

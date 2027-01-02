@@ -9,7 +9,7 @@ namespace Ferry.Plugins.Server;
 
 /// <summary>
 /// Hands one secret (setup's password, or a key's passphrase) to ssh's prompt, without a terminal and without the
-/// secret ever being in an environment variable or on a command line (docs/openssh-plan.md §4.4). ssh runs
+/// secret ever being in an environment variable or on a command line. ssh runs
 /// <c>ferry askpass "&lt;prompt&gt;"</c> (SSH_ASKPASS, with SSH_ASKPASS_REQUIRE=force); that asks this one-time pipe
 /// (only this user can open it, and it wants the random token from <see cref="Variable"/>) and prints the answer.
 /// A prompt that isn't for a password or passphrase (a one-time code, a new password) gets an empty answer.
@@ -131,12 +131,12 @@ public sealed partial class Askpass : IAsyncDisposable
     /// <summary>The ferry program to run as askpass instead of the one found; for tests, which run under a test host.</summary>
     internal static string? ProgramOverride { get; set; }
 
-    /// <summary>The ferry program to run as askpass: this one when it is the CLI, else the CLI the app carries.</summary>
+    /// <summary>The ferry program to run as askpass: this one when it is that, else the one the app carries.</summary>
     private static string Program()
     {
         if (ProgramOverride is { } chosen)
             return chosen;
-        // by its assembly, not its file: to Windows the app's Ferry.exe is the CLI's ferry.exe, and the app prints no
+        // by its assembly, not its file: to Windows the app's Ferry.exe is the helper's ferry.exe, and the app prints no
         // answer, so ssh would send an empty password
         if (Assembly.GetEntryAssembly()?.GetName().Name == CliAssembly && System.Environment.ProcessPath is { } self)
             return ShortPath(self);
@@ -144,7 +144,7 @@ public sealed partial class Askpass : IAsyncDisposable
         var carried = Path.Combine(AppContext.BaseDirectory, "cli", exe);
         if (File.Exists(carried))
             return ShortPath(carried);
-        throw new StageException(Stage.Server, $"Ferry's command-line program isn't at {carried}; it answers ssh's password prompt.");
+        throw new StageException(Stage.Server, $"Ferry's helper program isn't at {carried}; it answers ssh's password prompt.");
     }
 
     /// <summary>

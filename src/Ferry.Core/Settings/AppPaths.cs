@@ -3,16 +3,12 @@ using System.Runtime.InteropServices;
 namespace Ferry.Core.Settings;
 
 /// <summary>
-/// Where Ferry keeps its files: settings, the queue and logs in <see cref="ConfigFolder"/>, and downloads in
+/// Where Ferry keeps its files: settings and the queue in <see cref="ConfigFolder"/>, and downloads in
 /// <see cref="DownloadFolder"/> unless a setting says otherwise.
 /// </summary>
 public sealed partial record AppPaths(string ConfigFolder, string DownloadFolder)
 {
     public string SettingsFile => Path.Combine(ConfigFolder, "settings.json");
-
-    public string QueueFile => Path.Combine(ConfigFolder, "queue.json");
-
-    public string LogFolder => Path.Combine(ConfigFolder, "logs");
 
     /// <summary>
     /// Windows: %LOCALAPPDATA%\Ferry. Linux: $XDG_CONFIG_HOME/ferry, else ~/.config/ferry.

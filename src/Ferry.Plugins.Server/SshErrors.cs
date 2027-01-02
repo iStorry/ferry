@@ -29,7 +29,7 @@ internal enum SshFailureKind
 internal sealed record SshFailure(SshFailureKind Kind, string Detail);
 
 /// <summary>
-/// ssh's failures from what it printed (docs/openssh-plan.md §3.6). The wording is OpenSSH's and has been stable for
+/// ssh's failures from what it printed. The wording is OpenSSH's and has been stable for
 /// years; the tests hold samples from Windows' 9.5p2 and Linux 9.x and 10.x.
 /// </summary>
 internal static class SshErrors

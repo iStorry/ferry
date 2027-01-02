@@ -6,7 +6,7 @@ using Microsoft.UI.Dispatching;
 namespace Ferry.App.Services;
 
 /// <summary>
-/// The Browser's tabs and sessions (docs/mocks/browser-tabs.html), for the sidebar, the Browser and the Tabs page. They are
+/// The Search page's tabs and sessions (docs/mocks/browser-tabs.html), for the sidebar, the Search page and the Tabs page. They are
 /// in memory, and go when Ferry quits; only a session someone keeps is written down. A tab's page is read when it is looked
 /// at, or right away when it is opened without going to it.
 /// </summary>
