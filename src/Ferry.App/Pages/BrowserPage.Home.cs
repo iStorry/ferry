@@ -32,6 +32,7 @@ public sealed partial class BrowserPage
     private void OnBrowseChanged()
     {
         ShowWhere();
+        ShowLists();
         if (_waiting)
             Look(); // the server may be back
         ShowHome();

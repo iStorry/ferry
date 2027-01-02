@@ -37,6 +37,9 @@ public interface IBrowsingPlugin : IFerryPlugin
     /// <summary>Which of its links are an album's page and which a file's.</summary>
     PagePatterns Pages { get; }
 
+    /// <summary>The lists its site has besides the latest albums, in the order they are offered; none unless it says so.</summary>
+    IReadOnlyList<AlbumListing> Lists => [];
+
     /// <summary>What reads its pages and its list of albums, with the settings as they are now.</summary>
     ISiteBrowsing Browse(PluginContext context);
 }

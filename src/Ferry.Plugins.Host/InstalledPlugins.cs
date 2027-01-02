@@ -75,6 +75,7 @@ public static class InstalledPlugins
             var (plugin, browsing) = (loaded.Plugin, loaded as IBrowsingPlugin);
             // the PC shows and switches it by its manifest: code that says otherwise would be run under another name
             if (plugin.Name != manifest.Name || plugin.Enabled.Name != manifest.Enabled.Name || browsing?.Pages != manifest.Pages
+                || !(browsing?.Lists ?? []).SequenceEqual(manifest.Lists ?? [])
                 || loaded is ILookupPlugin != manifest.LooksUpTitles)
                 throw new PluginException("Its code and its manifest disagree about its name, its switch or what it offers. It needs packing again.");
             var site = browsing is null ? null : new SiteBrowsing(loaded.Claims, browsing.Pages, context => new GuardedBrowsing(browsing.Browse(context), plugin.Name));

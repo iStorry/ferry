@@ -60,7 +60,7 @@ public sealed partial class DownloadsPage
                 : OnServer && Queue is null
                 ? ("Getting your queue", "It shows here once the server answers; the server keeps downloading meanwhile.")
                 : _app.Browse.IsOffered
-                    ? ("Nothing to carry", "Paste links here (Ctrl+V), drop links or a .txt of them, or find albums in the Browser.")
+                    ? ("Nothing to carry", "Paste links here (Ctrl+V), drop links or a .txt of them, or find albums in Search.")
                     : ("Nothing to carry", "Paste links here (Ctrl+V), or drop links or a .txt of them.");
         }
         var offline = _app.Queue.Status == ModeStatus.Offline;

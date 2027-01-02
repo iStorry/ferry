@@ -60,11 +60,12 @@ addresses change: people add a new one in the plugin's settings, without waiting
 
 ### A site to browse
 
-A plugin whose site has albums can give Ferry's Browser page something to show. It implements `IBrowsingPlugin` as well:
+A plugin whose site has albums can give Ferry's Search page something to show. It implements `IBrowsingPlugin` as well:
 
 | Member | What it is |
 |---|---|
 | `Pages` | Two patterns over a link's path, one for an album's page and one for a file's, each naming the page in a group called `slug`. The app tells pages apart by them without running the plugin, so they are patterns that can't take long: no lookarounds or back-references. |
+| `Lists` | Optional: the lists the site has besides its latest albums, such as its most viewed, each with an id and a name. The page offers each as a choice, and `AlbumsAsync` is asked for one by its id in `AlbumQuery.List`. A list may have files by themselves, as cards whose link is a file's page. |
 | `Browse` | What reads the site (`ISiteBrowsing`): an album's or file's page, the site's list of albums with a search, an album's picture and its size. |
 
 The server reads all of it and watches albums for new files, also while the PC is off. One installed plugin is browsed
@@ -91,7 +92,7 @@ A plugin never answers one, and Ferry gives it no way to. It says the check is t
 whose `Check` is a `PersonCheck`: the page that shows the check (https) and the name of the cookie the site sets once it
 is passed.
 
-Where a person is, on the Browser page, Ferry opens that page as it is in a browser window of its own, reached through
+Where a person is, on the Search page, Ferry opens that page as it is in a browser window of its own, reached through
 the server, so the site sees the address its pages are then read from. The person passes the check; Ferry types nothing.
 When the cookie is there the window closes. A plugin that implements `ICheckedPlugin` then hears of it (`Passed`: the
 cookie's value and the browser's user agent), and whatever was asked is asked once more. Every such plugin hears of

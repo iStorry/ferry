@@ -109,7 +109,7 @@ them on.
 runs on your server, not on this PC, so it needs Server Support. It is a program that can do whatever your user on the
 server can, so install only what you trust. `docs/writing-plugins.md` says how to write one.
 
-**The Browser** is there when an installed plugin has a site to browse. Its tabs are listed under it in the sidebar, in
+**Search** is there when an installed plugin has a site to browse. Its tabs are listed under it in the sidebar, in
 sessions: sets of tabs, shown as cards on the Tabs page (Ctrl+Shift+A). They go when Ferry quits, unless you keep a
 session, which is then written to `sessions.json` in Ferry's folder.
 

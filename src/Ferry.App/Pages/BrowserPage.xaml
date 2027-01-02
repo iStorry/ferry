@@ -187,7 +187,7 @@
                     <!-- nothing open: the watched albums, and the albums the site lists -->
                     <StackPanel x:Name="Home" services:Motion.Arrives="True" Margin="4,0,4,8">
                         <services:PageTop>
-                            <TextBlock Text="Albums" Style="{StaticResource HeadingStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Text="Search" Style="{StaticResource HeadingStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             <Grid VerticalAlignment="Center">
                                 <AutoSuggestBox x:Name="AlbumSearch" CornerRadius="20" TextBoxStyle="{StaticResource AlbumSearchStyle}"
                                                 PlaceholderText="Search albums" QuerySubmitted="OnAlbumSearch" TextChanged="OnAlbumSearchChanged"
@@ -264,6 +264,8 @@
 
                         <!-- the albums the site lists, read where pages are; more load as the page scrolls near their end -->
                         <StackPanel x:Name="AlbumsSection">
+                            <!-- the latest, and the site's other lists, when its plugin names any (BrowserPage.Lists.cs) -->
+                            <StackPanel x:Name="ListChoices" Orientation="Horizontal" Spacing="4" Margin="0,16,0,-8" Visibility="Collapsed" />
                             <Grid ColumnSpacing="8" Margin="16,24,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -327,7 +329,7 @@
                                                 </Grid>
                                                 <!-- the whole album to Downloads without opening it, a tick once it is there -->
                                                 <Button Style="{StaticResource RowButtonStyle}" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnDownloadAlbumCard"
-                                                        ToolTipService.ToolTip="Download album" AutomationProperties.Name="Download album">
+                                                        ToolTipService.ToolTip="{x:Bind DownloadLabel}" AutomationProperties.Name="{x:Bind DownloadLabel}">
                                                     <Grid>
                                                         <FontIcon Glyph="&#xE896;" FontSize="16" Opacity="{x:Bind ArrowOpacity, Mode=OneWay}">
                                                             <FontIcon.OpacityTransition>

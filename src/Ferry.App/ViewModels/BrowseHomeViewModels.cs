@@ -50,12 +50,17 @@ public sealed class WatchedAlbumViewModel(WatchedAlbum album)
 }
 
 /// <summary>
-/// An album on the site's list: its name, its files and size (the list's count until its own page is read), and
+/// An album on the site's list, or a file on one that has files: its name, its files and size (the list's count until its own page is read), and
 /// its picture once that is read; until then, or without one, a colour of its own with its initial.
 /// </summary>
 public sealed class AlbumCardViewModel(AlbumCard album) : INotifyPropertyChanged
 {
     public AlbumCard Album { get; } = album;
+
+    /// <summary>It is an album, rather than a file by itself.</summary>
+    public bool IsAlbum => Album.Link.Kind == PageKind.Album;
+
+    public string DownloadLabel => IsAlbum ? "Download album" : "Download file";
 
     public string Title => Album.Title;
 
@@ -66,7 +71,7 @@ public sealed class AlbumCardViewModel(AlbumCard album) : INotifyPropertyChanged
     public Brush Placeholder { get; } = AlbumCovers.Placeholder(album.Link.Slug);
 
     /// <summary>"663 files"; the list's count until the album's page is read.</summary>
-    public string FilesText { get; private set; } = Count(album.Files);
+    public string FilesText { get; private set; } = Count(album);
 
     /// <summary>"2.13 GB", once the album's page says it.</summary>
     public string SizeText { get; private set; } = "";
@@ -139,15 +144,16 @@ public sealed class AlbumCardViewModel(AlbumCard album) : INotifyPropertyChanged
     {
         DetailsRead = true;
         Size = details?.Size;
-        FilesText = Count(details?.Files ?? Album.Files);
+        FilesText = Count(details?.Files is { } files ? Album with { Files = files } : Album);
         SizeText = Size is { } bytes ? Units.Size(bytes) : "";
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Facts)));
     }
 
     public override string ToString() => Size is null ? $"{Title}, {FilesText}" : $"{Title}, {FilesText}, {SizeText}";
 
-    private static string Count(int? files) => files switch
+    private static string Count(AlbumCard album) => album.Files switch
     {
+        _ when album.Link.Kind == PageKind.File => "File",
         null => "Album",
         1 => "1 file",
         var n => $"{n:N0} files",

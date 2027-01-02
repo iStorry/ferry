@@ -38,6 +38,8 @@ public sealed class PluginTests : IDisposable
 
         public PagePatterns Pages { get; } = new(@"^/a/(?<slug>[a-z0-9]+)/?$", @"^/f/(?<slug>[a-z0-9]+)/?$");
 
+        public IReadOnlyList<AlbumListing> Lists { get; } = [new("most-viewed", "Most viewed"), new("new", "New")];
+
         public SitePlugin Plugin { get; } = new("Example", Enabled)
         {
             SiteIds = ["example"],
@@ -76,6 +78,7 @@ public sealed class PluginTests : IDisposable
         Assert.Equal(("tests.example", "Example", "1.2.0", PluginApi.Version), (read.Id, read.Name, read.Version, read.Api));
         Assert.Equal(["example"], read.SiteIds);
         Assert.Equal(manifest.Pages, read.Pages);
+        Assert.Equal([new AlbumListing("most-viewed", "Most viewed"), new AlbumListing("new", "New")], read.Lists);
         Assert.False(read.LooksUpTitles);
         Assert.Equal("FERRY_PLUGIN_EXAMPLE", read.Enabled.ToKey().Name);
         Assert.Equal(SettingType.Hosts, Assert.Single(read.Settings).ToKey().Type);
@@ -93,6 +96,9 @@ public sealed class PluginTests : IDisposable
         { "\"hostsSetting\": \"FERRY_EXAMPLE_HOSTS\"", "\"hostsSetting\": \"FERRY_FILES_AT_ONCE\"" },
         { "\"fixed.test\"", "\"not a host\"" },
         { "(?\\u003Cslug\\u003E[a-z0-9]\\u002B)/?$\",\n    \"file\"", "[a-z0-9]\\u002B/?$\",\n    \"file\"" },
+        { "\"id\": \"most-viewed\"", "\"id\": \"Most viewed\"" },
+        { "\"id\": \"most-viewed\"", "\"id\": \"new\"" },
+        { "\"name\": \"Most viewed\"", "\"name\": \"\"" },
         { "\"name\": \"example-login\"", "\"name\": \"Example Login\"" },
     };
 

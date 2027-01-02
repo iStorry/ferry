@@ -222,7 +222,7 @@ public sealed partial class MainWindow
             lines.Clear(); // only albums: Enter opens them
         if (albums.Count > 0)
         {
-            lines.Add(new CommandItem("\uF0E2", albums.Count == 1 ? "Open the album in the Browser" : $"Open {albums.Count} albums in the Browser",
+            lines.Add(new CommandItem("\uF0E2", albums.Count == 1 ? "Open the album in Search" : $"Open {albums.Count} albums in Search",
                 _app.Browse.SiteName, count == 0 ? "Enter" : "", () => Done(() => OpenAlbums(albums))));
         }
         if (sites is not null)
@@ -251,8 +251,8 @@ public sealed partial class MainWindow
         yield return new CommandItem("\uE896", "Go to Downloads", Run: () => Done(ShowDownloads));
         if (BrowserItem.Visibility == Visibility.Visible)
         {
-            yield return new CommandItem("\uE774", "Go to the Browser", Run: () => Done(ShowBrowser));
-            yield return new CommandItem("\uE710", "New Browser tab", "", "Ctrl T", () => Done(NewTab));
+            yield return new CommandItem("\uE774", "Go to Search", Run: () => Done(ShowBrowser));
+            yield return new CommandItem("\uE710", "New tab in Search", "", "Ctrl T", () => Done(NewTab));
         }
         if (LibraryItem.Visibility == Visibility.Visible)
             yield return new CommandItem("\uE8F1", "Go to the Library", Run: () => Done(ShowLibrary));

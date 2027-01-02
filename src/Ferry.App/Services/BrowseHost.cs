@@ -57,6 +57,9 @@ public sealed class BrowseHost : IAsyncDisposable
     /// <summary>What the browsed site's plugin is called.</summary>
     public string SiteName => Plugin?.Stored.Manifest.Name ?? "";
 
+    /// <summary>The lists the browsed site has besides its latest albums.</summary>
+    public IReadOnlyList<AlbumListing> Lists => Plugin?.Stored.Manifest.Lists ?? [];
+
     /// <summary>Whether a file came from the browsed site, by its site's id.</summary>
     public bool IsOwn(string siteId) => Plugin?.Plugin.Owns(siteId) == true;
 
