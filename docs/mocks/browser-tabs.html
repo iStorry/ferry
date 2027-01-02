@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferry: Browser tabs and sessions</title>
+<!--
+  The Browser with tabs, and the Tabs page. Colours, sizes and type are those of src/Ferry.App/Styles.xaml.
+  New here: the tabs under Browser in the sidebar, the Tabs page, their menus and dialogs. The page beside them is the
+  Browser as it is today, drawn simply so the tabs can be judged in place. Albums, files and the server are made up.
+-->
+<style>
+  :root {
+    --board: #090b0e; --window: #0f1216; --layer: #14181d; --card: #1a1f25; --card-hover: #20262d; --raised: #20262d;
+    --sunk: rgba(0,0,0,.2); --line: rgba(255,255,255,.075); --line-strong: rgba(255,255,255,.14);
+    --fill: rgba(255,255,255,.055); --fill-2: rgba(255,255,255,.1);
+    --ink: #f3f5f7; --ink-2: #a9b2bd; --ink-3: #808a96; --on-ink: #101317; --ink-hover: #d6dae0;
+    --accent: #4fdcc4; --on-accent: #101317; --accent-wash: rgba(79,220,196,.14);
+    --critical: #ff8a80; --critical-wash: rgba(255,138,128,.13); --caution: #e8b54f; --caution-wash: rgba(232,181,79,.14);
+    --fade-0: rgba(20,24,29,0); --shadow: 0 8px 28px rgba(0,0,0,.45);
+    color-scheme: dark;
+  }
+  [data-theme="light"] {
+    --board: #dfe3e7; --window: #eef0f2; --layer: #f8f9fa; --card: #fff; --card-hover: #f6f7f8; --raised: #fff;
+    --sunk: rgba(16,20,26,.035); --line: rgba(16,20,26,.086); --line-strong: rgba(16,20,26,.15);
+    --fill: rgba(16,20,26,.043); --fill-2: rgba(16,20,26,.08);
+    --ink: #12161b; --ink-2: #57606b; --ink-3: #6b7480; --on-ink: #fff; --ink-hover: #2c3239;
+    --accent: #0a7f72; --on-accent: #fff; --accent-wash: rgba(10,127,114,.14);
+    --critical: #c9362a; --critical-wash: rgba(201,54,42,.13); --caution: #a15f05; --caution-wash: rgba(161,95,5,.14);
+    --fade-0: rgba(248,249,250,0); --shadow: 0 8px 28px rgba(16,20,26,.18);
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--board); color: var(--ink); font: 14px/20px "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: default; text-align: left; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  h1, h2, h3, p, ul { margin: 0; padding: 0; }
+  .i { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-weight: 400; font-style: normal; line-height: 1; flex: none; font-size: 14px; }
+  .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .cap { font-size: 12px; line-height: 16px; color: var(--ink-2); }
+  .faint { color: var(--ink-3); }
+  .grow { flex: 1; min-width: 0; }
+  .tab-nums { font-variant-numeric: tabular-nums; }
+
+  /* ---- the board the screens lie on ---- */
+  .board { max-width: 1304px; margin: 0 auto; padding: 40px 32px 80px; }
+  .board > header { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: end; margin-bottom: 40px; }
+  .board h1 { font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.02em; }
+  .board header p, .board section > p { color: var(--ink-2); max-width: 70ch; }
+  .board section { margin-top: 64px; }
+  .board section > h2 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.012em; }
+  .board section > p { margin: 4px 0 20px; }
+  .pair { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .pair > .mock { flex: 0 1 540px; }
+  .spec { background: var(--layer); border: 1px solid var(--line); border-radius: 12px; }
+  .states { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px 24px; padding: 20px; }
+  .states .tab { width: 178px; margin-bottom: 6px; }
+  .rows > div { display: grid; grid-template-columns: 240px 1fr; gap: 16px; padding: 12px 16px; }
+  .rows > div + div { border-top: 1px solid var(--line); }
+  .rows dt, .rows b { font-weight: 600; }
+  .rows span { color: var(--ink-2); }
+  kbd { font: 11px/16px "Segoe UI Variable Text", "Segoe UI", sans-serif; border: 1px solid var(--line-strong); background: var(--fill); border-radius: 4px; padding: 0 5px; color: var(--ink-2); display: inline-block; }
+  @media (max-width: 640px) { .board { padding: 24px 12px 48px; } .rows > div { grid-template-columns: 1fr; gap: 2px; } }
+
+  /* ---- Ferry's window ---- */
+  .mock { container-type: inline-size; min-width: 0; }
+  .win { position: relative; height: var(--h, 780px); background: var(--window); border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; display: grid; grid-template: 48px minmax(0,1fr) / 208px minmax(0,1fr); box-shadow: var(--shadow); user-select: none; }
+  .title { grid-column: 1 / -1; display: grid; grid-template-columns: 208px 1fr 138px; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 10px; padding-left: 20px; font-size: 13px; font-weight: 600; }
+  .brand i { width: 20px; height: 20px; border-radius: 5px; background: linear-gradient(150deg, #4fdcc4, #0a6f74); display: grid; place-items: center; color: #fff; font-size: 11px; }
+  .command { justify-self: center; width: 100%; max-width: 560px; height: 32px; border-radius: 8px; background: var(--fill); display: flex; align-items: center; gap: 9px; padding: 0 8px 0 12px; color: var(--ink-2); }
+  .captions { display: flex; justify-content: space-around; font-size: 10px; }
+  .captions .i { font-size: 10px; }
+  .side { padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 0; }
+  .place { height: 36px; flex: none; border-radius: 8px; padding: 0 10px; display: flex; align-items: center; gap: 12px; font-size: 13.5px; color: var(--ink-2); }
+  .place .i { font-size: 16px; width: 20px; text-align: center; }
+  .place.on { background: var(--fill-2); color: var(--ink); font-weight: 600; }
+  .side .label { margin: 14px 10px 4px; }
+  .where { margin-top: 8px; flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 12px; }
+  .where b { font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .where .cap { margin-left: 22px; display: block; }
+  .layer { background: var(--layer); border: solid var(--line); border-width: 1px 0 0 1px; border-radius: 12px 0 0 0; overflow: hidden; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+  /* ---- controls ---- */
+  .btn { height: 32px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--fill); border: 1px solid var(--line); white-space: nowrap; flex: none; }
+  .btn:hover { background: var(--fill-2); }
+  .btn.ink { background: var(--ink); color: var(--on-ink); border-color: transparent; }
+  .btn.ink:hover { background: var(--ink-hover); }
+  .btn.quiet { background: none; border-color: transparent; color: var(--ink-2); font-size: 13px; padding: 0 10px; }
+  .btn.quiet:hover { background: var(--fill); color: var(--ink); }
+  .btn.danger { color: var(--critical); }
+  .icon { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-2); flex: none; }
+  .icon:hover { background: var(--fill); color: var(--ink); }
+  .field { height: 32px; border-radius: 8px; background: var(--fill); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--ink-3); }
+  .field input { background: none; border: 0; outline: 0; width: 100%; min-width: 0; color: var(--ink); font-size: 13px; }
+  .field:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .field input::placeholder { color: var(--ink-3); }
+  .pill { height: 22px; border-radius: 11px; padding: 0 9px; background: var(--fill); color: var(--ink-2); font-size: 12px; line-height: 16px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .pill.new { background: var(--accent-wash); color: var(--accent); }
+  .pill .i { font-size: 12px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg { background: var(--fill); border-radius: 10px; padding: 2px; display: inline-flex; gap: 2px; }
+  .seg > * { height: 28px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); border: 1px solid transparent; white-space: nowrap; }
+  .seg > .on { background: var(--card); border-color: var(--line); color: var(--ink); font-weight: 600; }
+  .ring { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; animation: turn 1s linear infinite; flex: none; }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
+
+  /* ---- NEW: the tabs, under Browser in the sidebar ---- */
+  .place.in { color: var(--ink); font-weight: 600; }
+  .side button.place { width: 100%; flex: none; }
+  .side button.place:not(.on):hover { background: var(--fill); color: var(--ink); }
+  .under { display: flex; flex-direction: column; gap: 2px; min-height: 0; margin: 0 0 6px 10px; }
+  .under .session { height: 28px; flex: none; border-radius: 8px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3); }
+  .under .session:hover { background: var(--fill); color: var(--ink); }
+  .under .session .i { font-size: 12px; width: 18px; text-align: center; }
+  .under .session .i:last-child { font-size: 9px; width: auto; }
+  /* past what fits the tabs scroll by themselves, so Server, Plugins and Settings stay where they are */
+  .tabs { display: flex; flex-direction: column; gap: 2px; min-height: 68px; overflow-y: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+  .tabs.few { min-height: 0; flex: none; }
+  .tabs.over { -webkit-mask: linear-gradient(transparent, #000 14px calc(100% - 14px), transparent); mask: linear-gradient(transparent, #000 14px calc(100% - 14px), transparent); }
+  .tab { position: relative; height: 32px; flex: none; border-radius: 8px; display: flex; align-items: center; color: var(--ink-2); }
+  .tab:hover { background: var(--fill); color: var(--ink); }
+  .tab.on { background: var(--fill-2); color: var(--ink); font-weight: 600; }
+  .tab.drop { box-shadow: 0 -2px 0 var(--ink); }
+  .tab .main { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
+  .tab:hover .main, .tab:focus-within .main { padding-right: 32px; }
+  .tab .mark { position: relative; width: 18px; height: 18px; flex: none; display: grid; place-items: center; }
+  .tab .mark.cover { border-radius: 5px; color: #fff; font-size: 10px; font-weight: 600; }
+  .tab .mark .i { font-size: 14px; }
+  .tab .dot { width: 6px; height: 6px; border-radius: 3px; background: var(--accent); flex: none; }
+  .tab .x { position: absolute; right: 5px; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: var(--ink-2); opacity: 0; }
+  .tab .x .i { font-size: 10px; }
+  .tab:hover .x, .tab:focus-within .x { opacity: 1; }
+  .tab .x:hover { background: var(--fill-2); color: var(--ink); }
+  .under .add { height: 32px; flex: none; border-radius: 8px; padding: 0 10px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+  .under .add:hover { background: var(--fill); color: var(--ink); }
+  .under .add .i { width: 18px; text-align: center; font-size: 12px; }
+
+  /* ---- the Browser as it is ---- */
+  .home { padding: 24px 32px 32px; }
+  .heading { font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.02em; }
+  .sec { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 8px; }
+  .sec h3 { font-size: 14px; font-weight: 600; }
+  .watch { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 28px; }
+  .watch > div { display: flex; gap: 12px; align-items: center; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+  .cover { display: grid; place-items: center; color: rgba(255,255,255,.75); font-weight: 600; flex: none; }
+  .albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 20px 14px; }
+  .album .cover { aspect-ratio: 1; border-radius: 12px; font-size: 64px; width: 100%; }
+  .album:hover .cover, .tcard:hover .pic, .tcard .open:focus-visible .pic { box-shadow: inset 0 0 0 2px var(--ink); }
+  .album b, .tcard b { display: block; font-size: 13.5px; line-height: 18px; font-weight: 600; margin-top: 9px; }
+  .banner { position: relative; }
+  .banner .back { position: absolute; inset: 0; opacity: .3; }
+  .banner .fade { position: absolute; inset: 0; background: linear-gradient(var(--fade-0), var(--layer)); }
+  .banner .body { position: relative; padding: 20px 32px 22px; }
+  .hero { display: flex; gap: 20px; align-items: flex-end; margin-top: 12px; }
+  .hero .cover { width: 132px; height: 132px; border-radius: 14px; font-size: 52px; }
+  .hero h3 { font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -.02em; margin-bottom: 8px; }
+  .hero .acts { width: 196px; display: grid; gap: 8px; }
+  .backlink { height: 28px; padding: 0 10px 0 6px; margin-left: -6px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; max-width: 100%; }
+  .backlink:hover { background: var(--fill); }
+  .backlink .i { font-size: 12px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 32px; border-bottom: 1px solid var(--line); align-items: center; }
+  .files { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; padding: 14px 32px 32px; }
+  .files .pic { aspect-ratio: 4/3; border-radius: 12px; display: grid; place-items: center; color: rgba(255,255,255,.8); }
+  .files .pic .i { font-size: 26px; }
+  .files p { font-size: 13px; line-height: 18px; margin-top: 8px; }
+  .info { margin: 20px 32px; padding: 12px 16px; border-radius: 8px; background: var(--critical-wash); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  .info .i { color: var(--critical); font-size: 16px; }
+  .empty { display: grid; justify-items: center; align-content: center; gap: 4px; text-align: center; padding: 72px 24px; }
+  .empty .tile { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 12px; background: var(--fill); }
+  .empty .tile .i { font-size: 26px; }
+  .empty h3 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.012em; }
+  .empty p { color: var(--ink-2); max-width: 420px; }
+
+  /* ---- NEW: the Tabs page ---- */
+  .tpage { flex: 1; min-height: 0; display: grid; grid-template-columns: 208px minmax(0,1fr); }
+  .subnav { border-right: 1px solid var(--line); padding: 24px 12px 12px; display: flex; flex-direction: column; gap: 2px; overflow: auto; scrollbar-width: none; }
+  .subnav .heading { margin: 0 8px 8px; }
+  .subnav .label { margin: 12px 10px 4px; }
+  .subnav .label:first-of-type { margin-top: 0; }
+  .sess { height: 34px; flex: none; border-radius: 8px; padding: 0 10px; display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink-2); }
+  .sess:hover { background: var(--fill); color: var(--ink); }
+  .sess.on { background: var(--fill-2); color: var(--ink); font-weight: 600; }
+  .sess.drop { box-shadow: inset 0 0 0 2px var(--ink); color: var(--ink); }
+  .sess .i { font-size: 15px; }
+  .sess .n { font-size: 12px; color: var(--ink-3); font-weight: 400; }
+  .sess .dot { width: 6px; height: 6px; border-radius: 3px; background: var(--accent); flex: none; }
+  .subnav .hint { margin: 12px 10px 0; }
+  .tbody { padding: 24px 32px 32px; }
+  .thead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 16px; align-items: center; margin: 8px 0 20px; }
+  .thead .acts, .thead .find { justify-self: end; }
+  .thead .acts { display: flex; gap: 8px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 20px 14px; }
+  .tcard { position: relative; min-width: 0; }
+  .tcard .open { display: block; width: 100%; border-radius: 12px; }
+  .tcard .pic { position: relative; aspect-ratio: 16/10; border-radius: 12px; display: grid; place-items: center; font-size: 44px; overflow: hidden; }
+  .tcard .pic.plain { background: var(--fill); color: var(--ink-3); }
+  .tcard .pic.plain .i { font-size: 28px; }
+  .tcard .pic.dim { filter: saturate(.35) brightness(.8); }
+  .tcard .mosaic { position: absolute; inset: 0; padding: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: var(--fill); }
+  .tcard .mosaic i { border-radius: 5px; }
+  .tcard .tags { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; pointer-events: none; }
+  .tag { height: 18px; border-radius: 9px; padding: 0 7px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; line-height: 18px; font-weight: 600; }
+  .tag.new { background: var(--accent); color: var(--on-accent); }
+  .tcard .x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 14px; background: rgba(0,0,0,.7); color: #fff; display: grid; place-items: center; opacity: 0; }
+  .tcard .x .i { font-size: 11px; }
+  .tcard:hover .x, .tcard .x:focus-visible { opacity: 1; }
+  @media (hover: none) { .tcard .x, .tab .x { opacity: 1; } }
+  .bad { color: var(--critical); } .wait { color: var(--caution); }
+
+  /* ---- menus and dialogs ---- */
+  .menu { position: absolute; z-index: 5; width: 264px; padding: 4px; background: var(--raised); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow); }
+  .menu.wide { width: 288px; }
+  .menu button { width: 100%; min-height: 32px; padding: 0 10px; border-radius: 6px; display: flex; align-items: center; gap: 12px; font-size: 13.5px; }
+  .menu button:hover, .menu button:focus-visible { background: var(--fill); }
+  .menu button:disabled { color: var(--ink-3); background: none; }
+  .menu .i { width: 16px; text-align: center; color: var(--ink-2); }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+  .menu .key { color: var(--ink-3); font-size: 12px; }
+  .menu .label { padding: 6px 10px 2px; }
+  .sub { position: relative; }
+  .sub > .menu { display: none; top: -5px; left: calc(100% - 4px); width: 208px; }
+  .sub:hover > .menu, .sub:focus-within > .menu { display: block; }
+  .scrim { position: absolute; inset: 0; z-index: 6; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; }
+  .dialog { width: 100%; max-width: 440px; background: var(--raised); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
+  .dialog .in { padding: 24px; display: grid; grid-template-columns: 36px 1fr; gap: 0 16px; }
+  .dialog .tile { width: 36px; height: 36px; border-radius: 10px; background: var(--fill); display: grid; place-items: center; }
+  .dialog .tile.danger { background: var(--critical-wash); color: var(--critical); }
+  .dialog .tile .i { font-size: 18px; }
+  .dialog h3 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.012em; margin: 4px 0 8px; }
+  .dialog p { color: var(--ink-2); }
+  .dialog label { display: block; margin: 16px 0 6px; }
+  .dialog .field input { font-size: 14px; }
+  .dialog .foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--line); background: var(--sunk); }
+
+  /* ---- a narrower window: the sidebar keeps its icons; then, under 640 of page, the edges come in ---- */
+  @container (max-width: 860px) {
+    .win { grid-template-columns: 56px minmax(0,1fr); }
+    .title { grid-template-columns: 56px 1fr 138px; }
+    .brand { padding-left: 18px; }
+    .brand span, .place span:not(.i), .side .label, .where .cap, .where b span:not(.i) { display: none; }
+    .place { justify-content: center; padding: 0; } .side { padding: 4px 8px 10px; }
+    .where { padding: 12px 0; } .where b { justify-content: center; }
+    .under { margin-left: 0; }
+    .under .session, .under .add, .tab .main, .tab:hover .main, .tab:focus-within .main { padding: 0; justify-content: center; }
+    .side .tab .name, .side .tab .x, .side .tab .dot, .under .session .name, .under .session .i:last-child, .under .add .name { display: none; }
+    .side .tab.new .mark::after { content: ""; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 4px; background: var(--accent); }
+  }
+  @container (max-width: 696px) {
+    .command kbd { display: none; }
+    .home, .tbody { padding: 20px 16px 16px; }
+    .banner .body { padding: 14px 16px 18px; } .tools { padding: 8px 16px; } .files { padding: 14px 16px 16px; } .info { margin: 16px; }
+    .hero { flex-wrap: wrap; } .hero .cover { width: 76px; height: 76px; font-size: 32px; } .hero .grow { flex: 1 0 60%; }
+    .hero h3 { font-size: 22px; line-height: 28px; } .hero .acts { width: 100%; grid-template-columns: 1fr 1fr; }
+    .tpage { grid-template: auto minmax(0,1fr) / minmax(0,1fr); }
+    .subnav { flex-direction: row; align-items: center; border: 0; border-bottom: 1px solid var(--line); padding: 8px 12px; }
+    .subnav .heading, .subnav .label, .subnav .hint { display: none; }
+    .sess .name { max-width: 130px; }
+    .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    .thead { grid-template-columns: minmax(0,1fr); gap: 12px; }
+    .thead .acts { justify-self: start; } .thead .find { width: 100% !important; }
+  }
+</style>
+</head>
+<body>
+<main class="board">
+  <header>
+    <div class="grow">
+      <h1>Browser tabs and sessions</h1>
+      <p>A tab holds one album, or the list of albums. A session is a set of tabs. New: the tabs under Browser in the sidebar, and the Tabs page. The Browser page beside them is today’s, simplified.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Theme">
+      <button data-theme-set="dark" class="on" aria-pressed="true">Dark</button>
+      <button data-theme-set="light" aria-pressed="false">Light</button>
+    </div>
+  </header>
+
+  <section style="margin-top:0">
+    <h2>The Browser with tabs</h2>
+    <p>Each tab keeps its own search, place in the list, filters and selection. Ctrl+click or middle click an album to open it in a tab without leaving this one; right-click a tab for its menu, drag it to reorder.</p>
+    <div class="mock" id="m-browser"></div>
+  </section>
+
+  <section>
+    <h2>A tab’s states</h2>
+    <p>Only what is moving or new has the accent. Coral is a real problem, amber is waiting.</p>
+    <div class="spec states" id="states"></div>
+  </section>
+
+  <section>
+    <h2>Tabs, the new page</h2>
+    <p>Every tab of a session as a card, with the sessions on the left as Settings has its sections. It opens from “All tabs” in the session menu, over the tabs. Drag a card onto a session to move it there.</p>
+    <div class="mock" id="m-tabs"></div>
+  </section>
+
+  <section>
+    <h2>Looking into another session</h2>
+    <p>Choosing one on the left only shows what is in it. Nothing is read from the site until it is opened, and then only the tab that shows.</p>
+    <div class="mock" id="m-other"></div>
+  </section>
+
+  <section>
+    <h2>Changing session from the sidebar</h2>
+    <p>The same list, without leaving the album.</p>
+    <div class="mock" id="m-switch" style="--h:660px"></div>
+  </section>
+
+  <section>
+    <h2>A tab’s menu</h2>
+    <p>Right-click, or the menu key. A card on the Tabs page has the same one.</p>
+    <div class="mock" id="m-menu" style="--h:660px"></div>
+  </section>
+
+  <section>
+    <h2>Keeping a session</h2>
+    <p>Ferry keeps nothing you searched for or opened today, so a session goes when Ferry quits unless you name it. The dialog says what is then written down.</p>
+    <div class="mock" id="m-keep" style="--h:660px"></div>
+  </section>
+
+  <section>
+    <h2>More tabs than fit</h2>
+    <p>The tabs scroll by themselves. The session, New tab, and the places under them stay where they are.</p>
+    <div class="mock" id="m-many" style="--h:660px"></div>
+  </section>
+
+  <section>
+    <h2>The server can’t be reached</h2>
+    <p>Tabs already read stay usable. The others wait, and the one showing reads itself once the server is back.</p>
+    <div class="mock" id="m-gone" style="--h:620px"></div>
+  </section>
+
+  <section>
+    <h2>The first time</h2>
+    <p>One session with one tab. The page says what a session is for, once, until there is a second.</p>
+    <div class="mock" id="m-first" style="--h:560px"></div>
+  </section>
+
+  <section>
+    <h2>A narrow window</h2>
+    <p>The sidebar keeps its icons, and a tab its cover. On the Tabs page the sessions go across the top, as Settings’ sections do.</p>
+    <div class="pair">
+      <div class="mock" id="m-narrow-1" style="--h:700px"></div>
+      <div class="mock" id="m-narrow-2" style="--h:700px"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it behaves</h2>
+    <p>What the pictures can’t show.</p>
+    <div class="spec rows">
+      <div><b>Opening an album</b><span>A click opens it in the same tab, as today. Ctrl+click, middle click or “Open in new tab” adds a tab under this one without going to it, and it is read right away.</span></div>
+      <div><b>On other pages</b><span>The tabs stay listed under Browser on Downloads, Settings and the rest: one click goes straight to an album.</span></div>
+      <div><b>A long name</b><span>Ends in “…”; its tooltip has all of it. The sidebar stays 208 wide.</span></div>
+      <div><b>Left and Right</b><span>Go to the album before or after, within the tab’s own list. Never from tab to tab.</span></div>
+      <div><b>Several albums pasted</b><span>Each opens in a tab of its own. This replaces the “more albums from Downloads, Open next” bar.</span></div>
+      <div><b>Closing the last tab</b><span>Leaves a fresh Albums tab: a session is never empty.</span></div>
+      <div><b>The player window</b><span>Still one. It follows the tab it was opened from, and plays on if that tab closes, without albums beside it.</span></div>
+      <div><b>A watched album in a tab</b><span>Gets the accent dot when files are added. Looking at the tab clears it.</span></div>
+      <div><b>A kept session</b><span>Each tab’s link or search, their order and the one showing. Not what was on the pages, which are read again when looked at.</span></div>
+      <div><b>App lock</b><span>An app opened empty after wrong PINs has no Browser, so no tabs or sessions either.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Keys</h2>
+    <p>Also in the box at the top (Ctrl+K): “New Browser tab”, and open tabs by name.</p>
+    <div class="spec rows">
+      <div><span><kbd>Ctrl</kbd> <kbd>T</kbd></span><span>New tab</span></div>
+      <div><span><kbd>Ctrl</kbd> <kbd>W</kbd></span><span>Close this tab</span></div>
+      <div><span><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd></span><span>Open the tab closed last</span></div>
+      <div><span><kbd>Ctrl</kbd> <kbd>Tab</kbd>, with <kbd>Shift</kbd> back</span><span>The tab after, or before</span></div>
+      <div><span><kbd>Ctrl</kbd> <kbd>1</kbd> to <kbd>8</kbd>, <kbd>9</kbd></span><span>That tab, or the last one</span></div>
+      <div><span><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>A</kbd></span><span>The Tabs page. Escape goes back</span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+// AlbumCovers.Blends
+const BLENDS = [['#4f5bd5','#8a4fd5'],['#d5534f','#d58a4f'],['#2a9d7a','#1f7a99'],['#c77b30','#c7a630'],['#3a8fd5','#2f5fc7'],['#c74f7a','#8f4fc7'],['#3f9d4f','#2a8f8a'],['#6e56cf','#3e7bd5']];
+const ALBUMS = {
+  cranes: ['Old harbour cranes', 212, '3.4 GB', 4], trams: ['Tram depots at night', 340, '5.1 GB', 7], letter: ['Letterpress specimens', 128, '860 MB', 3],
+  lights: ['Lighthouses of Brittany', 74, '2.0 GB', 2], olive: ['Olive harvest, Crete', 96, '1.2 GB', 6], huts: ['Alpine huts', 58, '640 MB', 1],
+  night: ['Night ferries, Dover', 181, '4.6 GB', 0], kites: ['Kites over the dunes', 45, '390 MB', 5], clocks: ['Station clocks', 63, '512 MB', 1],
+  salt: ['Salt flats from above', 110, '2.7 GB', 4], fish: ['Fish market, 5 am', 87, '1.1 GB', 2], walls: ['Breakwaters', 52, '730 MB', 0],
+  signs: ['Enamel street signs', 149, '980 MB', 5], wood: ['Wood type drawers', 71, '450 MB', 3],
+};
+const ORDER = ['night','olive','cranes','signs','salt','trams','kites','letter','lights','huts','fish','clocks'];
+const SERVER = 'home-server';
+const G = { close:'\uE711', add:'\uE710', albums:'\uF0E2', find:'\uE721', down:'\uE70D', back:'\uE72B', left:'\uE76B', right:'\uE76C', session:'\uE7C4', kept:'\uE841',
+  keep:'\uE718', check:'\uE73E', download:'\uE896', refresh:'\uE72C', more:'\uE712', error:'\uE783', wait:'\uE823', server:'\uE839', copy:'\uE8C8', link:'\uE71B',
+  rename:'\uE8AC', remove:'\uE74D', open:'\uE8A7', eye:'\uE7B3', picture:'\uE8B9', video:'\uE768', undo:'\uE7A7', move:'\uE8DE' };
+
+const esc = text => String(text).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const icon = glyph => `<span class="i" aria-hidden="true">${glyph}</span>`;
+const blend = n => `background:linear-gradient(135deg,${BLENDS[n % 8][0]},${BLENDS[n % 8][1]})`;
+const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+let nextId = 1;
+/** st: ok, reading, bad (couldn't be read), wait (the server is gone), unread (not looked at yet) */
+const tab = (album, more = {}) => ({ id: nextId++, album, search: '', st: 'ok', fresh: 0, ...more });
+const session = (name, kept, tabs, active = 0) => ({ id: nextId++, name, kept, tabs, active: tabs[active].id });
+
+const nameOf = t => t.album ? ALBUMS[t.album][0] : t.search ? `“${t.search}”` : 'Albums';
+const factsOf = t => ({
+  reading: 'Reading…', bad: '<span class="bad">Couldn’t read it</span>', wait: '<span class="wait">Waits for the server</span>', unread: 'Read when you look at it',
+}[t.st] ?? (t.album ? `${count(ALBUMS[t.album][1], 'file')} · ${ALBUMS[t.album][2]}` : t.search ? 'Albums found' : 'Latest albums'));
+
+function tabHtml(t, on) {
+  const mark = t.st === 'reading' ? '<span class="mark"><span class="ring"></span></span>'
+    : t.st === 'bad' ? `<span class="mark bad">${icon(G.error)}</span>`
+    : t.st === 'wait' ? `<span class="mark wait">${icon(G.wait)}</span>`
+    : t.album ? `<span class="mark cover" style="${blend(ALBUMS[t.album][3])}">${nameOf(t)[0]}</span>`
+    : `<span class="mark">${icon(t.search ? G.find : G.albums)}</span>`;
+  const says = { reading: ', reading', bad: ', couldn’t be read', wait: ', waits for the server' }[t.st] ?? '';
+  return `<div class="tab ${on ? 'on' : ''} ${t.fresh ? 'new' : ''}" data-tab="${t.id}" draggable="true">
+    <button class="main" role="tab" aria-selected="${!!on}" data-do="show" data-id="${t.id}" title="${esc(nameOf(t))}" aria-label="${esc(nameOf(t) + says)}${t.fresh ? `, ${t.fresh} new` : ''}">${mark}<span class="clip grow name">${esc(nameOf(t))}</span>${t.fresh ? '<span class="dot"></span>' : ''}</button>
+    <button class="x" data-do="close" data-id="${t.id}" title="Close tab (Ctrl+W)" aria-label="Close ${esc(nameOf(t))}">${icon(G.close)}</button></div>`;
+}
+
+class Mock {
+  constructor(id, state) {
+    this.root = document.getElementById(id);
+    Object.assign(this, { page: 'browser', find: '', menu: null, dialog: null, gone: false, closed: [] }, state);
+    this.current ??= this.sessions[0].id;
+    this.viewing ??= this.current;
+    for (const type of ['click', 'auxclick', 'contextmenu', 'input', 'keydown', 'dragstart', 'dragover', 'dragleave', 'drop'])
+      this.root.addEventListener(type, e => this['on' + type](e));
+    this.render();
+  }
+  get now() { return this.sessions.find(s => s.id === this.current); }
+  get seen() { return this.sessions.find(s => s.id === this.viewing) ?? this.now; }
+  get shown() { return this.now.tabs.find(t => t.id === this.now.active); }
+  holder(id) { return this.sessions.find(s => s.tabs.some(t => t.id === id)); }
+
+  // ---- drawing ----
+  render() {
+    const place = this.root.querySelector('.scroll')?.scrollTop ?? 0, key = `${this.page}/${this.viewing}/${this.shown.id}/${this.shown.album}`;
+    const typing = this.root.contains(document.activeElement) ? document.activeElement.dataset.field : null;
+    const caret = typing ? document.activeElement.selectionStart : 0;
+    this.root.innerHTML = `<div class="win">
+      <div class="title"><div class="brand"><i class="i">${G.download}</i><span>Ferry</span></div>
+        <div class="command">${icon(G.find)}<span class="grow clip">Paste a link or run a command</span><kbd>Ctrl K</kbd></div>
+        <div class="captions" aria-hidden="true">${icon('\uE921')}${icon('\uE922')}${icon('\uE8BB')}</div></div>
+      <div class="side">
+        <div class="place">${icon(G.download)}<span>Downloads</span></div>
+        <div class="cap faint label">Added by plugins</div>
+        <button class="place ${this.page === 'tabs' ? 'on' : 'in'}" data-do="leave" title="Browser">${icon(G.albums)}<span>Browser</span></button>
+        ${this.tabList()}
+        <div class="place">${icon(G.server)}<span>Server</span></div>
+        <div class="grow"></div>
+        <div class="place">${icon('\uEA86')}<span>Plugins</span></div>
+        <div class="place">${icon('\uE713')}<span>Settings</span></div>
+        <div class="where"><b>${icon(G.server)}<span>${SERVER}</span></b><span class="cap ${this.gone ? 'bad' : ''}">${this.gone ? 'Not reachable' : 'Connected'}</span></div>
+      </div>
+      <div class="layer">${this.page === 'tabs' ? this.tabsPage() : `<div class="scroll">${this.content()}</div>`}</div>
+      ${this.dialog ? this.dialogHtml() : ''}</div>`;
+    if (key === this.key) this.root.querySelector('.scroll').scrollTop = place;
+    this.key = key;
+    this.fitTabs();
+    if (this.menu) this.placeMenu();
+    const field = typing && this.root.querySelector(`[data-field="${typing}"]`);
+    if (field) { field.focus({ preventScroll: true }); field.setSelectionRange(caret, caret); }
+  }
+
+  /** The tabs of the session in the Browser, under it in the sidebar, on every page of Ferry. */
+  tabList() {
+    const s = this.now;
+    return `<div class="under">
+      <button class="session" data-do="sessions" aria-haspopup="menu" title="Session: ${esc(s.name)}" aria-label="Session: ${esc(s.name)}">${icon(s.kept ? G.kept : G.session)}<span class="clip name">${esc(s.name)}</span><span class="name tab-nums" title="${count(s.tabs.length, 'tab')}">${s.tabs.length}</span>${icon(G.down)}</button>
+      <div class="tabs ${s.tabs.length < 3 ? 'few' : ''}" role="tablist" aria-orientation="vertical" aria-label="Tabs">${s.tabs.map(t => tabHtml(t, this.page === 'browser' && t.id === s.active)).join('')}</div>
+      <button class="add" data-do="new-tab" title="New tab (Ctrl+T)" aria-label="New tab">${icon(G.add)}<span class="name">New tab</span></button></div>`;
+  }
+  fitTabs() {
+    const tabs = this.root.querySelector('.tabs'), on = tabs.querySelector(`[data-tab="${this.now.active}"]`);
+    tabs.classList.toggle('over', tabs.scrollHeight > tabs.clientHeight + 1);
+    tabs.scrollTop = on.offsetTop - tabs.offsetTop - tabs.clientHeight / 2 + on.offsetHeight / 2;
+  }
+
+  content() {
+    const t = this.shown;
+    if (t.st === 'wait') return `<div class="empty"><div class="tile" style="background:var(--critical-wash);color:var(--critical)">${icon(G.server)}</div>
+      <h3>${SERVER} can’t be reached</h3><p>${esc(nameOf(t))} hasn’t been read yet. This tab reads it by itself once the server is back.</p>
+      <button class="btn ink" style="margin-top:12px" data-do="retry">${icon(G.refresh)}Try now</button></div>`;
+    if (t.st === 'reading' || t.st === 'unread') return `<div class="home"><button class="backlink" data-do="to-albums">${icon(G.back)}Albums</button>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:16px"><span class="ring"></span><span class="cap">Reading ${esc(nameOf(t))} on the server…</span></div></div>`;
+    return t.album ? this.album(t) : this.home(t);
+  }
+  home(t) {
+    const words = t.search.toLowerCase(), found = ORDER.filter(a => ALBUMS[a][0].toLowerCase().includes(words));
+    return `<div class="home"><h3 class="heading">Browser</h3><p class="faint" style="margin:2px 0 20px;color:var(--ink-2)">Albums from Sample · Read by ${SERVER}</p>
+      ${t.search ? '' : `<div class="sec"><h3>Watching</h3><span class="cap faint">Checked every 30 min</span></div>
+      <div class="watch">${[['trams', 4], ['letter', 0], ['huts', 0]].map(([a, n]) => `<div><span class="cover" style="width:52px;height:52px;border-radius:10px;font-size:20px;${blend(ALBUMS[a][3])}">${ALBUMS[a][0][0]}</span>
+        <span class="grow"><b class="clip" style="display:block;font-weight:600">${ALBUMS[a][0]}</b>${n ? `<span class="pill new">${n} new files</span>` : '<span class="cap">Nothing new, checked 14:20</span>'}</span></div>`).join('')}</div>`}
+      <div class="sec"><h3>Albums</h3><span class="cap faint grow clip">${t.search ? `Found for “${esc(t.search)}”` : 'Latest'}</span>
+        <label class="field" style="width:200px"><input data-field="search" value="${esc(t.search)}" placeholder="Search albums" aria-label="Search albums">${icon(G.find)}</label></div>
+      ${found.length ? '' : `<p class="cap">No albums match “${esc(t.search)}”.</p>`}
+      <div class="albums">${found.map(a => `<button class="album" data-do="open-album" data-album="${a}"><span class="cover" style="${blend(ALBUMS[a][3])}">${ALBUMS[a][0][0]}</span><b>${ALBUMS[a][0]}</b><span class="cap">${count(ALBUMS[a][1], 'file')} · ${ALBUMS[a][2]}</span></button>`).join('')}</div></div>`;
+  }
+  album(t) {
+    const [name, files, size, color] = ALBUMS[t.album], bad = t.st === 'bad', videos = Math.round(files / 9);
+    return `<div class="banner"><div class="back" style="${blend(color)}"></div><div class="fade"></div><div class="body">
+      <button class="backlink" data-do="to-albums">${icon(G.back)}Albums</button>
+      <div class="hero"><span class="cover" style="${blend(color)}">${name[0]}</span>
+        <div class="grow"><div class="cap clip">sample.test/a/${t.album}</div><h3 class="clip">${name}</h3>
+          ${bad ? '' : `<div class="pills"><span class="pill">${files} files</span><span class="pill">${size}</span><span class="pill">${icon(G.server)}Read by your server</span></div>`}</div>
+        ${bad ? '' : `<div class="acts"><span class="btn ink">${icon(G.download)}Download all ${files}</span><span class="btn">${icon(G.eye)}Watch</span></div>`}</div></div></div>
+      ${bad ? `<div class="info">${icon(G.error)}<b>Couldn’t read the page</b><span class="grow">The site answered 503. It may be busy.</span><button class="btn" data-do="again" data-id="${t.id}">Read again</button></div>`
+      : `<div class="tools"><span class="field" style="width:180px;font-size:13px">${icon(G.find)}Find in this album</span>
+        <span class="seg"><span class="on">All <span class="cap faint">${files}</span></span><span>Videos <span class="cap faint">${videos}</span></span><span>Images <span class="cap faint">${files - videos}</span></span></span>
+        <span class="grow"></span><span class="tail" style="display:flex"><span class="btn quiet">${icon('\uE71C')}Any size</span><span class="btn quiet">${icon('\uE8CB')}Newest</span></span></div>
+      <div class="files">${Array.from({ length: 18 }, (_, n) => `<div><div class="pic" style="${blend(color)};filter:brightness(${.62 + (n * 7 % 5) * .1})">${n % 9 === 2 ? icon(G.video) : icon(G.picture)}</div><p class="clip">${t.album}-${String(n + 1).padStart(3, '0')}.${n % 9 === 2 ? 'mp4' : 'jpg'}</p><span class="cap">${n % 9 === 2 ? '148 MB' : `${(8 + n * 3 % 9)}.${n % 10} MB`}</span></div>`).join('')}</div>`}`;
+  }
+
+  tabsPage() {
+    const s = this.seen, here = s.id === this.current, words = this.find.toLowerCase();
+    const shown = s.tabs.filter(t => nameOf(t).toLowerCase().includes(words)), fresh = s.tabs.reduce((sum, t) => sum + t.fresh, 0);
+    const row = other => `<button class="sess ${other.id === s.id ? 'on' : ''}" data-do="view" data-id="${other.id}" data-session="${other.id}" aria-current="${other.id === s.id}">${icon(other.kept ? G.kept : G.session)}<span class="clip grow name">${esc(other.name)}</span>${other.tabs.some(t => t.fresh) ? '<span class="dot" title="New files"></span>' : ''}<span class="n tab-nums">${other.tabs.length}</span></button>`;
+    const loose = this.sessions.filter(o => !o.kept), kept = this.sessions.filter(o => o.kept);
+    const acts = `<div class="acts">${!here ? `<button class="btn ink" data-do="switch" data-id="${s.id}">${icon(G.open)}Open this session</button>` : `<button class="btn" data-do="new-tab">${icon(G.add)}New tab</button>${s.kept ? '' : `<button class="btn ink" data-do="ask-keep" data-id="${s.id}">${icon(G.keep)}Keep…</button>`}`}
+            <button class="icon" data-do="session-more" aria-haspopup="menu" title="More" aria-label="More">${icon(G.more)}</button></div>`;
+    return `<div class="tpage"><nav class="subnav" aria-label="Sessions"><h3 class="heading">Tabs</h3>
+        ${loose.length ? `<div class="cap faint label">Until Ferry quits</div>${loose.map(row).join('')}` : ''}
+        ${kept.length ? `<div class="cap faint label">Kept</div>${kept.map(row).join('')}` : ''}
+        <button class="sess" data-do="new-session" style="margin-top:${this.sessions.length > 1 ? 8 : 2}px">${icon(G.add)}<span class="name">New session</span></button>
+        ${this.sessions.length > 1 ? '' : '<p class="cap faint hint">A session is a set of tabs. Start another to look into something else and come back to these as they are.</p>'}</nav>
+      <div class="scroll"><div class="tbody">
+        <button class="backlink" data-do="leave" title="Back (Escape)">${icon(G.back)}<span class="clip">${esc(nameOf(this.shown))}</span></button>
+        <div class="thead"><h3 class="heading clip">${esc(s.name)}</h3>
+          ${acts}
+          <div class="pills"><span class="pill">${count(s.tabs.length, 'tab')}</span>${fresh ? `<span class="pill new">${fresh} new files</span>` : ''}${here ? '<span class="pill">In the Browser now</span>' : ''}<span class="pill">${s.kept ? `${icon(G.kept)}Kept on this PC` : 'Goes when Ferry quits'}</span></div>
+          <label class="field find" style="width:180px"><input data-field="find" value="${esc(this.find)}" placeholder="Find a tab" aria-label="Find a tab">${icon(G.find)}</label></div>
+        ${shown.length ? '' : `<p class="cap">No tabs match “${esc(this.find)}”.</p>`}
+        <div class="cards">${shown.map(t => this.card(t, t.id === s.active)).join('')}</div></div></div></div>`;
+  }
+  card(t, on) {
+    const color = t.album && ALBUMS[t.album][3];
+    const pic = t.album ? `<span class="pic cover ${t.st === 'bad' || t.st === 'wait' ? 'dim' : ''}" style="${blend(color)}">${t.st === 'reading' ? '<span class="ring" style="width:24px;height:24px;border-color:#fff;border-right-color:transparent"></span>' : ALBUMS[t.album][0][0]}</span>`
+      : t.st === 'unread' ? `<span class="pic plain">${icon(t.search ? G.find : G.albums)}</span>`
+      : `<span class="pic"><span class="mosaic">${ORDER.slice(0, 8).map(a => `<i style="${blend(ALBUMS[a][3])}"></i>`).join('')}</span></span>`;
+    return `<div class="tcard" data-tab="${t.id}" draggable="true"><button class="open" data-do="show" data-id="${t.id}">${pic}<b class="clip" title="${esc(nameOf(t))}">${esc(nameOf(t))}</b><span class="cap">${factsOf(t)}</span></button>
+      <span class="tags">${on ? '<span class="tag">Showing</span>' : ''}${t.fresh ? `<span class="tag new">${t.fresh} new</span>` : ''}</span>
+      <button class="x" data-do="close" data-id="${t.id}" title="Close tab" aria-label="Close ${esc(nameOf(t))}">${icon(G.close)}</button></div>`;
+  }
+
+  // ---- menus and dialogs ----
+  menuHtml() {
+    const { kind, id } = this.menu, item = (act, glyph, text, key = '', more = '') => `<button role="menuitem" data-do="${act}" ${more}>${icon(glyph)}<span class="grow clip">${text}</span>${key ? `<span class="key">${key}</span>` : ''}</button>`;
+    if (kind === 'sessions') return `<div class="menu wide" role="menu">${this.sessions.map(s => `<button role="menuitemradio" aria-checked="${s.id === this.current}" data-do="switch" data-id="${s.id}">${icon(s.id === this.current ? G.check : '')}<span class="grow clip">${esc(s.name)}</span>${s.kept ? `<span class="key i">${G.kept}</span>` : ''}<span class="key tab-nums">${count(s.tabs.length, 'tab')}</span></button>`).join('')}<hr>
+      ${this.now.kept ? '' : item('ask-keep', G.keep, 'Keep this session…', '', `data-id="${this.current}"`)}${item('new-session', G.add, 'New session')}${item('all-tabs', G.session, 'All tabs', 'Ctrl Shift A')}</div>`;
+    if (kind === 'album') return `<div class="menu" role="menu">${item('open-here', G.open, 'Open', '', `data-album="${id}"`)}${item('open-behind', G.add, 'Open in new tab', 'Ctrl click', `data-album="${id}"`)}${item('none', G.download, 'Download album')}</div>`;
+    if (kind === 'session') {
+      const s = this.seen;
+      return `<div class="menu" role="menu">${s.kept ? item('ask-keep', G.rename, 'Rename…', '', `data-id="${s.id}"`) + item('unkeep', G.keep, 'Keep only until Ferry quits', '', `data-id="${s.id}"`) + '<hr>' : ''}${item('ask-remove', G.remove, s.kept ? 'Delete session…' : 'Close session…', '', `data-id="${s.id}"`)}</div>`;
+    }
+    const s = this.holder(id), t = s.tabs.find(x => x.id === id), index = s.tabs.indexOf(t), on = `data-id="${id}"`, off = no => no ? `${on} disabled` : on;
+    return `<div class="menu" role="menu">${item('again', G.refresh, 'Read again', '', on)}${item('copy', G.copy, 'Duplicate', '', on)}${t.album ? item('none', G.link, 'Copy link') : ''}
+      <div class="sub">${item('sub', G.move, 'Move to session', `<span class="i" style="font-size:10px">${G.right}</span>`, 'aria-haspopup="menu"')}<div class="menu" role="menu">${this.sessions.filter(o => o !== s).map(o => item('move', o.kept ? G.kept : G.session, esc(o.name), '', `${on} data-to="${o.id}"`)).join('')}${item('move', G.add, 'New session', '', `${on} data-to="new"`)}</div></div><hr>
+      ${item('close', G.close, 'Close', 'Ctrl W', on)}${item('close-others', '', 'Close the others', '', off(s.tabs.length < 2))}${item('close-after', '', 'Close those below', '', off(index === s.tabs.length - 1))}<hr>
+      ${item('reopen', G.undo, 'Reopen closed tab', 'Ctrl Shift T', this.closed.length ? '' : 'disabled')}</div>`;
+  }
+  placeMenu() {
+    const win = this.root.querySelector('.win'), box = win.getBoundingClientRect();
+    win.insertAdjacentHTML('beforeend', this.menuHtml());
+    const menu = win.lastElementChild;
+    let { x, y } = this.menu;
+    if (x === undefined) { // under what opened it
+      const from = win.querySelector({ sessions: '[data-do=sessions]', session: '[data-do=session-more]' }[this.menu.kind] ?? `[data-tab="${this.menu.id}"]`).getBoundingClientRect();
+      x = (this.menu.kind === 'session' ? from.right - menu.offsetWidth : this.menu.kind === 'tab' ? from.left + 24 : from.left) - box.left;
+      y = from.bottom + 4 - box.top;
+    }
+    menu.style.left = Math.max(8, Math.min(x, win.clientWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y, win.clientHeight - menu.offsetHeight - 8)) + 'px';
+    const sub = menu.querySelector('.sub > .menu');
+    if (sub && menu.offsetLeft + menu.offsetWidth + 208 > win.clientWidth) Object.assign(sub.style, { left: 'auto', right: 'calc(100% - 4px)' });
+  }
+  dialogHtml() {
+    const s = this.sessions.find(o => o.id === this.dialog.id);
+    const body = this.dialog.kind === 'keep'
+      ? `<span class="tile">${icon(s.kept ? G.rename : G.keep)}</span><div><h3>${s.kept ? 'Rename this session' : 'Keep this session'}</h3><p>${s.kept ? 'Its tabs stay as they are.' : 'Its links and searches are written to this PC, readable in Ferry’s folder, until you delete the session. What was on the pages is not.'}</p>
+        <label for="name-${this.root.id}">Name</label><span class="field"><input id="name-${this.root.id}" data-field="name" value="${esc(this.dialog.name)}" maxlength="60"></span></div>`
+      : `<span class="tile danger">${icon(G.remove)}</span><div><h3>${s.kept ? 'Delete' : 'Close'} ${esc(s.name)}?</h3><p>Its ${count(s.tabs.length, 'tab')} close${s.tabs.length === 1 ? 's' : ''} and can’t be brought back. Files and watched albums stay.</p></div>`;
+    const keep = this.dialog.kind === 'keep';
+    return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-label="${keep ? 'Keep this session' : 'Remove this session'}"><div class="in">${body}</div><div class="foot">${keep
+      ? `<button class="btn ink" data-do="keep">${s.kept ? 'Rename' : 'Keep'}</button><button class="btn" data-do="cancel">Cancel</button>`
+      : `<button class="btn danger" data-do="remove">${s.kept ? 'Delete' : 'Close session'}</button><button class="btn ink" data-do="cancel">Cancel</button>`}</div></div></div>`;
+  }
+
+  // ---- what the controls do ----
+  put(t, at = this.now, show = true) {
+    at.tabs.splice(at.tabs.findIndex(o => o.id === at.active) + 1, 0, t);
+    if (show) at.active = t.id;
+  }
+  look(t) { // a tab shows: its news is seen, and one not read yet is read
+    t.fresh = 0;
+    if (t.st === 'unread') this.read(t);
+  }
+  read(t) {
+    if (this.gone) { t.st = 'wait'; return; }
+    t.st = 'reading';
+    setTimeout(() => { t.st = 'ok'; this.render(); }, 1100);
+  }
+  close(id, remember = true) {
+    const s = this.holder(id), index = s.tabs.findIndex(t => t.id === id), [gone] = s.tabs.splice(index, 1);
+    if (remember) this.closed.push([gone, s.id]);
+    if (!s.tabs.length) s.tabs.push(tab(null));
+    if (s.active === id) { s.active = (s.tabs[index] ?? s.tabs[index - 1]).id; if (s === this.now) this.look(this.shown); }
+    return gone;
+  }
+  newSession(tabs) {
+    let n = 1;
+    while (this.sessions.some(s => s.name === `Session ${n}`)) n++;
+    const made = session(`Session ${n}`, false, tabs);
+    this.sessions.splice(this.sessions.filter(s => !s.kept).length, 0, made);
+    return made;
+  }
+  move(id, to) {
+    const t = this.holder(id).tabs.find(o => o.id === id);
+    const target = to === 'new' ? null : this.sessions.find(s => s.id === +to);
+    if (target === this.holder(id)) return;
+    this.close(id, false);
+    if (target) target.tabs.push(t); else this.newSession([t]);
+  }
+  run(act, d) {
+    const id = +d.id, wasMenu = this.menu;
+    if (act === 'sub') return;
+    this.menu = null;
+    switch (act) {
+      case 'show': { const s = this.holder(id); this.current = this.viewing = s.id; s.active = id; this.page = 'browser'; this.look(this.shown); break; }
+      case 'close': this.close(id); break;
+      case 'close-others': { const s = this.holder(id); s.tabs.filter(t => t.id !== id).forEach(t => this.close(t.id)); s.active = id; break; }
+      case 'close-after': { const s = this.holder(id); s.tabs.slice(s.tabs.findIndex(t => t.id === id) + 1).forEach(t => this.close(t.id)); break; }
+      case 'reopen': { const [t, from] = this.closed.pop(); this.put(t, this.sessions.find(s => s.id === from) ?? this.now); break; }
+      case 'copy': { const s = this.holder(id), t = s.tabs.find(o => o.id === id); s.tabs.splice(s.tabs.indexOf(t) + 1, 0, { ...t, id: nextId++ }); break; }
+      case 'again': this.read(this.holder(id).tabs.find(t => t.id === id)); break;
+      case 'move': this.move(id, d.to); break;
+      case 'new-tab': this.now.tabs.push(tab(null)); this.now.active = this.now.tabs.at(-1).id; this.page = 'browser'; break;
+      case 'open-album': case 'open-here': Object.assign(this.shown, { album: d.album, from: this.shown.search, fresh: 0 }); this.read(this.shown); break;
+      case 'open-behind': { const t = tab(d.album); this.put(t, this.now, false); this.read(t); break; }
+      case 'to-albums': Object.assign(this.shown, { album: null, search: this.shown.from ?? '', st: 'ok' }); break;
+      case 'sessions': this.menu = wasMenu?.kind === 'sessions' ? null : { kind: 'sessions' }; break;
+      case 'session-more': this.menu = wasMenu?.kind === 'session' ? null : { kind: 'session' }; break;
+      case 'all-tabs': this.page = 'tabs'; this.viewing = this.current; this.find = ''; break;
+      case 'leave': this.page = 'browser'; break;
+      case 'view': this.viewing = id; this.find = ''; break;
+      case 'switch': this.current = this.viewing = id; this.page = 'browser'; this.look(this.shown); break;
+      case 'new-session': this.current = this.viewing = this.newSession([tab(null)]).id; this.page = 'browser'; break;
+      case 'ask-keep': { const s = this.sessions.find(o => o.id === id); this.dialog = { kind: 'keep', id, name: s.kept ? s.name : '' }; break; }
+      case 'ask-remove': this.dialog = { kind: 'remove', id }; break;
+      case 'unkeep': this.sessions.find(s => s.id === id).kept = false; break;
+      case 'keep': { const name = this.dialog.name.trim(); if (!name) { this.root.querySelector('[data-field=name]').focus(); return; } Object.assign(this.sessions.find(s => s.id === this.dialog.id), { name, kept: true }); this.dialog = null; break; }
+      case 'remove': {
+        this.sessions = this.sessions.filter(s => s.id !== this.dialog.id);
+        if (!this.sessions.length) this.newSession([tab(null)]);
+        if (!this.sessions.some(s => s.id === this.current)) this.current = this.sessions[0].id;
+        this.viewing = this.current; this.dialog = null; break;
+      }
+      case 'cancel': this.dialog = null; break;
+      case 'retry': this.gone = false; this.sessions.flatMap(s => s.tabs).filter(t => t.st === 'wait').forEach(t => { t.st = 'unread'; }); this.look(this.shown); break;
+    }
+    this.render();
+    if (act === 'ask-keep') this.root.querySelector('[data-field=name]').focus({ preventScroll: true });
+  }
+
+  onclick(e) {
+    const on = e.target.closest('[data-do]');
+    if (on) return this.run(e.ctrlKey && on.dataset.do === 'open-album' ? 'open-behind' : on.dataset.do, on.dataset);
+    if (this.menu && !e.target.closest('.menu')) { this.menu = null; this.render(); }
+  }
+  onauxclick(e) {
+    if (e.button !== 1) return;
+    const album = e.target.closest('[data-album]'), t = e.target.closest('[data-tab]');
+    if (album) this.run('open-behind', album.dataset); else if (t) this.run('close', { id: t.dataset.tab });
+  }
+  oncontextmenu(e) {
+    const album = e.target.closest('.album'), t = e.target.closest('[data-tab]');
+    if (!album && !t) return;
+    e.preventDefault();
+    const box = this.root.querySelector('.win').getBoundingClientRect(), at = e.clientX || e.clientY ? { x: e.clientX - box.left, y: e.clientY - box.top } : { x: 260, y: 90 };
+    this.menu = { ...(t ? { kind: 'tab', id: +t.dataset.tab } : { kind: 'album', id: album.dataset.album }), ...at };
+    this.render();
+  }
+  oninput(e) {
+    const field = e.target.dataset.field;
+    if (field === 'name') { this.dialog.name = e.target.value; return; }
+    if (field === 'find') this.find = e.target.value; else this.shown.search = e.target.value;
+    this.render();
+  }
+  onkeydown(e) {
+    if (e.key === 'Enter' && e.target.dataset.field === 'name') return this.run('keep', {});
+    if (e.key !== 'Escape') return;
+    if (this.menu) this.menu = null; else if (this.dialog) this.dialog = null; else if (this.page === 'tabs') this.page = 'browser'; else return;
+    this.render();
+  }
+  ondragstart(e) {
+    const t = e.target.closest?.('[data-tab]');
+    if (!t) return;
+    this.dragged = +t.dataset.tab;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', '');
+  }
+  target(e) { return this.dragged ? e.target.closest('.sess[data-session], .tab') : null; }
+  ondragover(e) { const to = this.target(e); if (to) { e.preventDefault(); to.classList.add('drop'); } }
+  ondragleave(e) { this.target(e)?.classList.remove('drop'); }
+  ondrop(e) {
+    const to = this.target(e), id = this.dragged;
+    this.dragged = null;
+    if (!to) return;
+    e.preventDefault();
+    if (to.dataset.session) this.move(id, to.dataset.session);
+    else if (+to.dataset.tab !== id) { // before that tab, also from another session's cards
+      const t = this.holder(id).tabs.find(o => o.id === id), list = this.now.tabs;
+      if (this.holder(id) === this.now) list.splice(list.indexOf(t), 1); else this.close(id, false);
+      list.splice(list.findIndex(o => o.id === +to.dataset.tab), 0, t);
+    }
+    this.render();
+  }
+}
+
+// ---- the screens ----
+const sessions = () => [
+  session('Session 1', false, [tab(null), tab('cranes'), tab('trams', { fresh: 4 }), tab('letter', { st: 'reading' }), tab('lights', { st: 'bad' })], 1),
+  session('Session 2', false, [tab(null, { search: 'clock' }), tab('clocks')], 1),
+  session('Harbours', true, [tab('night', { st: 'unread' }), tab(null, { search: 'harbour', st: 'unread' }), tab('fish', { st: 'unread' }), tab('walls', { st: 'unread' }), tab('salt', { st: 'unread' }), tab('kites', { st: 'unread' })]),
+  session('Type and signs', true, [tab('letter', { st: 'unread' }), tab('signs', { st: 'unread' }), tab('wood', { st: 'unread' })]),
+];
+const with_ = (list, more) => ({ sessions: list, ...more });
+let s;
+new Mock('m-browser', with_(sessions()));
+new Mock('m-tabs', with_(sessions(), { page: 'tabs' }));
+s = sessions(); new Mock('m-other', with_(s, { page: 'tabs', viewing: s[2].id }));
+new Mock('m-switch', with_(sessions(), { menu: { kind: 'sessions' } }));
+s = sessions(); new Mock('m-menu', with_(s, { menu: { kind: 'tab', id: s[0].tabs[2].id } }));
+s = sessions(); new Mock('m-keep', with_(s, { page: 'tabs', dialog: { kind: 'keep', id: s[0].id, name: 'Cranes and trams' } }));
+new Mock('m-many', with_([session('Harbours', true, [tab(null), ...ORDER.map(a => tab(a, a === 'kites' ? { fresh: 2 } : {}))], 3)]));
+new Mock('m-gone', with_([session('Session 1', false, [tab(null), tab('cranes'), tab('olive', { st: 'wait' }), tab('huts', { st: 'wait' })], 2)], { gone: true }));
+new Mock('m-first', with_([session('Session 1', false, [tab(null)])], { page: 'tabs' }));
+new Mock('m-narrow-1', with_(sessions()));
+new Mock('m-narrow-2', with_(sessions(), { page: 'tabs' }));
+
+document.getElementById('states').innerHTML = [
+  [tab('cranes'), true, 'Showing: a quiet fill and a stronger name'], [tab('cranes'), false, 'Not showing. Close comes with the pointer'],
+  [tab(null), false, 'The list of albums'], [tab(null, { search: 'harbour' }), false, 'A search'],
+  [tab('letter', { st: 'reading' }), false, 'Being read'], [tab('trams', { fresh: 4 }), false, 'Files added to a watched album'],
+  [tab('lights', { st: 'bad' }), false, 'Couldn’t be read'], [tab('olive', { st: 'wait' }), false, 'Waits for the server'],
+].map(([t, on, says]) => `<div>${tabHtml(t, on)}<div class="cap">${says}</div></div>`).join('');
+
+document.querySelectorAll('[data-theme-set]').forEach(button => button.addEventListener('click', () => {
+  document.documentElement.dataset.theme = button.dataset.themeSet;
+  document.querySelectorAll('[data-theme-set]').forEach(b => { b.classList.toggle('on', b === button); b.setAttribute('aria-pressed', b === button); });
+}));
+</script>
+</body>
+</html>
