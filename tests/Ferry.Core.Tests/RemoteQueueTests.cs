@@ -372,12 +372,14 @@ public sealed class RemoteQueueTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task ANewPcSessionCollectsWhatFinished()
     {
-        var a = AddFile("a");
+        var a = AddFile("a", holdAt: MiB);
         var host = StartAgent();
         var first = Pc();
         await AttachAsync(first, host);
         var id = await AddOneAsync(first, "a");
-        await first.DetachAsync();
+        await a.Held.Task.WaitAsync(Patience);
+        await first.DetachAsync(); // before it finishes, or this one would start bringing it over
+        a.Release();
         await QueueWait.UntilAsync(host.Queue, () => host.Queue.Find(id)?.State == QueueState.Done);
 
         var second = Pc(); // the app opened again
@@ -932,12 +934,14 @@ public sealed class RemoteQueueTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task AQueueHeldFromTheStartBringsNothingOverWhenItAttaches()
     {
-        AddFile("a");
+        var a = AddFile("a", holdAt: MiB);
         var host = StartAgent();
         var first = Pc();
         await AttachAsync(first, host);
         var id = await AddOneAsync(first, "a");
-        await first.DetachAsync();
+        await a.Held.Task.WaitAsync(Patience);
+        await first.DetachAsync(); // before it finishes, or this one would start bringing it over
+        a.Release();
         await QueueWait.UntilAsync(host.Queue, () => host.Queue.Find(id)?.State == QueueState.Done);
 
         var looking = Pc();
