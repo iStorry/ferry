@@ -36,6 +36,9 @@ public sealed record DownloadLinkRenewed(DateTimeOffset? ExpiresAt) : DownloadEv
 /// <summary>What was downloaded before cannot be continued (the file changed on the server); starting from the beginning.</summary>
 public sealed record DownloadRestarted(string Reason) : DownloadEvent;
 
+/// <summary>The file comes unencrypted (<see cref="Http.PlainLinks"/>): its site has it no other way.</summary>
+public sealed record DownloadUnencrypted : DownloadEvent;
+
 /// <summary>The file is complete under its final name.</summary>
 public sealed record DownloadFinished(string Path, long Bytes) : DownloadEvent;
 

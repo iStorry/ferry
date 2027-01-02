@@ -88,7 +88,7 @@ public sealed partial class AboutPage : Page
             await Launcher.LaunchUriAsync(_updater.Available?.Page ?? Releases.ReleasesPage); // a portable copy is replaced by hand
             return;
         }
-        var running = App.Services.Queue.ActiveHere;
+        var running = App.Services.Queue.ActiveHere + App.Services.ServerFiles.Active;
         if (running > 0 && !await Dialogs.ConfirmAsync(XamlRoot, $"{running} download{(running == 1 ? " is" : "s are")} running",
                 "Ferry pauses them (what was downloaded is kept), installs the update and starts again.",
                 "Pause and update", "Not now", tone: DialogTone.Caution))

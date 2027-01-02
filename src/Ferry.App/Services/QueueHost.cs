@@ -210,13 +210,13 @@ public sealed class QueueHost(AppServices app, DispatcherQueue ui) : IAsyncDispo
     /// </summary>
     /// <exception cref="Core.StageException">it couldn't be read, or the server can't be reached</exception>
     /// <exception cref="InvalidOperationException">before <see cref="StartAsync"/></exception>
-    public async Task<(string Name, long? Size)> ReadLinkAsync(FileLink link, RequestDetails details, CancellationToken cancel)
+    public async Task<(string Name, long? Size, bool Unencrypted)> ReadLinkAsync(FileLink link, RequestDetails details, CancellationToken cancel)
     {
         if (Queue is RemoteQueue remote)
             return await remote.ReadAsync(link, details, cancel);
         var sites = Sites ?? throw new InvalidOperationException("The queue hasn't started.");
         var file = await sites.ResolveAsync(link, details, cancel);
-        return (file.Name, file.Size);
+        return (file.Name, file.Size, PlainLinks.IsPlain(file.Url));
     }
 
     /// <summary>Active downloads on this PC, which closing the app would interrupt (server mode carries on without it).</summary>

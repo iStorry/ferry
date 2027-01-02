@@ -94,6 +94,7 @@ video{width:100%;height:100%;background:#000;display:none;outline:0}
 .menu{position:absolute;bottom:72px;background:var(--card);border:1px solid var(--soft-over);border-radius:20px;padding:6px;display:none;min-width:112px;z-index:1}
 .menu.on{display:block}
 .menu button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--ink);height:36px;padding:0 14px;border-radius:14px;font:inherit;cursor:pointer}
+.menu .why{max-width:240px;padding:8px 14px;color:var(--dim);line-height:20px}
 .menu button:hover{background:var(--soft)}.menu button.on{background:var(--ink);color:var(--on-ink);font-weight:600}
 #help{position:absolute;inset:0;background:rgba(16,21,23,.72);display:none;align-items:center;justify-content:center;z-index:2}
 #help.on{display:flex}
@@ -140,6 +141,7 @@ kbd{font:600 12px "Segoe UI",sans-serif;background:var(--soft);border-radius:8px
       <button class="b forpic" id="slide" title="Go on to the next one every few seconds (S)" tabindex="-1"><i class="i">&#xE786;</i>Slideshow</button>
       <button class="b forpic" id="zoom" title="Actual size (Z, or click the picture)" tabindex="-1"><i class="i">&#xE8A3;</i>Actual size</button>
       <button class="b forvideo" id="rate" title="Speed (&lt; &gt;)" tabindex="-1"><i class="i">&#xEC4A;</i><span id="rateText">1×</span></button>
+      <button class="b" id="quality" title="Quality: a smaller one starts sooner on a slow line (Q)" tabindex="-1" style="display:none"><i class="i">&#xE7F4;</i><span id="qualityText">Original</span></button>
       <button class="b rnd forvideo" id="mute" aria-label="Mute" title="Mute (M)" tabindex="-1"><i class="i" id="muteIcon">&#xE767;</i></button>
       <input type="range" id="vol" class="forvideo" min="0" max="1" step="0.01" value="1" tabindex="-1" aria-label="Volume" title="Volume (Up, Down)">
       <button class="b rnd forvideo" id="pip" aria-label="Picture in picture" title="Picture in picture (I)" tabindex="-1"><i class="i">&#xE8A7;</i></button>
@@ -148,12 +150,13 @@ kbd{font:600 12px "Segoe UI",sans-serif;background:var(--soft);border-radius:8px
       <button class="b soft" id="take" title="Download it (D)" tabindex="-1"><i class="i" id="takeIcon">&#xE896;</i><span id="takeText">Download</span></button>
     </div>
     <div class="menu" id="rates"></div>
+    <div class="menu" id="qualities"></div>
   </div>
 
   <div id="help"><div class="box">
     <h2>Keys</h2>
     <table>
-      <tr><td><kbd>←</kbd><kbd>→</kbd></td><td>The album before or after</td></tr>
+      <tr id="albumKeys"><td><kbd>←</kbd><kbd>→</kbd></td><td>The album before or after</td></tr>
       <tr><td><kbd>Page Up</kbd><kbd>Page Down</kbd> or <kbd>P</kbd><kbd>N</kbd></td><td>The video or picture before or after</td></tr>
       <tr><td><kbd>Space</kbd> or <kbd>K</kbd></td><td>Play or pause (on a picture: the next one)</td></tr>
       <tr><td><kbd>J</kbd><kbd>L</kbd></td><td>Back or on 10 seconds</td></tr>
@@ -161,6 +164,7 @@ kbd{font:600 12px "Segoe UI",sans-serif;background:var(--soft);border-radius:8px
       <tr><td><kbd>0</kbd>–<kbd>9</kbd>, <kbd>Home</kbd><kbd>End</kbd></td><td>To that tenth of the video, the start, the end</td></tr>
       <tr><td><kbd>↑</kbd><kbd>↓</kbd>, <kbd>M</kbd></td><td>Volume, mute</td></tr>
       <tr><td><kbd>&lt;</kbd><kbd>&gt;</kbd></td><td>Slower, faster</td></tr>
+      <tr id="qualityKeys"><td><kbd>Q</kbd></td><td>Quality</td></tr>
       <tr><td><kbd>A</kbd>, <kbd>R</kbd></td><td>Play the next one by itself, repeat this one</td></tr>
       <tr><td><kbd>S</kbd>, <kbd>Z</kbd></td><td>Slideshow, actual size (pictures)</td></tr>
       <tr><td><kbd>D</kbd></td><td>Download it</td></tr>
@@ -178,8 +182,8 @@ const stage = $("stage"), v = $("v"), pic = $("pic"), img = $("img");
 const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3];
 const SLIDE_MS = 5000, UPNEXT_MS = 5000, IDLE_MS = 2500;
 
-let prefs = { volume: 1, muted: false, rate: 1, autoNext: true, loop: false };
-let cur = null;           // what is shown: {kind, src, name, key, index, count, album, prev, next, nextName, resume}
+let prefs = { volume: 1, muted: false, rate: 1, autoNext: true, loop: false, quality: 0 }; // quality: 0 for the original
+let cur = null;           // what is shown: {kind, src, name, key, index, count, album, folder, prev, next, nextName, resume}, and what became of it: offer, pending, unplayable
 let slideshow = false, slideTimer = 0, upTimer = 0, idleTimer = 0, osdTimer = 0, posTimer = 0, prefsTimer = 0;
 let card = null;          // the card shown at the end of a video: "upnext" or "end"
 let lastKey = { key: "", at: 0 }, fullLeft = 0, overBar = false, preloaded = null;
@@ -202,6 +206,7 @@ function receive(m) {
     case "show": show(m); break;
     case "note": note(m.text, m.busy, m.hint); break;
     case "prefs": applyPrefs(m); break;
+    case "qualities": qualitiesCame(m); break;
     case "osd": osd(m.text); break;
     case "taken": if (isShown() && cur.key === m.key) { cur.taken = true; showTaken(); } break;
     case "key": onKey(m, true); break;
@@ -213,33 +218,37 @@ function show(m) {
   savePos();
   hideCard();
   unzoom();
+  dropSkip();
+  stream = null;
   cur = m;
   note(null);
   stage.classList.toggle("video", m.kind === "video");
   stage.classList.toggle("picture", m.kind === "picture");
   $("top").textContent = m.album || "";
+  $("albumKeys").style.display = m.folder ? "none" : ""; // a folder has no albums beside it
   $("name").textContent = m.name;
   $("count").textContent = m.count > 1 ? `${m.index + 1} of ${m.count}` : "";
   showTaken();
   $("prev").disabled = !m.prev; $("next").disabled = !m.next;
   if (m.kind === "video") {
     img.removeAttribute("src");
-    v.src = m.src;
-    v.defaultPlaybackRate = v.playbackRate = prefs.rate;
-    v.loop = prefs.loop;
-    v.play().catch(() => {});
+    m.unplayable = false;
+    // a smaller quality waits for what the server says it can make
+    m.pending = !!(m.folder && prefs.quality && !m.offer);
+    if (m.pending) { clearVideo(); $("buffering").classList.add("on"); } else begin(m.resume || 0);
   } else {
     clearVideo();
     img.src = m.src;
     armSlide();
   }
+  showQuality();
   showProgress();
   wake();
 }
 
 function showTaken() {
   $("take").disabled = !!cur.taken;
-  $("takeText").textContent = cur.taken ? "In Downloads" : "Download";
+  $("takeText").textContent = !cur.taken ? "Download" : cur.folder ? "On its way" : "In Downloads";
   $("takeIcon").innerHTML = cur.taken ? "&#xE73E;" : "&#xE896;";
 }
 function take() { if (isShown() && !cur.taken) send({ t: "download", key: cur.key }); }
@@ -258,6 +267,8 @@ function note(text, busy, hint) {
   stage.classList.toggle("stuck", text != null && !busy);
   if (text == null) { n.classList.remove("on"); return; }
   savePos();
+  if (isVideo() && v.getAttribute("src") && isFinite(len())) cur.resume = at();
+  dropSkip();
   hideCard();
   clearTimeout(slideTimer);
   clearVideo();
@@ -271,12 +282,20 @@ function note(text, busy, hint) {
 }
 
 function failed(what) {
+  const folder = cur && cur.folder;
+  const sent = folder ? "the server didn't send it" : "the site wouldn't send it";
+  const albums = folder ? "" : "← → for the albums beside this one.";
+  if (what === "converted") { note("The server stopped converting this video.", false, "Choose the quality again to go on, or another one."); return; }
   note(what === "video"
-    ? "This video can't be played here: its format isn't one this window plays, or the site wouldn't send it. Download it instead."
-    : "This picture can't be shown here: its format isn't one this window shows, or the site wouldn't send it. Download it instead.",
-    false, cur && cur.next ? "Page Down for the next one, ← → for the albums beside this one." : "← → for the albums beside this one.");
+    ? `This video can't be played here: its format isn't one this window plays, or ${sent}. Download it instead.`
+    : `This picture can't be shown here: its format isn't one this window shows, or ${sent}. Download it instead.`,
+    false, !(cur && cur.next) ? albums : albums ? `Page Down for the next one, ${albums}` : "Page Down for the next one.");
 }
-v.addEventListener("error", () => { if (isVideo() && v.getAttribute("src")) failed("video"); });
+v.addEventListener("error", () => {
+  if (!isVideo() || !v.getAttribute("src")) return;
+  if (stream) { if (stream.q !== 0 || !convertInstead()) failed("converted"); }
+  else if (!v.error || v.error.code < 3 || !convertInstead()) failed("video"); // 3 and up: not a format it plays
+});
 img.addEventListener("error", () => { if (isPicture() && img.getAttribute("src")) failed("picture"); });
 
 // ---- what is remembered
@@ -286,7 +305,7 @@ function applyPrefs(m) {
   prefs.volume = Math.min(1, Math.max(0, prefs.volume));
   v.volume = prefs.volume; v.muted = prefs.muted;
   v.defaultPlaybackRate = v.playbackRate = prefs.rate;
-  v.loop = prefs.loop;
+  v.loop = prefs.loop && !stream;
   showPrefs();
 }
 function showPrefs() {
@@ -305,8 +324,98 @@ function savePrefs() {
 
 // where a video was left, so it carries on from there when it is opened again
 function savePos(done) {
-  if (!isVideo() || !isFinite(v.duration) || !v.getAttribute("src")) return;
-  send({ t: "pos", key: cur.key, at: done ? v.duration : v.currentTime, duration: v.duration });
+  if (!isVideo() || !isFinite(len()) || !v.getAttribute("src")) return;
+  send({ t: "pos", key: cur.key, at: done ? len() : at(), duration: len() });
+}
+
+// ---- quality: the server makes a smaller video as it plays, or one of a kind this window has the means to play. What comes
+// has no end that is known and can't be skipped through: going elsewhere in it starts another from there
+let stream = null;              // what is converted: {q: its quality, 0 for only the sound, base: the second it began at}
+let skipTo = null, skipTimer = 0; // where a skip in it goes, once the keys or the pointer rest
+let startAt = 0, startSaid = false;
+const at = () => skipTo !== null ? skipTo : (stream ? stream.base : 0) + v.currentTime;
+const len = () => stream ? cur.offer.duration : v.duration;
+function dropSkip() { clearTimeout(skipTimer); skipTo = null; }
+
+// the quality to have converted; null to play the file as it is
+function converted() {
+  const o = cur.offer;
+  if (!o || o.why) return null;
+  if (prefs.quality && o.smaller.includes(prefs.quality)) return prefs.quality;
+  return cur.unplayable ? o.playable : o.silent ? 0 : null;
+}
+
+function begin(from, hold) {
+  dropSkip();
+  const q = converted(), o = cur.offer;
+  const resumed = !!cur.resume && from === cur.resume;
+  if (q !== null && resumed && from > o.duration - 5) from = 0;
+  stream = q === null ? null : { q, base: from };
+  (startAt = stream ? 0 : from), (startSaid = resumed && from > 0);
+  v.src = stream ? `${o.src}?q=${q}&at=${from.toFixed(2)}` : cur.src;
+  v.defaultPlaybackRate = v.playbackRate = prefs.rate;
+  v.loop = prefs.loop && !stream;
+  if (!hold) v.play().catch(() => {});
+  showQuality();
+  showProgress();
+}
+
+// the window can't play it as it is: the server converts it, if it can; false when it is known that it can't
+function convertInstead() {
+  if (!cur.folder || cur.unplayable || (cur.offer && cur.offer.why)) return false;
+  const from = at() || cur.resume || 0;
+  cur.unplayable = true;
+  if (cur.offer) { osd("This window can't play it as it is: the server converts it"); begin(from); return true; }
+  cur.resume = from;
+  clearVideo();
+  $("buffering").classList.add("on");
+  return true;
+}
+
+function qualitiesCame(m) {
+  if (!isVideo() || cur.key !== m.key) return;
+  cur.offer = m;
+  showQuality();
+  if (cur.pending) {
+    cur.pending = false;
+    if (m.why) osd("Playing the original: " + m.why);
+    begin(cur.resume || 0);
+  } else if (cur.unplayable && !stream) {
+    if (!m.why) { osd("This window can't play it as it is: the server converts it"); begin(cur.resume || 0); }
+    else if (!v.getAttribute("src")) { $("buffering").classList.remove("on"); failed("video"); }
+  } else if (converted() !== null && !stream && isShown()) {
+    osd("The server converts its sound, which this window can't play");
+    begin(at(), v.paused);
+  }
+}
+
+function setQuality(q) {
+  prefs.quality = q;
+  savePrefs();
+  if (!isVideo()) return;
+  osd(q ? `Quality ${q}p` : cur.unplayable ? "The original can't be played here: the server converts it" : "Original quality");
+  if (!isShown()) show(cur); else if (!cur.pending) begin(at(), v.paused && !v.ended);
+}
+
+function showQuality() {
+  const offered = isVideo() && cur.folder;
+  $("quality").style.display = offered ? "" : "none";
+  $("qualityKeys").style.display = cur && cur.folder ? "" : "none";
+  if (!offered) { qualities.classList.remove("on"); return; }
+  $("qualityText").textContent = stream && stream.q ? stream.q + "p" : "Original";
+  const o = cur.offer, now = stream && stream.q !== 0 && o.smaller.includes(stream.q) ? stream.q : 0;
+  qualities.textContent = "";
+  const line = (text, q) => {
+    const b = document.createElement("button");
+    b.textContent = text; b.tabIndex = -1;
+    b.classList.toggle("on", q === now);
+    b.addEventListener("click", () => { qualities.classList.remove("on"); setQuality(q); });
+    qualities.appendChild(b);
+  };
+  line(o && !o.why ? `Original, ${o.lines}p` : "Original", 0);
+  for (const q of (o && o.smaller) || []) line(q + "p", q);
+  const why = !o ? "Asking the server for smaller ones…" : o.why ? o.why : o.smaller.length ? "" : "It is as small as they get.";
+  if (why) { const d = document.createElement("div"); d.className = "why"; d.textContent = why; qualities.appendChild(d); }
 }
 
 // ---- playing
@@ -323,12 +432,16 @@ function flash(glyph) {
 v.addEventListener("play", () => { $("playIcon").innerHTML = "&#xE769;"; $("play").title = "Pause (Space)"; $("play").ariaLabel = "Pause"; flash("&#xE768;"); wake(); });
 v.addEventListener("pause", () => { $("playIcon").innerHTML = "&#xE768;"; $("play").title = "Play (Space)"; $("play").ariaLabel = "Play"; if (!v.ended) flash("&#xE769;"); savePos(); wake(); });
 v.addEventListener("waiting", () => $("buffering").classList.add("on"));
+v.addEventListener("loadstart", () => { if (stream || cur && cur.pending) $("buffering").classList.add("on"); });
 for (const ev of ["playing", "canplay", "seeked", "emptied"]) v.addEventListener(ev, () => $("buffering").classList.remove("on"));
 v.addEventListener("loadedmetadata", () => {
-  if (isVideo() && cur.resume && cur.resume < v.duration - 5) {
-    v.currentTime = cur.resume;
-    osd(`Carried on from ${fmt(cur.resume)}. Home starts it over`);
-  }
+  if (!isVideo()) return;
+  // a picture it has no decoder for: only the sound would play
+  if ((!stream || stream.q === 0) && !v.videoWidth && convertInstead()) return;
+  const from = stream ? stream.base : startAt < v.duration - 5 ? startAt : 0;
+  if (!stream && from) v.currentTime = from;
+  if (startSaid && from) osd(`Carried on from ${fmt(from)}. Home starts it over`);
+  startAt = 0; startSaid = false;
   showProgress();
 });
 v.addEventListener("timeupdate", () => {
@@ -337,19 +450,30 @@ v.addEventListener("timeupdate", () => {
 });
 v.addEventListener("progress", showProgress);
 v.addEventListener("ended", () => {
+  if (skipTo !== null) return; // on its way elsewhere in it
   savePos(true);
+  if (stream && prefs.loop) { goTo(0, true); return; }
   if (cur && cur.next && (prefs.autoNext || slideshow)) upNext(); else endCard();
 });
 
+function goTo(t, play) {
+  if (!stream) { v.currentTime = Math.min(len(), Math.max(0, t)); if (play) v.play().catch(() => {}); return; }
+  skipTo = Math.min(len() - 1, Math.max(0, t));
+  const hold = !play && v.paused && !v.ended;
+  clearTimeout(skipTimer);
+  skipTimer = setTimeout(() => begin(skipTo, hold), 300);
+  $("buffering").classList.add("on");
+  showProgress();
+}
 function seekBy(s) {
-  if (!isVideo() || !isFinite(v.duration)) return;
-  v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + s));
-  osd(`${s > 0 ? "+" : "−"}${Math.abs(s)} s, at ${fmt(v.currentTime)}`);
+  if (!isVideo() || !isFinite(len())) return;
+  goTo(at() + s);
+  osd(`${s > 0 ? "+" : "−"}${Math.abs(s)} s, at ${fmt(at())}`);
   hideCard();
 }
 function seekTo(f) {
-  if (!isVideo() || !isFinite(v.duration)) return;
-  v.currentTime = f * v.duration;
+  if (!isVideo() || !isFinite(len())) return;
+  goTo(f * len());
   hideCard();
 }
 function setVolume(x) {
@@ -378,7 +502,7 @@ function stepRate(by) {
   setRate(to);
 }
 function toggleAuto() { prefs.autoNext = !prefs.autoNext; osd(prefs.autoNext ? "Plays the next one by itself" : "Stops after this one"); savePrefs(); }
-function toggleLoop() { prefs.loop = !prefs.loop; v.loop = prefs.loop; osd(prefs.loop ? "Repeats this one" : "Plays once"); savePrefs(); }
+function toggleLoop() { prefs.loop = !prefs.loop; v.loop = prefs.loop && !stream; osd(prefs.loop ? "Repeats this one" : "Plays once"); savePrefs(); }
 function toggleFull() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else document.documentElement.requestFullscreen().catch(() => {});
@@ -400,13 +524,13 @@ async function togglePip() {
 if (!document.pictureInPictureEnabled) $("pip").style.display = "none";
 
 function showProgress() {
-  const d = v.duration, t = v.currentTime;
+  const d = cur && isVideo() ? len() : NaN, t = cur && isVideo() ? at() : 0;
   $("time").textContent = `${fmt(t)} of ${fmt(d)}`;
   const f = isFinite(d) && d > 0 ? t / d : 0;
   $("played").style.width = (f * 100) + "%";
   let end = 0;
   for (let k = 0; k < v.buffered.length; k++)
-    if (v.buffered.start(k) <= t + 0.5) end = Math.max(end, v.buffered.end(k));
+    if (skipTo === null && v.buffered.start(k) <= v.currentTime + 0.5) end = Math.max(end, (stream ? stream.base : 0) + v.buffered.end(k));
   $("buf").style.width = (isFinite(d) && d > 0 ? end / d * 100 : 0) + "%";
 }
 
@@ -418,7 +542,7 @@ seek.addEventListener("pointerdown", e => { if (e.button !== 0 || !isVideo()) re
 seek.addEventListener("pointermove", e => {
   const f = fracAt(e);
   $("tip").style.left = $("hover").style.width = (f * 100) + "%";
-  $("tip").textContent = fmt(f * v.duration);
+  $("tip").textContent = fmt(f * len());
   if (scrubbing) { seekTo(f); showProgress(); }
 });
 const endScrub = () => { scrubbing = false; seek.classList.remove("drag"); };
@@ -435,6 +559,7 @@ function upNext() {
 }
 function endCard() {
   if (cur && cur.next) showCard("next", "Finished", cur.nextName, "Play next", "Play again");
+  else if (cur && cur.folder) showCard("last", "Finished", cur.name, "Play again", "Close");
   else showCard("end", "End of the album", cur && cur.album ? cur.album : "", "Next album", "Play again");
 }
 function showCard(kind, label, name, main, other) {
@@ -453,13 +578,16 @@ function hideCard() {
 $("cMain").addEventListener("click", () => {
   const was = card;
   hideCard();
-  send(was === "end" ? { t: "album", by: 1 } : { t: "file", by: 1 });
+  if (was === "last") again();
+  else send(was === "end" ? { t: "album", by: 1 } : { t: "file", by: 1 });
 });
 $("cOther").addEventListener("click", () => {
   const was = card;
   hideCard();
-  if (was !== "upnext") { v.currentTime = 0; v.play().catch(() => {}); }
+  if (was === "last") send({ t: "close" });
+  else if (was !== "upnext") again();
 });
+function again() { goTo(0, true); }
 
 // ---- pictures: a slideshow, and actual size, moved about by dragging
 function armSlide() {
@@ -510,7 +638,7 @@ function wake() {
   stage.classList.remove("idle");
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    const busy = overBar || card || $("rates").classList.contains("on") || $("help").classList.contains("on") || $("note").classList.contains("on");
+    const busy = overBar || card || $("rates").classList.contains("on") || qualities.classList.contains("on") || $("help").classList.contains("on") || $("note").classList.contains("on");
     if (!busy && (isPicture() || (isVideo() && !v.paused))) stage.classList.add("idle");
   }, IDLE_MS);
 }
@@ -542,7 +670,7 @@ on("slide", toggleSlide); on("zoom", () => zoomAt(0.5, 0.5)); on("pip", togglePi
 on("helpBtn", () => $("help").classList.toggle("on"));
 $("help").addEventListener("click", () => $("help").classList.remove("on"));
 $("vol").addEventListener("input", e => setVolume(+e.target.value));
-const rates = $("rates");
+const rates = $("rates"), qualities = $("qualities");
 for (const r of RATES) {
   const b = document.createElement("button");
   b.textContent = r + "×"; b.tabIndex = -1;
@@ -552,11 +680,17 @@ for (const r of RATES) {
 on("rate", e => {
   e.stopPropagation();
   for (const b of rates.children) b.classList.toggle("on", b.textContent === prefs.rate + "×");
-  const r = $("rate").getBoundingClientRect(), bar = $("bar").getBoundingClientRect();
-  rates.style.left = (r.left - bar.left) + "px"; rates.style.bottom = (bar.bottom - r.top + 6) + "px";
-  rates.classList.toggle("on");
+  toggleMenu(rates, "rate");
 });
-document.addEventListener("click", e => { if (!e.target.closest("#rates")) rates.classList.remove("on"); });
+on("quality", e => { e.stopPropagation(); toggleMenu(qualities, "quality"); });
+function toggleMenu(menu, button) {
+  const r = $(button).getBoundingClientRect(), bar = $("bar").getBoundingClientRect();
+  menu.style.left = (r.left - bar.left) + "px"; menu.style.bottom = (bar.bottom - r.top + 6) + "px";
+  const open = !menu.classList.contains("on");
+  rates.classList.remove("on"); qualities.classList.remove("on");
+  menu.classList.toggle("on", open);
+}
+document.addEventListener("click", e => { if (!e.target.closest(".menu")) { rates.classList.remove("on"); qualities.classList.remove("on"); } });
 
 // ---- keys: those typed here, and those Ferry passes on when its own bar had the focus ({t:"key"})
 document.addEventListener("keydown", e => {
@@ -575,6 +709,7 @@ function onKey(k, passedOn) {
     case "ArrowLeft": case "ArrowRight": {
       const by = key === "ArrowRight" ? 1 : -1;
       if (k.shift) { if (isVideo()) seekBy(5 * by); else if (isPicture()) send({ t: "file", by }); }
+      else if (cur && cur.folder) { if (isVideo()) seekBy(5 * by); else if (!k.repeat) send({ t: "file", by }); }
       else if (!k.repeat) send({ t: "album", by }); // held down, it goes one album only
       return true;
     }
@@ -597,12 +732,13 @@ function onKey(k, passedOn) {
     case "s": if (isPicture()) toggleSlide(); return true;
     case "z": if (isPicture()) zoomAt(0.5, 0.5); return true;
     case "d": take(); return true;
+    case "q": if (isVideo() && cur.folder) toggleMenu(qualities, "quality"); return true;
     case "f": toggleFull(); return true;
     case "i": togglePip(); return true;
     case "?": case "h": case "/": $("help").classList.toggle("on"); return true;
     case "Escape":
       if ($("help").classList.contains("on")) $("help").classList.remove("on");
-      else if (rates.classList.contains("on")) rates.classList.remove("on");
+      else if (rates.classList.contains("on") || qualities.classList.contains("on")) { rates.classList.remove("on"); qualities.classList.remove("on"); }
       else if (zoomed) unzoom();
       else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       else if (now - fullLeft > 400) send({ t: "close" }); // not the Esc that just left full screen

@@ -24,8 +24,9 @@ public enum SshLogin
 /// <param name="HostKeyType">the confirmed host key's type ("ssh-ed25519"), so ssh checks exactly that key; null
 /// when recording</param>
 /// <param name="Keepalive">how often an idle connection is checked; three unanswered checks end it</param>
+/// <param name="KeyExchanges">the only ways to agree on the connection's keys (<see cref="KeyExchange"/>); null for any ssh offers</param>
 public sealed record SshTarget(string Host, int Port, string User, string KeyFile, string KnownHostsFile, string? HostKeyType,
-                               TimeSpan Keepalive);
+                               TimeSpan Keepalive, string? KeyExchanges = null);
 
 /// <summary>
 /// The arguments of every ssh run, built in one place so every run behaves the same (docs/openssh-plan.md §3.1): the
@@ -34,8 +35,8 @@ public sealed record SshTarget(string Host, int Port, string User, string KeyFil
 /// </summary>
 internal static class SshArguments
 {
-    /// <summary>AES-GCM first: with AES-NI on both ends it is the fastest; CTR for servers without GCM.</summary>
-    public const string Ciphers = "aes128-gcm@openssh.com,aes256-gcm@openssh.com,chacha20-poly1305@openssh.com,aes128-ctr,aes256-ctr";
+    /// <summary>AES-256 first, as AES-GCM: with AES-NI on both ends it is hardly slower than AES-128; CTR for servers without GCM.</summary>
+    public const string Ciphers = "aes256-gcm@openssh.com,aes128-gcm@openssh.com,chacha20-poly1305@openssh.com,aes256-ctr,aes128-ctr";
 
     private const int ConnectTimeoutSeconds = 15;
     private const int KeepaliveCountMax = 3;
@@ -46,7 +47,8 @@ internal static class SshArguments
     /// no command at all: a SOCKS proxy on this PC's loopback at this port instead, whose connections leave from the
     /// server (<see cref="ServerTunnel"/>). The one run that forwards anything
     /// </param>
-    public static List<string> For(SshTarget target, SshLogin login, string command, bool askpass = false, int? socksPort = null)
+    /// <param name="subsystem"><paramref name="command"/> is the name of a service of the SSH server's own ("sftp"), not for its shell</param>
+    public static List<string> For(SshTarget target, SshLogin login, string command, bool askpass = false, int? socksPort = null, bool subsystem = false)
     {
         var arguments = new List<string> { "-F", "none" };
         void Option(string name, string value) => arguments.AddRange(["-o", $"{name}={value}"]);
@@ -96,6 +98,8 @@ internal static class SshArguments
         Option("ServerAliveCountMax", KeepaliveCountMax.ToString(CultureInfo.InvariantCulture));
         Option("TCPKeepAlive", "yes");
         Option("Ciphers", Ciphers);
+        if (target.KeyExchanges is { } exchanges)
+            Option("KexAlgorithms", exchanges);
         Option("Compression", "no");
         Option("IPQoS", "throughput");
         Option("ControlMaster", "no");
@@ -108,6 +112,8 @@ internal static class SshArguments
         Option("LogLevel", "ERROR");
         // no tty, no X11, no agent forwarding, and no escape character: stdin may be a binary file (an upload)
         arguments.AddRange(["-T", "-x", "-a", "-e", "none"]);
+        if (subsystem)
+            arguments.Add("-s");
         if (socksPort is { } port)
             arguments.AddRange(["-N", "-D", string.Create(CultureInfo.InvariantCulture, $"127.0.0.1:{port}"), target.Host]);
         else

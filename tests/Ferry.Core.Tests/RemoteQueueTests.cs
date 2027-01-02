@@ -225,6 +225,77 @@ public sealed class RemoteQueueTests : IAsyncLifetime, IDisposable
         Assert.Equal([QueueState.OnServer, QueueState.Transferring, QueueState.Done], states.TakeLast(3));
     }
 
+    private RemoteQueue PcWithKey(string publicKey, byte[]? key, params (string Key, string Value)[] extra)
+    {
+        var queue = new RemoteQueue(Settings([.. extra, ("FERRY_SERVER_SEAL_KEY", publicKey)]), _files) { SealKey = () => key };
+        queue.Changed += _events.Enqueue;
+        _running.Add(queue);
+        return queue;
+    }
+
+    [Fact]
+    public async Task EncryptedFilesAreNeverOnTheServerAsTheyAreOnceFinishedAndComeOverAsTheyWere()
+    {
+        var (key, publicKey) = Core.Files.SealedFile.CreateKey();
+        var (a, b) = (AddFile("a", size: (5 * MiB) + 7, seed: 1), AddFile("b", size: 0, seed: 2));
+        _files.DropOnceAt = 2 * MiB; // a dropped connection carries on in the middle of a piece
+        var host = StartAgent();
+        var pc = PcWithKey(publicKey, key, ("FERRY_SERVER_KEEP_FILES", "true"), ("FERRY_DOWNLOAD_THREADS", "3"));
+        await AttachAsync(pc, host);
+
+        await pc.AddAsync([Link("a"), Link("b")]);
+        await pc.WhenIdle.WaitAsync(Patience);
+
+        Assert.All(pc.Items, i => Assert.Equal(QueueState.Done, i.State));
+        Assert.Equal(a.Data, await File.ReadAllBytesAsync(Path.Combine(PcFolder, "a.mp4")));
+        Assert.Equal(b.Data, await File.ReadAllBytesAsync(Path.Combine(PcFolder, "b.mp4")));
+        Assert.Equal(["a.mp4.ferry-sealed", "b.mp4.ferry-sealed"], ServerFiles); // no part, and no copy of it, is left
+        var kept = await File.ReadAllBytesAsync(Path.Combine(ServerFolder, "a.mp4.ferry-sealed"));
+        Assert.True(kept.AsSpan().IndexOf(a.Data.AsSpan(0, 16)) < 0);
+        Assert.Equal(a.Data.Length, Core.Files.SealedFile.SizeIn(kept.Length));
+    }
+
+    [Fact]
+    public async Task AFileEncryptedForAnotherPcStaysOnTheServer()
+    {
+        AddFile("a", seed: 1);
+        var host = StartAgent();
+        var pc = PcWithKey(Core.Files.SealedFile.CreateKey().PublicKey, Core.Files.SealedFile.CreateKey().PrivateKey);
+        await AttachAsync(pc, host);
+
+        var id = await AddOneAsync(pc, "a");
+        await QueueWait.UntilAsync(pc, () => pc.Find(id)!.State == QueueState.Failed);
+
+        Assert.Contains("another PC", pc.Find(id)!.Error, StringComparison.Ordinal);
+        Assert.Equal(["a.mp4.ferry-sealed"], ServerFiles);
+        Assert.False(Directory.Exists(PcFolder) && Directory.EnumerateFiles(PcFolder).Any());
+    }
+
+    [Fact]
+    public async Task AnEncryptedFileChangedOnTheServerIsNotUsed()
+    {
+        var (key, publicKey) = Core.Files.SealedFile.CreateKey();
+        AddFile("a", seed: 1);
+        _files.CorruptOpens = int.MaxValue;
+        var host = StartAgent();
+        var pc = PcWithKey(publicKey, key);
+        await AttachAsync(pc, host);
+
+        var id = await AddOneAsync(pc, "a");
+        await QueueWait.UntilAsync(pc, () => pc.Find(id)!.State == QueueState.Failed);
+
+        Assert.Contains("changed or damaged", pc.Find(id)!.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(PcFolder, "a.mp4")));
+        Assert.Equal(["a.mp4.ferry-sealed"], ServerFiles);
+    }
+
+    [Fact]
+    public async Task AKeyThatIsNoneStopsTheServerFromTakingTheSettings()
+    {
+        var host = StartAgent();
+        await Assert.ThrowsAnyAsync<Exception>(() => AttachAsync(PcWithKey("nonsense", null), host));
+    }
+
     [Fact]
     public async Task MovingAFileMovesItOnTheServerAndForEveryPc()
     {
@@ -608,7 +679,7 @@ public sealed class RemoteQueueTests : IAsyncLifetime, IDisposable
         var gone = await Assert.ThrowsAsync<StageException>(() => pc.ReadAsync(TestSites.Link(Link("gone")), RequestDetails.None, CancellationToken.None));
 
         Assert.Equal("a.mp4", read.Name);
-        Assert.Equal(("plain.bin", (long?)3), direct);
+        Assert.Equal(("plain.bin", (long?)3, false), direct);
         Assert.Equal("files", listed!.Title);
         Assert.Equal([new Uri(_site.Url, "files/a.bin").ToString(), new Uri(_site.Url, "files/b.bin").ToString()], listed.Links);
         Assert.Null(single);

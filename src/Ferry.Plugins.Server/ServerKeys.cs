@@ -60,6 +60,10 @@ public static class ServerKeys
         "Server mode: keep files on the server after they were brought over and checked.")
     { Title = "Keep files on the server" };
 
+    public static readonly SettingKey ServerSealKey = new("FERRY_SERVER_SEAL_KEY", SettingType.Text, "",
+        "Server mode: the public key finished files are encrypted with on the server until they are brought over, set by Server Support's page; none when not set.")
+    { Title = "Encrypt finished files" };
+
     public static readonly SettingKey TransferLimit = new("FERRY_TRANSFER_LIMIT", SettingType.Size, "0",
         "Server mode: speed limit per second for bringing files over, such as 10M; 0 for none.")
     {
@@ -98,7 +102,7 @@ public static class ServerKeys
     /// <summary>Puts these settings in the one table. Once, as the process starts, before any settings are read.</summary>
     public static void Register() => SettingKey.Contribute(
     [
-        Enabled, Mode, ServerHost, ServerUser, ServerKeepFiles, TransferLimit, ServerPort, ServerHostKey, ServerKey, ServerFolder,
+        Enabled, Mode, ServerHost, ServerUser, ServerKeepFiles, ServerSealKey, TransferLimit, ServerPort, ServerHostKey, ServerKey, ServerFolder,
         TransfersAtOnce, ServerAgent, ServerKeepalive, SshPath,
     ]);
 

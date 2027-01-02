@@ -139,6 +139,9 @@ public sealed class FerrySettings
 
     public ExistingFile OnExisting => Enum.Parse<ExistingFile>(Text(SettingKey.OnExisting), ignoreCase: true);
 
+    /// <summary>Files that only come unencrypted aren't downloaded.</summary>
+    public bool RefuseUnencrypted => Text(SettingKey.UnencryptedLinks) == "block";
+
     public int FilesAtOnce => Number(SettingKey.FilesAtOnce);
 
     public int ConnectionsPerHost => Number(SettingKey.ConnectionsPerHost);

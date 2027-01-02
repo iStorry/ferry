@@ -7,11 +7,11 @@ namespace Ferry.Core.Queue;
 /// <summary>A queue item as saved in queue.json: the link as given, not a signed URL, which would have expired.</summary>
 public sealed record SavedQueueItem(Guid Id, string Link, string Folder, string? Name, QueueState State, string? Path,
                                     long Done, long? Total, long SpeedLimit, string? Error, [property: JsonConverter(typeof(SavedStageConverter))] Stage? FailedAt, bool FolderChosen = false,
-                                    string? Sha256 = null)
+                                    string? Sha256 = null, bool Unencrypted = false)
 {
     public static SavedQueueItem From(QueueItem item) =>
         new(item.Id, item.Link.Original.ToString(), item.Folder, item.Name, item.State, item.Path, item.Done, item.Total,
-            item.SpeedLimit, item.Error, item.FailedAt, item.FolderChosen, item.Sha256);
+            item.SpeedLimit, item.Error, item.FailedAt, item.FolderChosen, item.Sha256, item.Unencrypted);
 }
 
 /// <summary>

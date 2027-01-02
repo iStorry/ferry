@@ -68,6 +68,8 @@ internal sealed class SignedFile(SiteCatalog sites, ResolvedFile first, RequestD
             Untested = true;
             Volatile.Write(ref _current, fresh);
             onEvent(new DownloadLinkRenewed(fresh.ExpiresAt));
+            if (PlainLinks.IsPlain(fresh.Url))
+                onEvent(new DownloadUnencrypted());
             return fresh;
         }
         finally

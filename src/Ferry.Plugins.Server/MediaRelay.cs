@@ -15,7 +15,8 @@ namespace Ferry.Plugins.Server;
 /// from its site as it is read, with the referer, user agent and cookie the site asked for, which a page can't set, and a
 /// range of it when the window asks for one, so a video starts at once and can be skipped through. The site is reached
 /// either from this PC or through the server (a SOCKS proxy of <see cref="ServerConnection.OpenTunnelAsync"/>), so that
-/// it sees the server's address, as it does for downloads.
+/// it sees the server's address, as it does for downloads. A file that is on the server itself is read from there as the
+/// window asks for it (<see cref="ServeFile"/>).
 /// </summary>
 /// <remarks>
 /// Only what was handed to it is served, each at an address with a secret in it, so another program on this PC can't use
@@ -48,7 +49,7 @@ public sealed class MediaRelay : IAsyncDisposable
     private readonly TcpListener _listener;
     private readonly HttpClient _http;
     private readonly CancellationTokenSource _stop = new();
-    private readonly ConcurrentDictionary<string, Served> _files = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (Served File, long Order)> _files = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, (string Html, long Order)> _pages = new(StringComparer.Ordinal);
     private readonly Task _accepting;
     private long _order;
@@ -83,17 +84,36 @@ public sealed class MediaRelay : IAsyncDisposable
     /// The address the window reads <paramref name="source"/> from. When its address has run out, or its site refuses it,
     /// <paramref name="again"/> is asked once for a new one.
     /// </summary>
-    public Uri Serve(MediaSource source, Func<CancellationToken, Task<MediaSource>>? again = null)
+    public Uri Serve(MediaSource source, Func<CancellationToken, Task<MediaSource>>? again = null) =>
+        AddressOf(Keep(_files, new FromSite(source, again)), source.Name);
+
+    /// <summary>The address the window reads a file from that is read here, a part at a time, not from a site.</summary>
+    /// <param name="read">opens the file at an offset, for so many bytes</param>
+    public Uri ServeFile(string name, long size, Func<long, long, CancellationToken, Task<Stream>> read) =>
+        AddressOf(Keep(_files, new FromFile(name, size, read)), name);
+
+    /// <summary>
+    /// The address the window reads a video from that is converted as it plays. It adds "?q=" with the quality and "&amp;at=" with the second
+    /// to begin at; there is no range to ask for, as nothing knows how long what comes will be.
+    /// </summary>
+    /// <param name="open">starts converting, for a quality and a second</param>
+    public Uri ServeConverted(string name, Func<int, double, CancellationToken, Task<Stream>> open) =>
+        AddressOf(Keep(_files, new Converted(open)), name);
+
+    private Uri AddressOf(string secret, string name) =>
+        new(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{Port}/{secret}/{Uri.EscapeDataString(name)}"));
+
+    /// <summary>Keep one more under a secret of its own; past <see cref="MaxFiles"/> the oldest goes.</summary>
+    private string Keep<T>(ConcurrentDictionary<string, (T, long Order)> kept, T one)
     {
-        var secret = Secret();
-        if (_files.Count >= MaxFiles)
+        if (kept.Count >= MaxFiles)
         {
-            foreach (var old in _files.OrderBy(pair => pair.Value.Order).Take(_files.Count - MaxFiles + 1).ToList())
-                _files.TryRemove(old.Key, out _);
+            foreach (var old in kept.OrderBy(pair => pair.Value.Order).Take(kept.Count - MaxFiles + 1).ToList())
+                kept.TryRemove(old.Key, out _);
         }
-        _files[secret] = new Served(source, again, Interlocked.Increment(ref _order));
-        var name = Uri.EscapeDataString(source.Name);
-        return new Uri(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{Port}/{secret}/{name}"));
+        var secret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        kept[secret] = (one, Interlocked.Increment(ref _order));
+        return secret;
     }
 
     /// <summary>
@@ -108,19 +128,7 @@ public sealed class MediaRelay : IAsyncDisposable
     /// The address of a page that shows what <see cref="Serve"/> handed over: from here too, so that the window reads
     /// the file from the page's own site, as any browser lets a page do.
     /// </summary>
-    public Uri ServePage(string html)
-    {
-        var secret = Secret();
-        if (_pages.Count >= MaxFiles)
-        {
-            foreach (var old in _pages.OrderBy(pair => pair.Value.Order).Take(_pages.Count - MaxFiles + 1).ToList())
-                _pages.TryRemove(old.Key, out _);
-        }
-        _pages[secret] = (html, Interlocked.Increment(ref _order));
-        return new Uri(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{Port}/{secret}/"));
-    }
-
-    private static string Secret() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+    public Uri ServePage(string html) => AddressOf(Keep(_pages, html), "");
 
     private async Task AcceptAsync(CancellationToken stop)
     {
@@ -169,7 +177,12 @@ public sealed class MediaRelay : IAsyncDisposable
                 await WriteStatusAsync(stream, HttpStatusCode.NotFound, stop);
                 return;
             }
-            await RelayAsync(stream, request, served, stop);
+            await (served.File switch
+            {
+                FromFile file => ReadAsync(stream, request, file, stop),
+                Converted converted => ConvertAsync(stream, request, converted, stop),
+                _ => RelayAsync(stream, request, (FromSite)served.File, stop),
+            });
         }
         catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
         {
@@ -182,12 +195,77 @@ public sealed class MediaRelay : IAsyncDisposable
         }
         catch (StageException)
         {
-            // a new address couldn't be had
+            // a new address couldn't be had, or the file on the server can't be read
+            await TryWriteStatusAsync(stream, HttpStatusCode.BadGateway, stop);
+        }
+        catch (HostKeyChangedException)
+        {
             await TryWriteStatusAsync(stream, HttpStatusCode.BadGateway, stop);
         }
     }
 
-    private async Task RelayAsync(NetworkStream stream, Request request, Served served, CancellationToken stop)
+    /// <summary>The part of a file the window asked for, or all of it.</summary>
+    private static async Task ReadAsync(NetworkStream stream, Request request, FromFile file, CancellationToken stop)
+    {
+        var part = request.PartOf(file.Size);
+        if (part is var (start, end) && start >= end)
+        {
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture,
+                $"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{file.Size}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")), stop);
+            return;
+        }
+        var (from, to) = part ?? (0, file.Size);
+        // opened before the answer starts, so that a file that can't be read is an error and not an empty video
+        await using var body = request.Method == "GET" && to > from ? await file.Read(from, to - from, stop) : Stream.Null;
+        var head = new StringBuilder();
+        head.Append(part is null ? "HTTP/1.1 200 OK\r\n" : "HTTP/1.1 206 Partial Content\r\n");
+        head.Append(CultureInfo.InvariantCulture, $"Content-Type: {TypeOf(file.Name)}\r\nContent-Length: {to - from}\r\n");
+        if (part is not null)
+            head.Append(CultureInfo.InvariantCulture, $"Content-Range: bytes {from}-{to - 1}/{file.Size}\r\n");
+        head.Append("Accept-Ranges: bytes\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(head.ToString()), stop);
+        try
+        {
+            await body.CopyToAsync(stream, 81920, stop);
+        }
+        catch (StageException)
+        {
+            // the connection to the server went part way: this one just ends short, and the window asks for the rest again
+        }
+    }
+
+    /// <summary>A video as it is converted, in chunks: one that breaks off has no last chunk, which the window takes for a failure and not its end.</summary>
+    private static async Task ConvertAsync(NetworkStream stream, Request request, Converted file, CancellationToken stop)
+    {
+        if (!int.TryParse(request.Query("q"), NumberStyles.None, CultureInfo.InvariantCulture, out var quality)
+            || !double.TryParse(request.Query("at"), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var at))
+        {
+            await WriteStatusAsync(stream, HttpStatusCode.BadRequest, stop);
+            return;
+        }
+        var buffer = new byte[64 << 10];
+        await using var body = request.Method == "GET" ? await file.Open(quality, at, stop) : Stream.Null;
+        // read before the answer starts, so that a video that can't be converted is an error and not an empty one
+        var read = await body.ReadAsync(buffer, stop);
+        await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nTransfer-Encoding: chunked\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"u8.ToArray(), stop);
+        try
+        {
+            for (; read > 0; read = await body.ReadAsync(buffer, stop))
+            {
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{read:x}\r\n")), stop);
+                await stream.WriteAsync(buffer.AsMemory(0, read), stop);
+                await stream.WriteAsync("\r\n"u8.ToArray(), stop);
+            }
+            if (request.Method == "GET")
+                await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), stop);
+        }
+        catch (StageException)
+        {
+            // it broke off part way: no last chunk
+        }
+    }
+
+    private async Task RelayAsync(NetworkStream stream, Request request, FromSite served, CancellationToken stop)
     {
         var source = served.Source;
         if (source.ExpiresAt is { } expires && expires <= DateTimeOffset.UtcNow && served.Again is { } again)
@@ -236,7 +314,7 @@ public sealed class MediaRelay : IAsyncDisposable
         var content = response.Content.Headers;
         var type = content.ContentType?.MediaType is { Length: > 0 } given && !given.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase)
             ? content.ContentType.ToString()
-            : Types.GetValueOrDefault(Path.GetExtension(source.Name), "application/octet-stream");
+            : TypeOf(source.Name);
         var head = new StringBuilder();
         head.Append(CultureInfo.InvariantCulture, $"HTTP/1.1 {(int)response.StatusCode} {Reason(response.StatusCode)}\r\n");
         head.Append(CultureInfo.InvariantCulture, $"Content-Type: {type}\r\n");
@@ -267,6 +345,8 @@ public sealed class MediaRelay : IAsyncDisposable
         if (request.Method == "GET")
             await stream.WriteAsync(body, stop);
     }
+
+    private static string TypeOf(string name) => Types.GetValueOrDefault(Path.GetExtension(name), "application/octet-stream");
 
     private static string Reason(HttpStatusCode status) => status switch
     {
@@ -329,8 +409,26 @@ public sealed class MediaRelay : IAsyncDisposable
         _stop.Dispose();
     }
 
-    /// <summary>A file handed over, with how to get a new address for it, once at a time.</summary>
-    private sealed class Served(MediaSource source, Func<CancellationToken, Task<MediaSource>>? again, long order)
+    private abstract class Served;
+
+    /// <summary>A file read here, a part at a time.</summary>
+    private sealed class FromFile(string name, long size, Func<long, long, CancellationToken, Task<Stream>> read) : Served
+    {
+        public string Name { get; } = name;
+
+        public long Size { get; } = size;
+
+        public Func<long, long, CancellationToken, Task<Stream>> Read { get; } = read;
+    }
+
+    /// <summary>A video made smaller as it is read.</summary>
+    private sealed class Converted(Func<int, double, CancellationToken, Task<Stream>> open) : Served
+    {
+        public Func<int, double, CancellationToken, Task<Stream>> Open { get; } = open;
+    }
+
+    /// <summary>A file on a site, with how to get a new address for it, once at a time.</summary>
+    private sealed class FromSite(MediaSource source, Func<CancellationToken, Task<MediaSource>>? again) : Served
     {
         private readonly Lock _lock = new();
 
@@ -340,8 +438,6 @@ public sealed class MediaRelay : IAsyncDisposable
         public MediaSource Source { get; private set; } = source;
 
         public Func<CancellationToken, Task<MediaSource>>? Again { get; } = again;
-
-        public long Order { get; } = order;
 
         /// <summary>A new address: asked for once, however many of the window's requests found the old one ran out.</summary>
         public Task<MediaSource> RenewAsync(Func<CancellationToken, Task<MediaSource>> again, CancellationToken cancel)
@@ -357,6 +453,29 @@ public sealed class MediaRelay : IAsyncDisposable
     /// <summary>What a browser asked: its method, its path, and the range of the file it wants.</summary>
     internal sealed record Request(string Method, string Path, string? Range)
     {
+        /// <summary>What the address says after its "?" for <paramref name="name"/>; null when it says nothing.</summary>
+        public string? Query(string name) => Path.Split('?') is [_, var query]
+            ? query.Split('&').Where(part => part.StartsWith(name + "=", StringComparison.Ordinal)).Select(part => part[(name.Length + 1)..]).FirstOrDefault()
+            : null;
+
+        /// <summary>
+        /// The bytes asked for of a file of <paramref name="size"/>, from the first up to but not with the last; nothing between them
+        /// when they are past its end. Null for all of it: no range, or one not worth understanding (several at once).
+        /// </summary>
+        public (long From, long To)? PartOf(long size)
+        {
+            if (Range?["bytes=".Length..].Split('-') is not [var first, var last])
+                return null;
+            static bool Reads(string text, out long value) => long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+            if (first.Length == 0)
+                return Reads(last, out var end) ? (Math.Max(0, size - end), size) : null;
+            if (!Reads(first, out var from))
+                return null;
+            if (last.Length == 0)
+                return (from, size);
+            return Reads(last, out var to) && to >= from ? (from, to < size ? to + 1 : size) : null;
+        }
+
         public static bool TryParse(string head, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Request? request)
         {
             request = null;

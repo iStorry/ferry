@@ -9,12 +9,14 @@ public sealed record SiteEntry(ISite Site, bool IsOn = true);
 
 /// <summary>The sites Ferry knows, in the order they are asked: the first to claim a link gets it.</summary>
 /// <param name="where">where these sites download, for the word on a link none of them takes ("on the server"); here when null</param>
-public sealed class SiteCatalog(IReadOnlyList<SiteEntry> sites, string? where = null)
+/// <param name="refuseUnencrypted">files that only come unencrypted (<see cref="PlainLinks"/>) are refused</param>
+public sealed class SiteCatalog(IReadOnlyList<SiteEntry> sites, string? where = null, bool refuseUnencrypted = false)
 {
     /// <summary>What every install has, any plain link, asked last so that <paramref name="plugins"/> get theirs first.</summary>
     /// <param name="where">where these sites download, for the word on a link none of them takes ("on the server"); here when null</param>
-    public static SiteCatalog Standard(HttpFetcher http, string userAgent, IEnumerable<SiteEntry> plugins, string? where = null) =>
-        new([.. plugins, new SiteEntry(new DirectSite(http, userAgent))], where);
+    /// <param name="refuseUnencrypted">files that only come unencrypted (<see cref="PlainLinks"/>) are refused</param>
+    public static SiteCatalog Standard(HttpFetcher http, string userAgent, IEnumerable<SiteEntry> plugins, string? where = null, bool refuseUnencrypted = false) =>
+        new([.. plugins, new SiteEntry(new DirectSite(http, userAgent, refuseUnencrypted))], where, refuseUnencrypted);
 
     /// <summary><paramref name="text"/> as a link to one file to add; false, with the reason for the user, when it can't be.</summary>
     public bool TryParse(string text, [NotNullWhen(true)] out FileLink? file, [NotNullWhen(false)] out string? reason)
@@ -48,13 +50,17 @@ public sealed class SiteCatalog(IReadOnlyList<SiteEntry> sites, string? where = 
     public bool IsOff(string siteId) => sites.Any(entry => entry.Site.Id == siteId && !entry.IsOn);
 
     /// <exception cref="StageException">the link's site isn't here or is off, or a step failed</exception>
-    public Task<ResolvedFile> ResolveAsync(FileLink file, RequestDetails details, CancellationToken cancel)
+    public async Task<ResolvedFile> ResolveAsync(FileLink file, RequestDetails details, CancellationToken cancel)
     {
         var owner = sites.FirstOrDefault(entry => entry.Site.Id == file.SiteId)
                     ?? throw new StageException(Stage.Link, $"{file.Original} needs {file.SiteId}, which isn't available.");
-        return owner.IsOn
-            ? owner.Site.ResolveAsync(file, details, cancel)
-            : throw new StageException(Stage.Link, $"This needs {owner.Site.Name}, which is off. Turn it on in Plugins, then try again.");
+        if (!owner.IsOn)
+            throw new StageException(Stage.Link, $"This needs {owner.Site.Name}, which is off. Turn it on in Plugins, then try again.");
+        // there is no other way to an ftp link's file, and asking for it would already send the login
+        if (refuseUnencrypted && file.Original.Scheme == Uri.UriSchemeFtp && PlainLinks.IsPlain(file.Original))
+            throw PlainLinks.Refused(file.Original);
+        var found = await owner.Site.ResolveAsync(file, details, cancel);
+        return refuseUnencrypted && PlainLinks.IsPlain(found.Url) ? throw PlainLinks.Refused(found.Url) : found;
     }
 
     private bool TryFindOwner(string text, [NotNullWhen(true)] out Uri? link, [NotNullWhen(true)] out SiteEntry? owner, [NotNullWhen(false)] out string? reason)

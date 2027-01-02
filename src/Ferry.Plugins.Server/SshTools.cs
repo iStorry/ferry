@@ -17,6 +17,9 @@ public sealed partial record SshTools(string Ssh, string Keygen, Version Version
     /// <summary>The oldest client that works: passwords and passphrases go through SSH_ASKPASS_REQUIRE, new in 8.4.</summary>
     public static readonly Version Minimum = new(8, 4);
 
+    /// <summary>Its quantum-safe key exchanges, as its option takes them; null when it has none (<see cref="KeyExchange"/>).</summary>
+    public string? KeyExchanges { get; init; }
+
     private static readonly TimeSpan VersionWait = TimeSpan.FromSeconds(10);
 
     private static string Exe(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
@@ -51,7 +54,9 @@ public sealed partial record SshTools(string Ssh, string Keygen, Version Version
         var keygen = Path.Combine(Path.GetDirectoryName(ssh)!, Exe("ssh-keygen"));
         if (!File.Exists(keygen))
             throw new StageException(Stage.Server, $"{ssh} has no ssh-keygen beside it; Ferry needs both.");
-        var text = await VersionOfAsync(ssh, cancel);
+        var (asked, listed) = (AnswerAsync(ssh, ["-V"], cancel), AnswerAsync(ssh, ["-Q", "kex"], cancel));
+        await Task.WhenAll(asked, listed);
+        var text = await asked;
         var version = ParseVersion(text)
                       ?? throw new StageException(Stage.Server, $"{ssh} doesn't look like OpenSSH (it says \"{text}\").");
         if (version < Minimum)
@@ -60,7 +65,7 @@ public sealed partial record SshTools(string Ssh, string Keygen, Version Version
                 $"{ssh} is OpenSSH {version}; Ferry needs {Minimum} or newer. " +
                 (OperatingSystem.IsWindows() ? "Update Windows, or set FERRY_SSH_PATH to a newer Win32-OpenSSH." : "Update OpenSSH."));
         }
-        return new SshTools(ssh, keygen, version, text);
+        return new SshTools(ssh, keygen, version, text) { KeyExchanges = KeyExchange.Of(await listed) };
     }
 
     /// <summary>Where ssh may be, in the order it is looked for.</summary>
@@ -93,9 +98,10 @@ public sealed partial record SshTools(string Ssh, string Keygen, Version Version
                           int.Parse(match.Groups["minor"].Value, CultureInfo.InvariantCulture))
             : null;
 
-    private static async Task<string> VersionOfAsync(string ssh, CancellationToken cancel)
+    /// <summary>What ssh says to a question about itself.</summary>
+    private static async Task<string> AnswerAsync(string ssh, string[] question, CancellationToken cancel)
     {
-        var info = new ProcessStartInfo(ssh, ["-V"])
+        var info = new ProcessStartInfo(ssh, question)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -118,7 +124,7 @@ public sealed partial record SshTools(string Ssh, string Keygen, Version Version
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
             Kill(process);
-            throw new StageException(Stage.Server, $"{ssh} -V didn't answer within {VersionWait.TotalSeconds:0} s.");
+            throw new StageException(Stage.Server, $"{ssh} {string.Join(' ', question)} didn't answer within {VersionWait.TotalSeconds:0} s.");
         }
         catch (OperationCanceledException)
         {

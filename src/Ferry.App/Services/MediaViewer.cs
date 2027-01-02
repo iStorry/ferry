@@ -21,7 +21,9 @@ namespace Ferry.App.Services;
 /// after among the open album's videos and pictures, and to the album before or after (the arrow keys, as on the
 /// Browser). The server's plugin says where each one is; the bytes come through the server or straight to this PC
 /// (<see cref="SettingKey.MediaRoute"/>, switched here for what is open), through a <see cref="MediaRelay"/> that sends
-/// what the site asks for with them. One window at a time: opening another file shows it in the window that is there.
+/// what the site asks for with them. A folder of the server's own files plays here too (<see cref="ShowFolder"/>): those are
+/// read from the server as they play, and have no albums beside them and no other way to come. One window at a time:
+/// opening another file shows it in the window that is there.
 /// </summary>
 /// <remarks>
 /// Its page (MediaPlayer.html) stays open from file to file: each is posted to it, so full screen, the volume and the
@@ -61,11 +63,14 @@ internal sealed partial class MediaViewer
     private readonly Button _albumBefore = BarButton("\uE76B", "The album before (Left)");
     private readonly Button _albumAfter = BarButton("\uE76C", "The album after (Right)");
     private readonly ComboBox _route = new() { VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(20), Height = 40, Padding = new Thickness(16, 0, 0, 0) };
+    // takes the focus for a moment where the bar has nothing else to (FocusView)
+    private readonly ContentControl _focusRest = new() { Width = 1, Height = 1, Opacity = 0, IsHitTestVisible = false, IsTabStop = false, UseSystemFocusVisuals = false };
     private readonly CancellationTokenSource _closing = new();
     private readonly string _profile = Directory.CreateTempSubdirectory("ferry_viewer_").FullName;
     private readonly Dictionary<string, MediaSource> _sources = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Task<MediaSource>> _asking = new(StringComparer.Ordinal);
     private readonly Dictionary<(MediaRelay, string), Uri> _addresses = [];
+    private readonly Dictionary<string, ServerVideo> _looked = new(StringComparer.Ordinal); // the server's videos it said something of
     private readonly Task _ready;
 
     private IReadOnlyList<BrowsedFile> _files;
@@ -74,6 +79,7 @@ internal sealed partial class MediaViewer
     private Func<int, string?>? _stepAlbum;
     private Func<BrowsedFile, Task<bool>> _download;
     private object? _from; // the Browser tab it follows
+    private ServerFolder? _server; // reads the files when they are the server's own, not a site's
     private bool _awaitingAlbum;
     private CancellationTokenSource? _loading;
     private bool _closed;
@@ -85,15 +91,25 @@ internal sealed partial class MediaViewer
     // the relay whose player page is open, and whether that page said it is ready for files
     private MediaRelay? _pageRelay;
     private TaskCompletionSource? _pageReady;
+    private ulong? _pageNavigation; // the browser's number for opening it, once that has begun
 
     // the ways to the sites, made when first used and kept while the window is open
     private MediaRelay? _straight;
     private Task<(ServerConnection Connection, ServerTunnel Tunnel, MediaRelay Relay)>? _throughServer;
 
+    /// <summary>Opens <paramref name="length"/> bytes of a file on the server, from <paramref name="offset"/>.</summary>
+    public delegate Task<Stream> ReadFile(BrowsedFile file, long offset, long length, CancellationToken cancel);
+
+    /// <summary>How the files of a folder on the server are come by.</summary>
+    /// <param name="Look">says what a video is, for the qualities it can be had in</param>
+    /// <param name="Convert">a video in one of them (<see cref="ServerVideos.OpenAsync"/>), from a second of it on</param>
+    public sealed record ServerFolder(ReadFile Read, Func<BrowsedFile, CancellationToken, Task<ServerVideo>> Look,
+                                      Func<BrowsedFile, ServerVideo, int, double, CancellationToken, Task<Stream>> Convert);
+
     private MediaViewer(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum,
-                        Func<BrowsedFile, Task<bool>> download, object from)
+                        Func<BrowsedFile, Task<bool>> download, object? from, ServerFolder? folder)
     {
-        (_app, _files, _index, _album, _stepAlbum, _download, _from) = (app, files, index, album, stepAlbum, download, from);
+        (_app, _files, _index, _album, _stepAlbum, _download, _from, _server) = (app, files, index, album, stepAlbum, download, from, folder);
         s_prefs ??= Valid(app.State(PrefsState));
         _prefsAtStart = s_prefs;
         var server = app.Queue.ServerDisplay ?? "your server";
@@ -120,6 +136,7 @@ internal sealed partial class MediaViewer
             Grid.SetColumn(part, column);
             _bar.Children.Add(part);
         }
+        _bar.Children.Add(_focusRest);
         var layout = new Grid
         {
             RequestedTheme = ElementTheme.Dark,
@@ -159,18 +176,30 @@ internal sealed partial class MediaViewer
     /// <param name="download">adds one of them to Downloads; true when it is there</param>
     /// <param name="from">the Browser tab it is opened from, whose albums it follows from now on</param>
     public static void Show(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum,
-                            Func<BrowsedFile, Task<bool>> download, object from)
+                            Func<BrowsedFile, Task<bool>> download, object from) =>
+        Show(app, files, index, album, stepAlbum, download, from, server: null);
+
+    /// <summary>Show <paramref name="files"/>[<paramref name="index"/>] of a folder on the server, read from there as it plays.</summary>
+    /// <param name="files">the folder's videos and pictures, in the order it shows them, each with its size</param>
+    /// <param name="folder">the folder's name</param>
+    /// <param name="download">starts bringing one of them to this PC; true when it is on its way</param>
+    public static void ShowFolder(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string folder, ServerFolder server, Func<BrowsedFile, Task<bool>> download) =>
+        Show(app, files, index, folder, stepAlbum: null, download, from: null, server);
+
+    private static void Show(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum,
+                             Func<BrowsedFile, Task<bool>> download, object? from, ServerFolder? server)
     {
         if (app.IsDecoy || index < 0 || index >= files.Count)
             return;
         if (s_open is { } open)
         {
-            (open._files, open._index, open._album, open._stepAlbum, open._download, open._from, open._awaitingAlbum) = (files, index, album, stepAlbum, download, from, false);
+            (open._files, open._index, open._album, open._stepAlbum, open._download, open._from, open._server, open._awaitingAlbum) =
+                (files, index, album, stepAlbum, download, from, server, false);
             open.Load();
             open._window.Activate();
             return;
         }
-        s_open = new MediaViewer(app, files, index, album, stepAlbum, download, from);
+        s_open = new MediaViewer(app, files, index, album, stepAlbum, download, from, server);
     }
 
     /// <summary>The album the viewer asked its tab for is open: its first video or picture shows.</summary>
@@ -246,6 +275,8 @@ internal sealed partial class MediaViewer
     /// <summary>The album before or after, opened on the Browser; this shows it when it is read.</summary>
     private void StepAlbum(int by)
     {
+        if (_server is not null)
+            return; // a folder has none beside it
         if (_stepAlbum is null)
         {
             Osd("This album wasn't opened from the albums, so there are none beside it to go to.");
@@ -283,12 +314,18 @@ internal sealed partial class MediaViewer
             // the window shows what Ferry gives it, and nothing else opens in it
             core.NewWindowRequested += (_, e) => e.Handled = true;
             core.NavigationStarting += (_, e) =>
+            {
                 e.Cancel = e.Uri != _expected && !e.Uri.StartsWith("data:", StringComparison.Ordinal) && e.Uri != "about:blank";
+                if (e.Uri == _expected)
+                    _pageNavigation = e.NavigationId;
+            };
             core.WebMessageReceived += (_, e) => OnMessage(e.Source, e.WebMessageAsJson);
-            // the player page didn't open: what waits for it is told, and the next file opens it again
+            // the player page didn't open: what waits for it is told, and the next file opens it again. A note the page took
+            // the place of before it was there ends as a failure too (ConnectionAborted), which is none of the page's
             core.NavigationCompleted += (_, e) =>
             {
-                if (e.IsSuccess || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled || _pageReady is not { Task.IsCompleted: false } ready)
+                if (e.IsSuccess || e.NavigationId != _pageNavigation || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled
+                    || _pageReady is not { Task.IsCompleted: false } ready)
                     return;
                 (_pageRelay, _pageReady) = (null, null);
                 ready.TrySetException(new StageException(Stage.Server, $"The viewer's page couldn't open ({e.WebErrorStatus})."));
@@ -459,8 +496,12 @@ internal sealed partial class MediaViewer
         if (_closed || _route.IsDropDownOpen || _view.XamlRoot is not { } root)
             return;
         if (ReferenceEquals(FocusManager.GetFocusedElement(root), _view))
-            _route.Focus(FocusState.Programmatic);
+        {
+            _focusRest.IsTabStop = true;
+            (_route.Visibility == Visibility.Visible ? (Control)_route : _focusRest).Focus(FocusState.Programmatic);
+        }
         _view.Focus(FocusState.Programmatic);
+        _focusRest.IsTabStop = false; // never where Tab goes
     }
 
     private void StopLoading()
@@ -478,6 +519,7 @@ internal sealed partial class MediaViewer
         _name.Text = _album ?? file?.Name ?? "";
         _where.Text = file?.Size is { } size ? Units.Size(size) : "";
         _where.Visibility = _where.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _route.Visibility = _albumBefore.Visibility = _albumAfter.Visibility = _server is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Show the file at <see cref="_index"/>: what is loading stops, and this one is asked for.</summary>
@@ -495,30 +537,47 @@ internal sealed partial class MediaViewer
                 return;
             }
             var file = _files[_index];
-            var throughServer = ThroughServer;
-            Note($"Asking {_app.Browse.SiteName} for it…", busy: true);
-            var source = await SourceAsync(file, loading.Token);
-            var relay = throughServer ? await ServerRelayAsync(source.Url.Host, loading.Token) : _straight ??= new MediaRelay();
-            loading.Token.ThrowIfCancellationRequested();
-            var address = AddressOf(relay, file, source);
+            MediaRelay relay;
+            Uri address;
+            FileKind? kind;
+            if (_server is { } server)
+            {
+                Note("Reading it from the server…", busy: true);
+                (relay, kind) = (_straight ??= new MediaRelay(), MediaSource.KindOf(file.Name));
+                address = AddressOf(relay, file, server.Read);
+            }
+            else
+            {
+                var throughServer = ThroughServer;
+                Note($"Asking {_app.Browse.SiteName} for it…", busy: true);
+                var source = await SourceAsync(file, loading.Token);
+                relay = throughServer ? await ServerRelayAsync(source.Url.Host, loading.Token) : _straight ??= new MediaRelay();
+                loading.Token.ThrowIfCancellationRequested();
+                (address, kind) = (AddressOf(relay, file, source), source.Kind);
+            }
             await PageOnAsync(relay, loading.Token);
             var next = _index + 1 < _files.Count ? _files[_index + 1] : null;
             Post(new JsonObject
             {
                 ["t"] = "show",
-                ["kind"] = source.Kind == FileKind.Video ? "video" : "picture",
+                ["kind"] = kind == FileKind.Video ? "video" : "picture",
                 ["src"] = address.AbsoluteUri,
                 ["name"] = file.Name,
                 ["key"] = file.Link.Key,
                 ["index"] = _index,
                 ["count"] = _files.Count,
                 ["album"] = _album,
+                ["folder"] = _server is not null,
                 ["prev"] = _index > 0,
                 ["next"] = next is not null,
                 ["nextName"] = next?.Name,
                 ["resume"] = s_positions.TryGetValue(file.Link.Key, out var at) ? at : null,
             });
-            if (next is not null)
+            if (_server is { } folder && kind == FileKind.Video)
+                _ = OfferQualitiesAsync(relay, file, folder, loading.Token);
+            if (next is not null && _server is { } ahead)
+                Preload(AddressOf(relay, next, ahead.Read), MediaSource.KindOf(next.Name));
+            else if (next is not null)
                 _ = AheadAsync(relay, next, loading.Token);
         }
         catch (OperationCanceledException)
@@ -531,7 +590,7 @@ internal sealed partial class MediaViewer
                 return;
             if (_view.CoreWebView2 is null)
                 (_where.Text, _where.Visibility) = (e.Message, Visibility.Visible); // the window can't show anything: its bar says why
-            Note(e.Message, busy: false, hint: _index + 1 < _files.Count ? "Page Down for the next one, ← → for the albums beside this one." : "← → go on to the albums beside this one.");
+            Note(e.Message, busy: false, hint: _server is not null ? null : _index + 1 < _files.Count ? "Page Down for the next one, ← → for the albums beside this one." : "← → go on to the albums beside this one.");
         }
     }
 
@@ -544,8 +603,8 @@ internal sealed partial class MediaViewer
         try
         {
             var source = await SourceAsync(file, cancel);
-            if (source.Kind != FileKind.Video && !cancel.IsCancellationRequested)
-                Post(new JsonObject { ["t"] = "preload", ["src"] = AddressOf(relay, file, source).AbsoluteUri });
+            if (!cancel.IsCancellationRequested)
+                Preload(AddressOf(relay, file, source), source.Kind);
         }
         catch (Exception e) when (e is OperationCanceledException or StageException or HostKeyChangedException)
         {
@@ -553,14 +612,81 @@ internal sealed partial class MediaViewer
         }
     }
 
-    /// <summary>The address the relay has the file at: the same one while it serves it, so what the page read is kept.</summary>
-    private Uri AddressOf(MediaRelay relay, BrowsedFile file, MediaSource source)
+    private void Preload(Uri address, FileKind? kind)
     {
-        if (_addresses.TryGetValue((relay, file.Link.Key), out var known) && relay.Serves(known))
+        if (kind != FileKind.Video)
+            Post(new JsonObject { ["t"] = "preload", ["src"] = address.AbsoluteUri });
+    }
+
+    /// <summary>What the server can make of the video shown, asked for while it plays: the page is told the qualities, or why there are none.</summary>
+    private async Task OfferQualitiesAsync(MediaRelay relay, BrowsedFile file, ServerFolder server, CancellationToken cancel)
+    {
+        var key = file.Link.Key;
+        var offer = new JsonObject { ["t"] = "qualities", ["key"] = key };
+        try
+        {
+            if (!_looked.TryGetValue(key, out var video))
+                _looked[key] = video = await server.Look(file, cancel);
+            offer["src"] = AddressOf(relay, key + "|converted", () => relay.ServeConverted(file.Name, async (lines, from, stop) =>
+            {
+                try
+                {
+                    return new SayingStream(await server.Convert(file, video, lines, from, stop), e => SayOf(file, e));
+                }
+                catch (Exception e) when (e is StageException or HostKeyChangedException)
+                {
+                    SayOf(file, e);
+                    throw;
+                }
+            })).AbsoluteUri;
+            offer["duration"] = video.Duration;
+            offer["lines"] = video.Lines;
+            offer["smaller"] = new JsonArray([.. video.Smaller.Select(lines => (JsonNode)lines)]);
+            offer["playable"] = video.Playable;
+            offer["silent"] = video.IsSilentHere;
+        }
+        catch (OperationCanceledException)
+        {
+            return; // another file, or the window closed
+        }
+        catch (Exception e) when (e is StageException or HostKeyChangedException)
+        {
+            offer["why"] = e.Message;
+        }
+        if (!cancel.IsCancellationRequested)
+            Post(offer);
+    }
+
+    /// <summary>The page only hears that a file failed: why is said here, while it is the one shown.</summary>
+    private void SayOf(BrowsedFile file, Exception e) => _window.DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!_closed && _index < _files.Count && _files[_index].Link.Key == file.Link.Key)
+            Note(e.Message, busy: false);
+    });
+
+    private Uri AddressOf(MediaRelay relay, BrowsedFile file, MediaSource source) =>
+        AddressOf(relay, file.Link.Key, () => relay.Serve(source, again: cancel => FreshSourceAsync(file, cancel)));
+
+    private Uri AddressOf(MediaRelay relay, BrowsedFile file, ReadFile read) =>
+        AddressOf(relay, file.Link.Key, () => relay.ServeFile(file.Name, file.Size ?? 0, async (offset, length, cancel) =>
+        {
+            try
+            {
+                return await read(file, offset, length, cancel);
+            }
+            catch (Exception e) when (e is StageException or HostKeyChangedException)
+            {
+                SayOf(file, e);
+                throw;
+            }
+        }));
+
+    /// <summary>The address the relay has the file at: the same one while it serves it, so what the page read is kept.</summary>
+    private Uri AddressOf(MediaRelay relay, string key, Func<Uri> serve)
+    {
+        if (_addresses.TryGetValue((relay, key), out var known) && relay.Serves(known))
             return known;
-        var address = relay.Serve(source, again: cancel => FreshSourceAsync(file, cancel));
-        _addresses[(relay, file.Link.Key)] = address;
-        return address;
+        return _addresses[(relay, key)] = serve();
     }
 
     /// <summary>The player page, from <paramref name="relay"/>, open and ready; it is opened when it isn't.</summary>
@@ -573,6 +699,7 @@ internal sealed partial class MediaViewer
             if (_view.CoreWebView2 is { } core)
             {
                 _expected = relay.ServePage(PlayerPage()).AbsoluteUri;
+                _pageNavigation = null; // one still under way is another page's
                 core.Navigate(_expected);
             }
         }

@@ -19,6 +19,9 @@ internal enum SshFailureKind
     /// <summary>The server can't be reached, or the connection dropped: trying again may work.</summary>
     Unreachable,
 
+    /// <summary>ssh and the server have no way in common to agree on the connection's keys.</summary>
+    NoKeyExchange,
+
     Other,
 }
 
@@ -32,6 +35,7 @@ internal sealed record SshFailure(SshFailureKind Kind, string Detail);
 internal static class SshErrors
 {
     private const string RefusedLogin = " refused the login: ";
+    private const string KeysNotAgreed = " doesn't take a quantum-safe key exchange";
     private const string CommandFailedStart = "A command failed on ";
 
     /// <summary>The exit code ssh ends with for a failure of its own; any other is the remote command's.</summary>
@@ -42,6 +46,7 @@ internal static class SshErrors
     // first match wins: a changed key prints "Host key verification failed" too, and a refused key "Permission denied"
     private static readonly (string Text, SshFailureKind Kind)[] Table =
     [
+        ("no matching key exchange method", SshFailureKind.NoKeyExchange),   // "Unable to negotiate with X: no matching key exchange method found."
         ("REMOTE HOST IDENTIFICATION HAS CHANGED", SshFailureKind.HostKeyChanged),
         ("host key for", SshFailureKind.HostKeyChanged),                     // "...but the host key for X has changed"
         ("host key is known for", SshFailureKind.HostKeyUnknown),            // "No ED25519 host key is known for X and you have requested strict checking."
@@ -96,12 +101,17 @@ internal static class SshErrors
                 $"Ferry has no host key for {display}; run the server setup again to confirm it."),
             SshFailureKind.LoginRefused => new StageException(Stage.Server, $"{display}{RefusedLogin}{failure.Detail}"),
             SshFailureKind.KeyFile => new StageException(Stage.Server, $"ssh can't use the key for {display}: {failure.Detail}"),
+            SshFailureKind.NoKeyExchange => new StageException(Stage.Server,
+                $"{display}{KeysNotAgreed}, so Ferry didn't connect. If it did before and you changed its SSH server, run the server setup again. ({failure.Detail})"),
             SshFailureKind.Unreachable => new StageException(Stage.Server, $"Could not reach {display}: {failure.Detail}", isRetryable: true),
             _ => new StageException(Stage.Server, $"ssh to {display} failed: {failure.Detail}", isRetryable: true),
         };
 
     /// <summary>Whether <paramref name="e"/> is the server refusing a login, not something going wrong after one.</summary>
     public static bool IsLoginRefused(Exception e) => e is StageException && e.Message.Contains(RefusedLogin, StringComparison.Ordinal);
+
+    /// <summary>Whether <paramref name="e"/> is the server having none of the key exchanges it was offered.</summary>
+    public static bool IsNoKeyExchange(Exception e) => e is StageException && e.Message.Contains(KeysNotAgreed, StringComparison.Ordinal);
 
     /// <summary>Whether <paramref name="e"/> is a command that ran on the server and failed there.</summary>
     public static bool IsCommandFailure(Exception e) => e is StageException && e.Message.StartsWith(CommandFailedStart, StringComparison.Ordinal);

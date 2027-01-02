@@ -74,14 +74,21 @@ public static class Dialogs
     /// takes them (it returns null) or the user cancels; false then, or if it can't be asked.
     /// </summary>
     public static async Task<bool> AskPinsAsync(XamlRoot? root, string title, string note, IReadOnlyList<string> labels, string primary,
-                                                Func<string[], Task<string?>> accept)
-    {
-        var boxes = labels.Select(label => new PasswordBox
+                                                Func<string[], Task<string?>> accept) =>
+        await AskHiddenAsync(root, title, note, [.. labels.Select(label => new PasswordBox
         {
             Header = label,
             MaxLength = AppLock.PinLength,
             InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.NumericPin) } },
-        }).ToArray();
+        })], primary, accept);
+
+    /// <summary>Ask for passwords, as <see cref="AskPinsAsync"/> asks for PINs.</summary>
+    public static Task<bool> AskPasswordsAsync(XamlRoot? root, string title, string note, IReadOnlyList<string> labels, string primary,
+                                               Func<string[], Task<string?>> accept) =>
+        AskHiddenAsync(root, title, note, [.. labels.Select(label => new PasswordBox { Header = label })], primary, accept);
+
+    private static async Task<bool> AskHiddenAsync(XamlRoot? root, string title, string note, PasswordBox[] boxes, string primary, Func<string[], Task<string?>> accept)
+    {
         var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         var content = new StackPanel { Spacing = 12 };
         content.Children.Add(new TextBlock { Text = note, TextWrapping = TextWrapping.Wrap });
@@ -97,6 +104,7 @@ public static class Dialogs
         dialog.PrimaryButtonClick += async (_, args) =>
         {
             var deferral = args.GetDeferral();
+            dialog.IsPrimaryButtonEnabled = false; // a second press while the first is looked at
             try
             {
                 if (await accept([.. boxes.Select(box => box.Password)]) is not { } wrong)
@@ -106,6 +114,7 @@ public static class Dialogs
             }
             finally
             {
+                dialog.IsPrimaryButtonEnabled = true;
                 deferral.Complete();
             }
         };
@@ -198,10 +207,15 @@ public static class Dialogs
         return ranOut;
     }
 
+    /// <summary>Tell the user how something they asked for ended.</summary>
+    public static Task TellAsync(XamlRoot? root, string title, string message) => TellAsync(root, title, message, DialogTone.Question);
+
     /// <summary>Tell the user something went wrong.</summary>
-    public static async Task ShowErrorAsync(XamlRoot? root, string title, string message)
+    public static Task ShowErrorAsync(XamlRoot? root, string title, string message) => TellAsync(root, title, message, DialogTone.Error);
+
+    private static async Task TellAsync(XamlRoot? root, string title, string message, DialogTone tone)
     {
-        if (Make(root, title, message, DialogTone.Error) is not { } dialog)
+        if (Make(root, title, message, tone) is not { } dialog)
             return;
         dialog.CloseButtonText = "OK";
         dialog.DefaultButton = ContentDialogButton.Close;

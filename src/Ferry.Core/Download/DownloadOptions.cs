@@ -39,6 +39,12 @@ public sealed record DownloadOptions(int Connections, long MinSegmentBytes, Time
     /// </summary>
     public bool AlwaysHash { get; init; }
 
+    /// <summary>
+    /// What a finished file is encrypted with before it gets its name, and then only kept so (<see cref="Files.SealedFile"/>): a public key. Null for
+    /// files as they are. The server's agent sets it, for files that wait there to be brought over.
+    /// </summary>
+    public string? SealFor { get; init; }
+
     /// <summary>The most connections per file unless the settings say otherwise.</summary>
     public const int DefaultMaxConnections = 16;
 

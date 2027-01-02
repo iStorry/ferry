@@ -118,6 +118,13 @@ public sealed record SettingKey(string Name, SettingType Type, string Default, s
         Choices = ["rename", "skip", "overwrite"],
     };
 
+    public static readonly SettingKey UnencryptedLinks = new("FERRY_UNENCRYPTED_LINKS", SettingType.Choice, "allow",
+        "Links that aren't encrypted (http, ftp), when their site has no https: allow (download them and say so) or block.", Shown: true)
+    {
+        Title = "Unencrypted links",
+        Choices = ["allow", "block"],
+    };
+
     public static readonly SettingKey DownloadStallTimeout = new("FERRY_DOWNLOAD_STALL_TIMEOUT", SettingType.Duration, "30s",
         "A connection that receives nothing for this long is tried again. Downloads have no overall time limit.")
     {
@@ -261,7 +268,7 @@ public sealed record SettingKey(string Name, SettingType Type, string Default, s
     /// <summary>Ferry's own settings, in the order they are shown, without any plugin's.</summary>
     public static IReadOnlyList<SettingKey> Standard { get; } =
     [
-        DownloadDir, DownloadProfile, DownloadThreads, FilesAtOnce, OnExisting, SpeedLimit, SortByType, ScheduleOn, ScheduleStart, ScheduleStop,
+        DownloadDir, DownloadProfile, DownloadThreads, FilesAtOnce, OnExisting, UnencryptedLinks, SpeedLimit, SortByType, ScheduleOn, ScheduleStart, ScheduleStop,
         CheckUpdates, AskBeforeAdding, WatchClipboard, StartWithWindows, CloseToTray, KeepAwake, NotifyWhenDone, MediaRoute, LibraryFolder, Theme, Accent,
         DownloadMaxThreads, ConnectionsPerHost, DownloadStallTimeout, DownloadConnectTimeout, DownloadMinSplitSize,
         DownloadRetries, DownloadRetryWait, BrowserUserAgent, LogLevel,

@@ -164,6 +164,8 @@ internal sealed record AgentRequest(int Id, AgentCommand Command, Guid? Item = n
 /// <param name="Size">FileInfo: the finished file's size. Read: the file's size, when its site says it before downloading</param>
 /// <param name="Check">with <see cref="Error"/>: the site wants a check only a person can pass, and this is it</param>
 /// <param name="Order">the Reordered event: every file in the queue, in order</param>
+/// <param name="Unencrypted">Read: the file only comes over a link that isn't encrypted</param>
+/// <param name="Seal">FileInfo: how the file is encrypted on the server (<see cref="SealedFile"/>'s head), or null when it isn't; its size and SHA-256 are the file's own</param>
 /// <param name="Media">Media: where the video's or picture's bytes are, and what to send for them</param>
 internal sealed record AgentMessage(int? Answers = null, string? Error = null, Stage? ErrorStage = null,
                                     string? Version = null, List<RemoteItem>? Items = null,
@@ -174,7 +176,7 @@ internal sealed record AgentMessage(int? Answers = null, string? Error = null, S
                                     string? Name = null, List<AgentPlugin>? Plugins = null, BrowsedPage? Page = null,
                                     List<WatchedAlbum>? Albums = null, List<AlbumCard>? Cards = null, byte[]? Picture = null,
                                     AlbumDetails? Details = null, List<FoundTitle>? Titles = null, PersonCheck? Check = null,
-                                    MediaSource? Media = null, List<Guid>? Order = null);
+                                    MediaSource? Media = null, List<Guid>? Order = null, bool? Unencrypted = null, byte[]? Seal = null);
 
 /// <summary>The one plugin whose site the agent browses, for the Browser page: its pages, its list of albums, and albums watched.</summary>
 /// <param name="Name">what people call the plugin</param>
@@ -199,16 +201,17 @@ public sealed record AgentPlugin(string Id, string Version, string Sha256, strin
 /// <param name="Sha256">what the finished file hashes to, when the agent knows it (<see cref="QueueItem.Sha256"/>)</param>
 internal sealed record RemoteItem(Guid Id, string SiteId, string Link, string Key, string Folder, string? Name, QueueState State,
                                   string? Path, long Done, long? Total, double BytesPerSecond, int Connections, int Retries,
-                                  long SpeedLimit, string? Error, Stage? FailedAt, long Revision, string? Sha256 = null)
+                                  long SpeedLimit, string? Error, Stage? FailedAt, long Revision, string? Sha256 = null,
+                                  bool Unencrypted = false)
 {
     public static RemoteItem From(QueueItem item) =>
         new(item.Id, item.Link.SiteId, item.Link.Original.ToString(), item.Link.Key, item.Folder, item.Name, item.State, item.Path, item.Done,
             item.Total, double.IsFinite(item.BytesPerSecond) ? item.BytesPerSecond : 0, item.Connections, item.Retries,
-            item.SpeedLimit, item.Error, item.FailedAt, item.Revision, item.Sha256);
+            item.SpeedLimit, item.Error, item.FailedAt, item.Revision, item.Sha256, item.Unencrypted);
 
     public QueueItem ToItem() =>
         new(Id, new FileLink(SiteId, new Uri(Link), Key), Folder, Name, State, Path, Done, Total, BytesPerSecond, Connections, Retries,
-            SpeedLimit, Error, FailedAt, Revision, Sha256: Sha256);
+            SpeedLimit, Error, FailedAt, Revision, Sha256: Sha256, Unencrypted: Unencrypted);
 }
 
 /// <summary>The agent's version differs from the PC's; the agent must be replaced before they can talk.</summary>

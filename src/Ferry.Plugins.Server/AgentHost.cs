@@ -13,6 +13,8 @@ using Ferry.Core.Http;
 using Ferry.Core.Queue;
 using Ferry.Core.Settings;
 
+using Ferry.Core.Files;
+
 namespace Ferry.Plugins.Server;
 
 /// <summary>Where the agent keeps its files on the server, all under one folder (by default ~/.ferry).</summary>
@@ -407,7 +409,7 @@ public sealed class AgentHost : IAsyncDisposable
                 return new AgentMessage(Files: await _expander.TryListAsync(Link(request), request.Details ?? RequestDetails.None, cancel));
             case AgentCommand.Read:
                 var read = await ReadAsync(Link(request), request.Details ?? RequestDetails.None, cancel);
-                return new AgentMessage(Name: read.Name, Size: read.Size);
+                return new AgentMessage(Name: read.Name, Size: read.Size, Unencrypted: read.Unencrypted);
             case AgentCommand.Media:
                 return new AgentMessage(Media: await MediaAsync(Link(request), request.Details ?? RequestDetails.None, cancel));
             case AgentCommand.Pause:
@@ -442,6 +444,11 @@ public sealed class AgentHost : IAsyncDisposable
                 return ok;
             case AgentCommand.FileInfo:
                 var finished = Finished(request);
+                if (finished is { Path: { } kept, Sha256: { } own } && SealedFile.IsSealed(kept) && File.Exists(kept))
+                {
+                    var (head, whole) = await ServerSeal.ReadHeadAsync(kept, cancel);
+                    return new AgentMessage(Path: kept, Size: whole, Sha256: own, Folder: OwnFolder(finished), Seal: head);
+                }
                 var (path, size, sha256) = await FileInfoAsync(finished, cancel);
                 return new AgentMessage(Path: path, Size: size, Sha256: sha256, Folder: OwnFolder(finished));
             case AgentCommand.Collected:
@@ -504,12 +511,12 @@ public sealed class AgentHost : IAsyncDisposable
 
     /// <summary>What a link to one file leads to, as its site says, before it is added.</summary>
     /// <exception cref="StageException">it isn't a link the server can download, or its site couldn't be asked</exception>
-    private async Task<(string Name, long? Size)> ReadAsync(Uri link, RequestDetails details, CancellationToken cancel)
+    private async Task<(string Name, long? Size, bool Unencrypted)> ReadAsync(Uri link, RequestDetails details, CancellationToken cancel)
     {
         if (!_sites.TryParse(link.ToString(), out var file, out var reason))
             throw new StageException(Stage.Link, reason);
         var resolved = await _sites.ResolveAsync(file, details, cancel);
-        return (resolved.Name, resolved.Size);
+        return (resolved.Name, resolved.Size, PlainLinks.IsPlain(resolved.Url));
     }
 
     /// <summary>Where a link to one video or picture has its bytes, to look at without downloading it.</summary>
@@ -651,7 +658,10 @@ public sealed class AgentHost : IAsyncDisposable
         _sites = sites;
         // the server folder is only a staging area: the PC applies the rules for existing files and for sorting when it
         // brings them over, and checks each against the hash made here
-        var options = resolved.Download with { OnExisting = ExistingFile.Rename, SortByType = false, AlwaysHash = true };
+        var seal = resolved.Text(ServerKeys.ServerSealKey) is { Length: > 0 } key ? key : null;
+        if (seal is not null)
+            SealedFile.Check(seal); // rather than keep files as they are where they were to be encrypted
+        var options = resolved.Download with { OnExisting = ExistingFile.Rename, SortByType = false, AlwaysHash = true, SealFor = seal };
         _overall.BytesPerSecond = resolved.SpeedLimit;
         _hosts = _hosts.WithCap(resolved.ConnectionsPerHost);
         var downloader = new SegmentedDownload(_http, sites, options, _overall, _hosts);

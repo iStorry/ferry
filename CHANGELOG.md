@@ -46,6 +46,27 @@ choose what is downloaded next. Every page and window has a new, simpler look.
   on, it waits in the taskbar for the PIN. It is off unless you turn it on, and uninstalling takes it away.
 - While files download to this PC or come over from the server, the PC doesn't go to sleep by itself; the screen still
   turns off. Settings, Stay awake while downloading turns this off.
+- Server files, in the sidebar once a server is set up, shows the files on your server, a folder at a time, over SFTP.
+  Videos and pictures open from there without being downloaded first, with the folder's others before and after them, and
+  any file can be brought to this PC over several connections. It works wherever downloads run, and only reads: nothing on
+  the server can be changed from there. A file that stopped part way carries on when you download it again, also after a
+  restart. One that has come goes off the list at once, and its row in the folder keeps a tick until Ferry closes.
+- A file brought here from Server files is checked against the server's copy with SHA-256. One that doesn't match comes
+  over once more, and isn't kept if it still doesn't. A server without sha256sum or shasum can't say; the tick's tip
+  tells which it was.
+- A video on the server can be played smaller, for a slow line: Quality under the picture (Q) has 1080p, 720p, 480p and
+  360p, as far as they are smaller than the video. The server's ffmpeg makes it smaller as it plays, and nothing is saved
+  there. Skipping takes a moment, as the server starts again from that point. Videos whose sound or picture the window
+  can't play are converted the same way. Without ffmpeg on the server there is only the original.
+- Connections to the server are quantum-safe where the server's SSH can (OpenSSH 8.9 or newer), and prefer AES-256. Once
+  a server has connected that way, Ferry doesn't connect to it any other way. With an older server, or this PC's own
+  OpenSSH in place of the one in Ferry's installer, it connects as before, and Server files and Server Support say so.
+- An http link is downloaded over https where its site has it. Where it doesn't, and for ftp, the file says it isn't
+  encrypted, also before you add it. Settings, Unencrypted links can refuse those instead.
+- Server Support can keep finished files encrypted on the server (Encrypt finished files), so that only this PC can open
+  them. They are decrypted as they come over, and open from Server files too, in their original quality. It is off unless
+  you turn it on. Key backup there saves the key to a file under a password, and restores it on this PC or another:
+  without one, losing this PC means losing the files still on the server.
 - Who runs a pre-release now hears of newer pre-releases too. Versions before this one only hear of full releases, so
   this one has to be installed from its page.
 - The bar for selected files no longer says "All finished" about files whose size isn't known yet.

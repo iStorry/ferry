@@ -52,6 +52,21 @@ public sealed class SecretStore(string folder)
     /// <summary>A file is saved under this name, whether or not it can be decrypted.</summary>
     public bool Has(string name) => File.Exists(PathOf(name));
 
+    /// <summary>Move a secret that can't be read out of the way, for another to be saved under its name.</summary>
+    /// <returns>where it is now</returns>
+    /// <exception cref="IOException">it can't be moved</exception>
+    public string SetAside(string name)
+    {
+        for (var number = 1; ; number++)
+        {
+            var aside = $"{PathOf(name)}.unreadable-{number}";
+            if (File.Exists(aside))
+                continue;
+            File.Move(PathOf(name), aside);
+            return aside;
+        }
+    }
+
     /// <summary>Remove the secret; one that was never saved (on a new install, not even its folder) is fine.</summary>
     public void Delete(string name)
     {

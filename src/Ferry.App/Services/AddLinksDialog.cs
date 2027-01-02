@@ -16,7 +16,7 @@ namespace Ferry.App.Services;
 /// hears from that machine alone: the file's name and size as its site gives them.
 /// </summary>
 /// <exception cref="StageException">it couldn't be read</exception>
-public delegate Task<(string Name, long? Size)> LinkReader(FileLink link, RequestDetails details, CancellationToken cancel);
+public delegate Task<(string Name, long? Size, bool Unencrypted)> LinkReader(FileLink link, RequestDetails details, CancellationToken cancel);
 
 /// <summary>
 /// What is about to be added, before it is: each link's name and size as its server gives them, which plugin
@@ -243,15 +243,19 @@ public sealed class AddLinksDialog : IDisposable
             await slots.WaitAsync(cancel);
             try
             {
-                var (name, size) = await _read(row.Link, details, cancel);
+                var (name, size, unencrypted) = await _read(row.Link, details, cancel);
                 row.Name.Text = name;
                 row.Tile.Glyph = Glyphs.ForFile(name);
                 (row.Tile.Ground, row.Tile.Tone) = (null, null);
                 if (_links.Count == 1)
                     _name.PlaceholderText = name;
                 var facts = size is { } bytes ? Units.Size(bytes) : "Size not known yet";
-                row.Facts.Text = _sites.NameOf(row.Link.SiteId) is { } plugin ? $"{facts}, read by {plugin}" : facts;
+                if (_sites.NameOf(row.Link.SiteId) is { } plugin)
+                    facts = $"{facts}, read by {plugin}";
+                row.Facts.Text = unencrypted ? $"{facts}. Not encrypted: others on the way can see or change it" : facts;
                 row.Facts.ClearValue(TextBlock.ForegroundProperty);
+                if (unencrypted)
+                    row.Facts.Foreground = ThemeBrushes.Get(ThemeBrushes.Caution, row.Facts.ActualTheme);
                 row.Reading.IsActive = false;
                 row.Reading.Visibility = Visibility.Collapsed;
             }

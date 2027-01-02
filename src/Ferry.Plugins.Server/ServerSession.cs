@@ -37,7 +37,7 @@ public sealed class ServerSession : IAsyncDisposable
                           PluginStore? plugins)
     {
         (_settings, _profile, _secrets, _plugins) = (settings, ServerProfile.From(settings), secrets, plugins);
-        Queue = new RemoteQueue(settings, _files, requests, log);
+        Queue = new RemoteQueue(settings, _files, requests, log) { SealKey = () => ServerSeal.Keys(secrets) };
         Queue.ConnectionChanged += OnConnectionChanged;
     }
 
@@ -125,6 +125,7 @@ public sealed class ServerSession : IAsyncDisposable
         try
         {
             RefreshPluginSecrets();
+            ServerSeal.Check(_settings, _secrets);
             // a connection is only how to run ssh: the probe below is the first login, the attach the second
             var connection = await ServerConnection.OpenAsync(_settings, _secrets, cancel);
             try

@@ -26,6 +26,10 @@ public sealed class RemoteQueue : IDownloadQueue
     private readonly Dictionary<Guid, long> _gone = []; // removed by the server: id → that revision, so older news can't bring it back
     private readonly Dictionary<Guid, RequestDetails> _details = []; // what unfinished files were added with, to send again after the agent restarts
     private readonly IRemoteFiles _files;
+
+    /// <summary>This PC's key for files the server keeps encrypted; null when it has none.</summary>
+    public Func<byte[]?> SealKey { get; init; } = () => null;
+
     private readonly SpeedLimit _transferLimit;
     private readonly Action<string, Exception>? _log;
     private volatile FerrySettings _settings;
@@ -194,10 +198,10 @@ public sealed class RemoteQueue : IDownloadQueue
 
     /// <summary>A file's name and size as its site gives them, read on the server, before it is added.</summary>
     /// <exception cref="StageException">not connected (<see cref="Stage.Server"/>), or the server couldn't read it</exception>
-    public async Task<(string Name, long? Size)> ReadAsync(FileLink link, RequestDetails details, CancellationToken cancel)
+    public async Task<(string Name, long? Size, bool Unencrypted)> ReadAsync(FileLink link, RequestDetails details, CancellationToken cancel)
     {
         var answer = await ReadOnServerAsync(new AgentRequest(0, AgentCommand.Read, Link: link.Original.ToString(), Details: details), ReadTimeout, cancel);
-        return (answer.Name ?? throw new StageException(Stage.Server, "The server answered without the file's name."), answer.Size);
+        return (answer.Name ?? throw new StageException(Stage.Server, "The server answered without the file's name."), answer.Size, answer.Unencrypted ?? false);
     }
 
     /// <summary>Ask the agent to read something; its refusal is a failure to read, for the user like any other.</summary>
@@ -785,7 +789,9 @@ public sealed class RemoteQueue : IDownloadQueue
             var info = await AskAsync(client, new AgentRequest(0, AgentCommand.FileInfo, Item: view.Id), FileInfoTimeout, stop);
             if (info.Error is { } refused)
                 throw new StageException(info.ErrorStage ?? Stage.Transfer, refused);
-            var file = new RemoteFile(view.Id, view.Server.Link.Key, info.Path!, info.Size ?? 0, info.Sha256 ?? "");
+            var file = new RemoteFile(view.Id, view.Server.Link.Key, info.Path!, info.Size ?? 0, info.Sha256 ?? "", info.Seal);
+            if (file.Seal is { } head)
+                ServerSeal.Open(head, SealKey()); // said before anything is made here for it
             var download = _settings.Download;
             var connections = Math.Clamp(download.Connections, 1, ServerConnection.MaxLanes);
             // a file the agent keeps in a folder of its own (an album's) comes to one of the same name here, and neither
@@ -793,7 +799,7 @@ public sealed class RemoteQueue : IDownloadQueue
             var album = info.Folder is { Length: > 0 } own ? DownloadQueue.Into(_settings.DownloadFolder, own) : null;
             var folder = album ?? (download.SortByType ? FileKinds.SortedInto(_settings.DownloadFolder, file.Name) : _settings.DownloadFolder);
             var place = album is null && view.Server.Name is null ? AfterDownloadPlugin.PlaceFor(_settings) : null;
-            var transfer = new FileTransfer(_files, new TransferOptions(download.Retry, download.StallTimeout, _settings.OnExisting,
+            var transfer = new FileTransfer(new UnsealedFiles(_files, SealKey), new TransferOptions(download.Retry, download.StallTimeout, _settings.OnExisting,
                                                                         _transferLimit, connections, Place: place));
             var result = await transfer.RunAsync(file, folder, e => OnTransfer(view, e), stop);
             final = result.Skipped ? QueueState.Skipped : QueueState.Done;

@@ -91,7 +91,7 @@ public sealed class OpenSshTests
         Assert.Equal("publickey", options["PreferredAuthentications"]);
         Assert.Equal("30", options["ServerAliveInterval"]);
         Assert.Equal("3", options["ServerAliveCountMax"]);
-        Assert.StartsWith("aes128-gcm@openssh.com,", options["Ciphers"], StringComparison.Ordinal);
+        Assert.StartsWith("aes256-gcm@openssh.com,", options["Ciphers"], StringComparison.Ordinal);
     }
 
     [Fact]

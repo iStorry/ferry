@@ -44,7 +44,7 @@ public sealed partial class SettingsPage : Page
     private static readonly SettingKey[] FastKeys = [SettingKey.FilesAtOnce, SettingKey.DownloadProfile, SettingKey.DownloadThreads, SettingKey.SpeedLimit];
     private static readonly SettingKey[] LandKeys = [SettingKey.SortByType, SettingKey.OnExisting];
     private static readonly SettingKey[] ScheduleKeys = [SettingKey.ScheduleOn, SettingKey.ScheduleStart, SettingKey.ScheduleStop];
-    private static readonly SettingKey[] AddingKeys = [SettingKey.AskBeforeAdding, SettingKey.WatchClipboard];
+    private static readonly SettingKey[] AddingKeys = [SettingKey.AskBeforeAdding, SettingKey.WatchClipboard, SettingKey.UnencryptedLinks];
     private static readonly SettingKey[] LookKeys = [SettingKey.Theme, SettingKey.Accent];
     private static readonly SettingKey[] BehaviourKeys =
         [SettingKey.StartWithWindows, SettingKey.CloseToTray, SettingKey.KeepAwake, SettingKey.NotifyWhenDone, SettingKey.CheckUpdates, SettingKey.MediaRoute];
@@ -57,6 +57,7 @@ public sealed partial class SettingsPage : Page
         [SettingKey.DownloadThreads.Name] = "Overrides the profile; up to 16.",
         [SettingKey.SpeedLimit.Name] = "For all downloads together.",
         [SettingKey.OnExisting.Name] = "For a file of the same name in the folder.",
+        [SettingKey.UnencryptedLinks.Name] = "http and ftp links, which others on the way can read and change. Ferry tries https first.",
         [SettingKey.CheckUpdates.Name] = "Once a day; you choose when to install.",
         [SettingKey.StartWithWindows.Name] = "In the notification area, without the window. With App lock on, it waits in the taskbar for the PIN.",
         [SettingKey.KeepAwake.Name] = "While files download to it or come over from the server. The screen still turns off.",

@@ -51,13 +51,14 @@ public static class KnownHosts
     /// Connect to the server only to learn its host key: ssh records the key it negotiated into a scratch file, offers
     /// no login, and ends with "Permission denied", which is expected.
     /// </summary>
+    /// <param name="keyExchanges">the only ways to agree on keys to offer; null for any</param>
     /// <exception cref="StageException">the server can't be reached, or ssh recorded nothing (<see cref="Stage.Server"/>)</exception>
-    public static async Task<HostKey> RecordAsync(SshTools tools, ServerProfile profile, CancellationToken cancel)
+    public static async Task<HostKey> RecordAsync(SshTools tools, ServerProfile profile, CancellationToken cancel, string? keyExchanges = null)
     {
         var scratch = Path.Combine(Path.GetTempPath(), $"ferry-hostkey-{Guid.NewGuid():N}");
         try
         {
-            var target = new SshTarget(profile.Host, profile.Port, profile.User, KeyFile: "", scratch, HostKeyType: null, RecordWait);
+            var target = new SshTarget(profile.Host, profile.Port, profile.User, KeyFile: "", scratch, HostKeyType: null, RecordWait, keyExchanges);
             using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             wait.CancelAfter(RecordWait);
             SshResult result;
@@ -72,7 +73,7 @@ public static class KnownHosts
             if (Read(scratch) is [var recorded, ..])
                 return recorded;
             var failure = SshErrors.Classify(result.Errors);
-            throw failure.Kind == SshFailureKind.Unreachable
+            throw failure.Kind is SshFailureKind.Unreachable or SshFailureKind.NoKeyExchange
                 ? SshErrors.ToException(failure, profile.Display, null)
                 : new StageException(Stage.Server, $"{profile.Display} gave no host key: {failure.Detail}", isRetryable: true);
         }

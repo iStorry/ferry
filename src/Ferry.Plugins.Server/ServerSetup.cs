@@ -49,7 +49,7 @@ public static class ServerSetup
         var tools = await SshTools.FindAsync(settings.Text(ServerKeys.SshPath), cancel);
 
         progress($"Connecting to {profile.Display}");
-        var offered = await KnownHosts.RecordAsync(tools, profile, cancel);
+        var (offered, exchanges) = await RecordAsync(tools, profile, cancel);
         if (request.ExpectedHostKey is { } expected)
         {
             if (!ServerProfile.SameKey(expected, offered.Fingerprint))
@@ -74,7 +74,7 @@ public static class ServerSetup
             {
                 progress("Adding a key for Ferry to ~/.ssh/authorized_keys");
                 var authorizedKey = await SshKeyFiles.CreateAsync(tools, newKey, $"ferry@{Environment.MachineName}", cancel);
-                await ServerConnection.WithPassword(tools, confirmed, password, scratchHosts, keepalive).RunAsync(AuthorizeCommand(authorizedKey), cancel);
+                await ServerConnection.WithPassword(tools, confirmed, password, scratchHosts, keepalive, exchanges).RunAsync(AuthorizeCommand(authorizedKey), cancel);
                 authorized = authorizedKey;
                 login = new OpenSshLogin(newKey, null);
             }
@@ -86,7 +86,7 @@ public static class ServerSetup
                     throw new StageException(Stage.Server, "The key has a passphrase; give it too.");
                 login = new OpenSshLogin(keyFile, savePassphrase ? request.Passphrase : null);
             }
-            var connection = ServerConnection.WithKey(tools, confirmed, login, scratchHosts, keepalive);
+            var connection = ServerConnection.WithKey(tools, confirmed, login, scratchHosts, keepalive, exchanges);
             var installer = new AgentInstaller(connection);
             progress("Checking the server");
             string rid;
@@ -130,6 +130,8 @@ public static class ServerSetup
 
             // all of it worked: the scratch files take their places, and a key moved over before OpenSSH isn't needed
             KnownHosts.Save(paths.KnownHosts, offered);
+            KeyExchange.Save(paths.KeyExchange, offered.Fingerprint, exchanges is not null ? QuantumSafety.Safe
+                : tools.KeyExchanges is null ? QuantumSafety.ClientTooOld : QuantumSafety.ServerTooOld);
             if (request.Password is not null)
             {
                 File.Move(newKey, paths.OwnKey, overwrite: true);
@@ -146,7 +148,7 @@ public static class ServerSetup
         }
         catch (Exception) when (authorized is not null)
         {
-            await TakeKeyBackAsync(tools, confirmed, request.Password!, scratchHosts, keepalive, authorized);
+            await TakeKeyBackAsync(tools, confirmed, request.Password!, scratchHosts, keepalive, exchanges, authorized);
             throw;
         }
         finally
@@ -155,6 +157,23 @@ public static class ServerSetup
             File.Delete(newKey);
             File.Delete(newKey + ".pub");
         }
+    }
+
+    /// <summary>The server's key, and the quantum-safe key exchanges it takes; null for those when it or this PC's ssh has none.</summary>
+    private static async Task<(HostKey Key, string? KeyExchanges)> RecordAsync(SshTools tools, ServerProfile profile, CancellationToken cancel)
+    {
+        if (tools.KeyExchanges is { } safe)
+        {
+            try
+            {
+                return (await KnownHosts.RecordAsync(tools, profile, cancel, safe), safe);
+            }
+            catch (StageException e) when (SshErrors.IsNoKeyExchange(e))
+            {
+                // an older SSH server: as before
+            }
+        }
+        return (await KnownHosts.RecordAsync(tools, profile, cancel), null);
     }
 
     /// <summary>Whether the key file at <paramref name="keyFile"/> has a passphrase, so the front end asks for it.</summary>
@@ -180,13 +199,13 @@ public static class ServerSetup
         ServerLogin.Forget(secrets);
         // Ferry's own files; a key the user chose stays where it is
         var paths = OpenSshPaths.For(secrets);
-        foreach (var file in new[] { paths.OwnKey, paths.OwnKey + ".pub", paths.MigratedKey, paths.KnownHosts })
+        foreach (var file in new[] { paths.OwnKey, paths.OwnKey + ".pub", paths.MigratedKey, paths.KnownHosts, paths.KeyExchange })
         {
             if (File.Exists(file)) // a setup from before OpenSSH has no ssh folder, and deleting in one that's missing throws
                 File.Delete(file);
         }
         foreach (var key in new[] { ServerKeys.ServerHost, ServerKeys.ServerPort, ServerKeys.ServerUser, ServerKeys.ServerHostKey, ServerKeys.ServerKey,
-                                    ServerKeys.ServerAgent })
+                                    ServerKeys.ServerAgent, ServerKeys.ServerSealKey }) // the key itself stays: files left on the server need it
             store.Unset(key.Name);
         store.Set(ServerKeys.Mode.Name, "local");
     }
@@ -222,12 +241,13 @@ public static class ServerSetup
         $"{{ grep -vxF {AgentInstaller.Quote(authorizedKey)} \"$f\" || true; }} > \"$f.ferry\" && mv -f \"$f.ferry\" \"$f\"";
 
     /// <summary>The setup stopped: its key, whose private half is about to go, shouldn't stay on the server. Only tidying, so a failure here says nothing.</summary>
-    private static async Task TakeKeyBackAsync(SshTools tools, ServerProfile profile, string password, string knownHosts, TimeSpan keepalive, string authorizedKey)
+    private static async Task TakeKeyBackAsync(SshTools tools, ServerProfile profile, string password, string knownHosts, TimeSpan keepalive, string? keyExchanges,
+                                               string authorizedKey)
     {
         using var limit = new CancellationTokenSource(TakeBackLimit);
         try
         {
-            await ServerConnection.WithPassword(tools, profile, password, knownHosts, keepalive).RunAsync(UnauthorizeCommand(authorizedKey), limit.Token);
+            await ServerConnection.WithPassword(tools, profile, password, knownHosts, keepalive, keyExchanges).RunAsync(UnauthorizeCommand(authorizedKey), limit.Token);
         }
         catch (Exception e) when (e is StageException or HostKeyChangedException or OperationCanceledException or IOException)
         {

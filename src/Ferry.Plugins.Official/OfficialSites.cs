@@ -97,7 +97,7 @@ public static class OfficialSites
     {
         var context = new PluginContext(http, settings, secrets) { Sent = sent ?? NoneSent };
         return SiteCatalog.Standard(http, settings.BrowserUserAgent, Plugins.SelectMany(plugin => plugin.Entries(context)),
-                                    where: context.IsAgent ? OnTheServer : null);
+                                    where: context.IsAgent ? OnTheServer : null, refuseUnencrypted: settings.RefuseUnencrypted);
     }
 
     /// <summary>What turns links to many files into the files, as the plugins that are on know them (<see cref="Listers"/>).</summary>

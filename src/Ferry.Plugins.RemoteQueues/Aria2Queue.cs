@@ -52,7 +52,7 @@ public sealed class Aria2Queue(HttpFetcher http, Uri address, string? token, Fun
         if (options is { Paused: true })
             choices["pause"] = "true";
         // a login is for the link's own site, not a CDN a site's link resolved to
-        if (HttpFetcher.IsSameSite(file.Url, file.Link.Original) && details.Cookies is { Length: > 0 } cookies)
+        if (HttpFetcher.IsLoginFor(file.Url, file.Link.Original) && details.Cookies is { Length: > 0 } cookies)
             choices["header"] = $"Cookie: {cookies}";
         using var json = JsonAnswer.Parse(await AskAsync("aria2.addUri", cancel, new[] { file.Url.ToString() }, choices), Name, Stage.Server);
         return json.RootElement.GetProperty("result").GetString() ?? throw new StageException(Stage.Server, "aria2 didn't say what it called the download.");

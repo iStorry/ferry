@@ -162,6 +162,8 @@ public sealed partial class DownloadsPage
             facts.Add(new("\uEA86", "Read by", row.Source));
         var link = item.Link.Original.ToString();
         facts.Add(new("\uE71B", "Link", item.Link.Original.Host.Length > 0 ? $"{item.Link.Original.Host}{item.Link.Original.AbsolutePath}" : link, link));
+        if (item.Unencrypted)
+            facts.Add(new("\uE785", "Encryption", "None on the way", "The file came or comes over http or ftp, as its site has no https for it: others on the way can see it and could change it."));
         if (FolderFact(row) is { } folder)
             facts.Add(folder);
         if (item.Total is { } total)

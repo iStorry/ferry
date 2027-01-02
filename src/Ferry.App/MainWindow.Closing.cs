@@ -18,6 +18,7 @@ public sealed partial class MainWindow
     private bool _closeConfirmed;
     private bool _closing;
     private bool _quitting;
+    private bool _whenDoneWaits; // the queue has finished, and what comes from Server files hasn't
     private TrayIcon? _tray;
 
     private void StartTray()
@@ -51,6 +52,13 @@ public sealed partial class MainWindow
         _ = Dialogs.GuardAsync(Root.XamlRoot, DidntWork, RunWhenDoneAsync);
     }
 
+    private void OnServerFilesChanged()
+    {
+        UpdateProgress(); // what comes from there keeps this PC awake too
+        if (_whenDoneWaits && _app.ServerFiles.Active == 0 && _app.Queue.Queue?.Items.Any(QueueBatch.IsBusy) != true)
+            _ = Dialogs.GuardAsync(Root.XamlRoot, DidntWork, RunWhenDoneAsync);
+    }
+
     private static string CountsOf(IReadOnlyList<QueueItem> items)
     {
         var done = items.Count(item => item.State == QueueState.Done);
@@ -66,6 +74,9 @@ public sealed partial class MainWindow
         var action = _app.Queue.WhenDone;
         if (action == WhenDone.Nothing)
             return;
+        _whenDoneWaits = _app.ServerFiles.Active > 0;
+        if (_whenDoneWaits)
+            return; // what comes from Server files would be cut off: once that is here (OnServerFilesChanged)
         _app.Queue.WhenDone = WhenDone.Nothing;
         BringToFront();
         var ranOut = await Dialogs.CountdownAsync(Root.XamlRoot, $"Downloads finished: {WhenDoneActions.InSentence(action)}?",
@@ -120,6 +131,7 @@ public sealed partial class MainWindow
         try
         {
             await _app.Queue.PauseAndSaveAsync();
+            await _app.ServerFiles.PauseAllAsync();
             Updater.RunInstaller(setup);
         }
 #pragma warning disable CA1031 // whatever stopped it (the setup's permission prompt declined, say), the window must not stay covered
@@ -164,10 +176,14 @@ public sealed partial class MainWindow
         try
         {
             SavePlacement();
-            var running = _app.Queue.ActiveHere;
-            if (_app.Settings.Mode == DownloadMode.Local && running > 0
+            // in server mode what the queue brings here carries on by itself next time; what comes from Server files never does
+            var fromServer = _app.ServerFiles.Active;
+            var running = fromServer + (_app.Settings.Mode == DownloadMode.Local ? _app.Queue.ActiveHere : 0);
+            if (running > 0
                 && !await Dialogs.ConfirmAsync(Root.XamlRoot, $"{running} download{(running == 1 ? " is" : "s are")} running",
-                    running == 1
+                    fromServer > 0
+                        ? "Pausing keeps what was downloaded. A file from Server files continues where it stopped when you download it again."
+                        : running == 1
                         ? "Pausing keeps what was downloaded; it continues where it stopped next time you open Ferry."
                         : "Pausing keeps what was downloaded; they continue where they stopped next time you open Ferry.",
                     "Pause and quit", "Keep downloading", tone: DialogTone.Caution))
@@ -197,6 +213,7 @@ public sealed partial class MainWindow
         try
         {
             await _app.Queue.PauseAndSaveAsync();
+            await _app.ServerFiles.PauseAllAsync();
         }
 #pragma warning disable CA1031 // closing must close: what could not be paused or saved is logged
         catch (Exception e)

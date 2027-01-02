@@ -143,6 +143,7 @@ public sealed partial class MainWindow : Window
         _app.Queue.StatusChanged += OnStatusChanged;
         _app.Queue.Changed += OnQueueChanged;
         _app.Queue.QueueReplaced += OnQueueReplaced;
+        _app.ServerFiles.Changed += OnServerFilesChanged;
         _room.Changed += () => ShowRoom(_app.Queue);
         _app.Tabs.Start();
         _app.Tabs.Sessions.Changed += UpdateTabs;
@@ -344,6 +345,7 @@ public sealed partial class MainWindow : Window
         "Library" => typeof(LibraryPage),
         "Plugins" => typeof(PluginsPage),
         "Server" => typeof(ServerPage),
+        "Server files" => typeof(FilesPage),
         "Settings" => typeof(SettingsPage),
         _ => typeof(DownloadsPage),
     };

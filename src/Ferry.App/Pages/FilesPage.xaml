@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Ferry.App.Pages.FilesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Ferry.App.Services"
+    xmlns:vm="using:Ferry.App.ViewModels"
+    SizeChanged="OnSizeChanged">
+    <Page.Resources>
+        <!-- a line of the list: nothing round it until the pointer is on it, as there can be thousands -->
+        <Style x:Key="FileRowStyle" TargetType="ListViewItem" BasedOn="{StaticResource PlainListItemStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Grid x:Name="Row" Control.IsTemplateFocusTarget="True" Background="Transparent" CornerRadius="16">
+                            <Grid.BackgroundTransition>
+                                <BrushTransition Duration="0:0:0.12" />
+                            </Grid.BackgroundTransition>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Row.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Row.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="FileTemplate" x:DataType="vm:ServerFileViewModel">
+            <Grid MinHeight="56" Padding="16,6,12,6" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <services:IconTile Glyph="{x:Bind Glyph}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name}" />
+                    <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button Style="{StaticResource SoftRowButtonStyle}" Click="OnView" Visibility="{x:Bind ViewButton}"
+                            ToolTipService.ToolTip="{x:Bind ViewTip}" AutomationProperties.Name="{x:Bind ViewTip}">
+                        <FontIcon Glyph="{x:Bind ViewGlyph}" FontSize="16" />
+                    </Button>
+                    <Button Style="{StaticResource RoundButtonStyle}" Click="OnDownload" Visibility="{x:Bind DownloadButton}"
+                            ToolTipService.ToolTip="{x:Bind DownloadTip, Mode=OneWay}" AutomationProperties.Name="{x:Bind DownloadTip, Mode=OneWay}">
+                        <FontIcon Glyph="{x:Bind DownloadGlyph, Mode=OneWay}" FontSize="16" />
+                    </Button>
+                    <FontIcon Glyph="&#xE76C;" FontSize="12" Width="40" Visibility="{x:Bind FolderMark}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ComingTemplate" x:DataType="vm:ServerDownloadViewModel">
+            <Border Style="{StaticResource TileCardStyle}" Padding="0" AutomationProperties.Name="{x:Bind Name}">
+                <Grid>
+                    <services:Level Of="{x:Bind Path}" Share="{x:Bind Share, Mode=OneWay}" />
+                    <Grid Padding="15,11,11,11" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <services:IconTile Glyph="{x:Bind Glyph}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource CardTitleStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Path}" />
+                            <TextBlock Text="{x:Bind Line, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <Button Style="{StaticResource SoftRowButtonStyle}" Tag="{x:Bind}" Click="OnPause" Visibility="{x:Bind PauseButton, Mode=OneWay}" ToolTipService.ToolTip="Pause" AutomationProperties.Name="Pause">
+                                <FontIcon Glyph="&#xE769;" FontSize="16" />
+                            </Button>
+                            <Button Style="{StaticResource SoftRowButtonStyle}" Tag="{x:Bind}" Click="OnResume" Visibility="{x:Bind ResumeButton, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind ResumeTip, Mode=OneWay}" AutomationProperties.Name="{x:Bind ResumeTip, Mode=OneWay}">
+                                <FontIcon Glyph="{x:Bind ResumeGlyph, Mode=OneWay}" FontSize="16" />
+                            </Button>
+                            <Button Style="{StaticResource RoundButtonStyle}" Tag="{x:Bind}" Click="OnRemove" ToolTipService.ToolTip="Cancel, and delete what has come of it" AutomationProperties.Name="Cancel, and delete what has come of it">
+                                <FontIcon Glyph="&#xE711;" FontSize="12" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Page.Resources>
+
+    <!-- a folder of the server's, and over it what comes from there to this PC -->
+    <Grid>
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="F5" Invoked="OnRefreshKey" />
+            <KeyboardAccelerator Key="Up" Modifiers="Menu" Invoked="OnUpKey" />
+        </Grid.KeyboardAccelerators>
+        <ListView x:Name="List" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnItemClick" ItemTemplate="{StaticResource FileTemplate}"
+                  ItemContainerStyle="{StaticResource FileRowStyle}" AutomationProperties.Name="Files on the server">
+            <ListView.ItemContainerTransitions>
+                <!-- a folder is there at once: thousands of lines sliding in would only be in the way -->
+                <TransitionCollection />
+            </ListView.ItemContainerTransitions>
+            <ListView.Header>
+                <StackPanel Padding="0,0,0,8">
+                    <services:PageTop>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Server files" Style="{StaticResource HeadingStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Grid VerticalAlignment="Center">
+                            <TextBox x:Name="FindBox" Style="{StaticResource FindBoxStyle}" PlaceholderText="Find in this folder" TextChanged="OnFindChanged" AutomationProperties.Name="Find in this folder" />
+                            <FontIcon Style="{StaticResource FindGlyphStyle}" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource RoundButtonStyle}" Click="OnHome" ToolTipService.ToolTip="Your own folder on the server" AutomationProperties.Name="Your own folder on the server">
+                                <FontIcon Glyph="&#xE80F;" FontSize="16" />
+                            </Button>
+                            <Button x:Name="UpButton" Style="{StaticResource RoundButtonStyle}" Click="OnUp" ToolTipService.ToolTip="The folder this one is in (Alt+Up)" AutomationProperties.Name="The folder this one is in">
+                                <FontIcon Glyph="&#xE74A;" FontSize="16" />
+                            </Button>
+                            <Button Style="{StaticResource RoundButtonStyle}" Click="OnRefresh" ToolTipService.ToolTip="Read the folder again (F5)" AutomationProperties.Name="Read the folder again">
+                                <FontIcon Glyph="&#xE72C;" FontSize="16" />
+                            </Button>
+                        </StackPanel>
+                    </services:PageTop>
+
+                    <!-- what is on its way to this PC; what has come is off it -->
+                    <StackPanel x:Name="Coming" Spacing="8" Margin="0,0,0,8" Visibility="Collapsed">
+                        <TextBlock Text="To this PC" Style="{StaticResource SectionHeaderStyle}" />
+                        <ItemsRepeater x:Name="ComingList" ItemTemplate="{StaticResource ComingTemplate}">
+                            <ItemsRepeater.Layout>
+                                <StackLayout Spacing="8" />
+                            </ItemsRepeater.Layout>
+                        </ItemsRepeater>
+                    </StackPanel>
+
+                    <InfoBar x:Name="SafetyBar" Title="Not quantum-safe" Severity="Warning" IsClosable="True" IsOpen="False" Closed="OnSafetyBarClosed" Margin="0,0,0,8" Visibility="{x:Bind SafetyBar.IsOpen, Mode=OneWay}" />
+
+                    <!-- where this is, each part a way back to it, and how much is in it -->
+                    <BreadcrumbBar x:Name="Crumbs" Margin="16,12,16,0" ItemClicked="OnCrumb" AutomationProperties.Name="Where this folder is" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="16,4,16,4">
+                        <ProgressRing x:Name="Reading" Width="14" Height="14" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
+                        <TextBlock x:Name="CountLine" Style="{StaticResource CaptionMutedStyle}" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="EmptyPanel" Spacing="20" Margin="16,56,16,0" HorizontalAlignment="Center" Visibility="Collapsed">
+                        <Border Width="72" Height="72" CornerRadius="24" HorizontalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                            <FontIcon x:Name="EmptyGlyph" Glyph="&#xE8B7;" FontSize="28" />
+                        </Border>
+                        <TextBlock x:Name="Empty" Style="{StaticResource LeadStyle}" MaxWidth="480" TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <Button x:Name="AgainButton" Style="{StaticResource InkPillStyle}" HorizontalAlignment="Center" Content="Try again" services:ButtonIcon.Glyph="&#xE72C;" Click="OnRefresh" Visibility="Collapsed" />
+                    </StackPanel>
+                </StackPanel>
+            </ListView.Header>
+        </ListView>
+    </Grid>
+</Page>

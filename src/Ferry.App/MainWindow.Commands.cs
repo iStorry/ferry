@@ -258,6 +258,8 @@ public sealed partial class MainWindow
             yield return new CommandItem("\uE8F1", "Go to the Library", Run: () => Done(ShowLibrary));
         if (ServerItem.Visibility == Visibility.Visible)
             yield return new CommandItem(Glyphs.Server, "Go to Server", Run: () => Done(() => ServerItem.IsChecked = true));
+        if (FilesItem.Visibility == Visibility.Visible)
+            yield return new CommandItem("\uE8B7", "Go to Server files", Run: () => Done(() => FilesItem.IsChecked = true));
         yield return new CommandItem("\uEA86", "Go to Plugins", Run: () => Done(ShowPlugins));
         yield return new CommandItem("\uE713", "Go to Settings", Run: () => Done(ShowSettings));
         yield return new CommandItem("\uE946", "About Ferry", Run: () => Done(ShowAbout));

@@ -198,6 +198,17 @@
                             <TextBlock Grid.Column="1" Text="Server" Margin="12,0,0,0" />
                         </Grid>
                     </RadioButton>
+                    <RadioButton x:Name="FilesItem" Tag="Server files" Style="{StaticResource PlaceItemStyle}" Checked="OnPlaceChecked" Click="OnPlaceClicked"
+                                 AutomationProperties.Name="Server files" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE8B7;" FontSize="16" Width="20" />
+                            <TextBlock Grid.Column="1" Text="Server files" Margin="12,0,0,0" />
+                        </Grid>
+                    </RadioButton>
                 </services:SidePanel>
 
                 <StackPanel x:Name="PlacesBottom" Grid.Row="1" Spacing="4">

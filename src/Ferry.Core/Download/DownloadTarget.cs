@@ -59,15 +59,17 @@ internal sealed record DownloadTarget(string Path, PartState? Saved = null, bool
     /// is a folder of files is never put over anything, as what is there would be mixed in with it.
     /// </summary>
     /// <param name="ending">what to add to the name, when what the file is only showed by the end</param>
-    public string Complete(string? ending = null)
+    /// <param name="isSealed">the part was encrypted beside it (<see cref="PartFile.SealingPath"/>): that gets the name, with <see cref="SealedFile.Suffix"/>, and the part goes</param>
+    public string Complete(string? ending = null, bool isSealed = false)
     {
-        var (final, part) = (Path + ending, PartFile.PartPath(Path));
+        var suffix = isSealed ? SealedFile.Suffix : "";
+        var (final, part) = (Path + ending + suffix, isSealed ? PartFile.SealingPath(Path) : PartFile.PartPath(Path));
         var isFolder = Directory.Exists(part);
         lock (TakenLock)
         {
             if ((!Overwrite || isFolder) && IsThere(final))
             {
-                final = FileNames.Candidates(final).First(c => !Taken.Contains(c) && !IsThere(c) && !PartFile.PartExists(c));
+                final = FileNames.Candidates(Path + ending).Select(c => c + suffix).First(c => !Taken.Contains(c) && !IsThere(c) && !PartFile.PartExists(c));
                 Taken.Add(final);
             }
         }

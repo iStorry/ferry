@@ -21,6 +21,8 @@ public sealed partial class MainWindow
     private const double GoingHeight = 600;
     // the same, with the Browser and its tabs among them
     private const double GoingHeightWithTabs = 740;
+    // a place's own, with the gap after it
+    private const double PlaceHeight = 44;
     // the sidebar's line on the queue, as a speed and as words
     private const double SpeedSize = 32;
     private const double SaidSize = 24;
@@ -34,7 +36,7 @@ public sealed partial class MainWindow
 
     public event Action? SaysGoingChanged;
 
-    /// <summary>What plugins add to the window is there while they offer it: the Browser while one has a site to browse, the Library while one looks titles up.</summary>
+    /// <summary>What plugins add to the window is there while they offer it: the Browser while one has a site to browse, the Library while one looks titles up, the server's files while there is a server.</summary>
     private void UpdatePlugins()
     {
         var browse = _app.Browse.IsOffered;
@@ -46,6 +48,10 @@ public sealed partial class MainWindow
         var library = _app.LibraryPlugin is not null;
         LibraryItem.Visibility = library ? Visibility.Visible : Visibility.Collapsed;
         if (!library && LibraryItem.IsChecked == true)
+            ShowDownloads();
+        var files = _app.ServerFiles.IsOffered;
+        FilesItem.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
+        if (!files && FilesItem.IsChecked == true)
             ShowDownloads();
         var plugins = PluginCatalog.CountOn(_app.Settings);
         PluginsCount.Text = plugins > 0 ? $"{plugins} on" : ""; // none is how it starts, and nothing to count
@@ -76,7 +82,7 @@ public sealed partial class MainWindow
     /// <summary>The heading over what plugins add, while there is any; a line for it in a narrow window.</summary>
     private void UpdateAddedLabel()
     {
-        var any = BrowserItem.Visibility == Visibility.Visible || LibraryItem.Visibility == Visibility.Visible || ServerItem.Visibility == Visibility.Visible;
+        var any = new[] { BrowserItem, LibraryItem, ServerItem, FilesItem }.Any(item => item.Visibility == Visibility.Visible);
         AddedLabel.Visibility = Wide(any);
         AddedLine.Visibility = any && _compact ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -97,7 +103,8 @@ public sealed partial class MainWindow
     /// <summary>How the queue is going, in the sidebar while every place still fits under it.</summary>
     private void FitGoing(Windows.Foundation.Size size)
     {
-        var says = size.Width >= SidebarWidth && size.Height >= (BrowserItem.Visibility == Visibility.Visible ? GoingHeightWithTabs : GoingHeight);
+        var needed = (BrowserItem.Visibility == Visibility.Visible ? GoingHeightWithTabs : GoingHeight) + (FilesItem.Visibility == Visibility.Visible ? PlaceHeight : 0);
+        var says = size.Width >= SidebarWidth && size.Height >= needed;
         if (says == SaysGoing)
             return;
         SaysGoing = says;
@@ -116,7 +123,7 @@ public sealed partial class MainWindow
         var width = new GridLength(compact ? CompactSidebar : WideSidebar);
         SideColumn.Width = width;
         TitleText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var place in new[] { DownloadsItem, BrowserItem, LibraryItem, ServerItem, PluginsItem, SettingsItem, AboutItem })
+        foreach (var place in new[] { DownloadsItem, BrowserItem, LibraryItem, ServerItem, FilesItem, PluginsItem, SettingsItem, AboutItem })
         {
             // with its word beside it, it needs no tooltip to say it again
             ToolTipService.SetToolTip(place, compact ? place.Tag : null);
@@ -153,7 +160,7 @@ public sealed partial class MainWindow
         else
             Taskbar.Show(Taskbar.State.None);
         ShowGoing();
-        KeepAwake.Follow(_app.Settings.Boolean(SettingKey.KeepAwake) && _app.Queue.ComesHere(items));
+        KeepAwake.Follow(_app.Settings.Boolean(SettingKey.KeepAwake) && (_app.Queue.ComesHere(items) || _app.ServerFiles.Active > 0));
         QueueRing.Value = fraction;
         QueueRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         DownloadsGlyph.FontSize = busy ? 12 : 16;

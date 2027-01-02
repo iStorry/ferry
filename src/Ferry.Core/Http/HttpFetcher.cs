@@ -33,6 +33,10 @@ public sealed class HttpFetcher : IDisposable
         _files = Client(DecompressionMethods.None, connectTimeout, _dns);
     }
 
+    /// <summary>Everything goes to <paramref name="handler"/>, for tests.</summary>
+    internal HttpFetcher(HttpMessageHandler handler) =>
+        (_client, _files) = (new HttpClient(handler, disposeHandler: false), new HttpClient(handler, disposeHandler: false));
+
     /// <summary>A connection as the handler would make it, to an address <paramref name="dns"/> gives for the host.</summary>
     private static async ValueTask<Stream> ConnectAsync(PublicDns dns, SocketsHttpConnectionContext context, CancellationToken cancel)
     {
@@ -173,6 +177,9 @@ public sealed class HttpFetcher : IDisposable
     /// <summary>Whether what a person gave for one of these links may go to the other: the same scheme and host.</summary>
     public static bool IsSameSite(Uri? one, Uri? other) =>
         Uri.Compare(one, other, UriComponents.SchemeAndServer, UriFormat.SafeUnescaped, StringComparison.OrdinalIgnoreCase) == 0;
+
+    /// <summary>Whether a login given for the link <paramref name="given"/> may go to <paramref name="url"/>: its own site, or that site over https in place of http.</summary>
+    public static bool IsLoginFor(Uri url, Uri given) => IsSameSite(url, given) || (PlainLinks.Encrypted(given) is { } encrypted && IsSameSite(url, encrypted));
 
     /// <summary>The body as text, failing if it is longer than <paramref name="maxBytes"/>.</summary>
     public static async Task<string> ReadTextAsync(HttpResponseMessage response, long maxBytes, Stage stage,

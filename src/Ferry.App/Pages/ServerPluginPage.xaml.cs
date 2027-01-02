@@ -1,11 +1,14 @@
 using Ferry.App.Services;
-using Ferry.Core;
+using Ferry.Core.Files;
 using Ferry.Core.Settings;
 using Ferry.Core.Text;
+using Ferry.Core;
 using Ferry.Plugins.Server;
-using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml;
+using Windows.Storage.Pickers;
 
 namespace Ferry.App.Pages;
 
@@ -17,6 +20,7 @@ public sealed partial class ServerPluginPage : Page
     private readonly AppServices _app = App.Services;
     private readonly SettingRows _rows;
     private Border? _statusCard;
+    private Border? _keyCard;
     private string? _tested; // the last "Test connection" answer, shown once on the card
     private Task<(SshTools? Tools, string? Problem)>? _ssh;
     private string? _sshPath;
@@ -120,7 +124,7 @@ public sealed partial class ServerPluginPage : Page
     private void BuildServer()
     {
         ServerSection.Children.Clear();
-        _statusCard = null;
+        (_statusCard, _keyCard) = (null, null);
         var profile = ServerProfile.From(Settings);
         if (!profile.IsSet)
         {
@@ -139,6 +143,9 @@ public sealed partial class ServerPluginPage : Page
         if (keep is LabeledSwitch keepSwitch)
             keepSwitch.Caption = "Keep them";
         ServerSection.Children.Add(SettingRows.Card("\uE8B7", "Files on the server", "Removed once they're here and the SHA-256 matches", keep));
+        ServerSection.Children.Add(SealCard());
+        _keyCard = KeyCard();
+        ServerSection.Children.Add(_keyCard);
         ServerSection.Children.Add(SettingRows.Card("\uEC4A", "Speed limit for bringing files here", "The server's own downloads follow the limit in Settings.", _rows.Control(ServerKeys.TransferLimit)));
 
         var forget = new Button { Content = "Forget…", Style = (Style)Application.Current.Resources["SoftRowPillStyle"], Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, ActualTheme) };
@@ -156,6 +163,118 @@ public sealed partial class ServerPluginPage : Page
         };
         ServerSection.Children.Add(SettingRows.Card("\uE74D", "Forget this server",
             "Removes the login from this PC and goes back to downloading here; optionally removes the agent from the server too.", forget));
+    }
+
+    /// <summary>Whether finished files wait on the server encrypted, for this PC alone.</summary>
+    private Border SealCard()
+    {
+        var toggle = new LabeledSwitch
+        {
+            IsOn = ServerSeal.IsOn(Settings),
+            AccessibleName = ServerKeys.ServerSealKey.Title,
+            IsEnabled = Settings[ServerKeys.ServerSealKey].Source != SettingSource.Environment,
+        };
+        toggle.Toggled += (_, _) =>
+        {
+            if (_rows.Building)
+                return;
+            try
+            {
+                _app.Change(store => toggle.IsOn ? ServerSeal.TurnOn(store, _app.Secrets) : ServerSeal.TurnOff(store));
+                ShowKeyCard(); // there is a key to back up the first time it is turned on
+            }
+            catch (Exception e) when (e is SettingsException or IOException or UnauthorizedAccessException)
+            {
+                Header.ShowProblem("Encryption wasn't changed", e.Message);
+                Build(); // the switch as it is
+            }
+        };
+        return SettingRows.Card("\uE72E", "Encrypt finished files on the server",
+            "Only this PC can open them, so the server's disk shows their names but not what is in them. A file isn't encrypted while it downloads, and needs its size once more " +
+            "in free space at the end. The server never gets the key that opens them.", toggle);
+    }
+
+    /// <summary>The key that opens those files: in a backup or not, and the buttons to save it to one or restore it from one.</summary>
+    private Border KeyCard()
+    {
+        var hasKey = ServerSeal.HasKey(_app.Secrets);
+        var save = new Button { Content = "Save…", Style = (Style)Application.Current.Resources["SoftRowPillStyle"], IsEnabled = hasKey };
+        AutomationProperties.SetName(save, "Save a backup of the key");
+        save.Click += async (_, _) => await Dialogs.GuardAsync(XamlRoot, "The key wasn't saved", SaveKeyAsync);
+        var restore = new Button { Content = "Restore…", Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
+        AutomationProperties.SetName(restore, "Restore the key from a backup");
+        restore.Click += async (_, _) => await Dialogs.GuardAsync(XamlRoot, "The key wasn't restored", RestoreKeyAsync);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        buttons.Children.Add(save);
+        buttons.Children.Add(restore);
+        var words = !hasKey ? "There is no key yet: it is made when you turn encryption on. If another Ferry has encrypted files, restore its key here to open them."
+            : ServerSeal.IsBackedUp(Settings, _app.Secrets) ? "Backed up. Keep that file somewhere other than this PC, and remember its password: nobody can open it without."
+            : "Not backed up. If this PC or your Windows account is lost, the encrypted files still on the server can't be opened.";
+        return SettingRows.Card("\uE8D7", "Key backup", words, buttons);
+    }
+
+    private void ShowKeyCard()
+    {
+        var at = _keyCard is null ? -1 : ServerSection.Children.IndexOf(_keyCard);
+        if (at < 0)
+            return;
+        _keyCard = KeyCard();
+        ServerSection.Children[at] = _keyCard;
+    }
+
+    private async Task SaveKeyAsync()
+    {
+        var password = "";
+        // the password first: the picker makes the file, which would be left there empty
+        if (!await Dialogs.AskPasswordsAsync(XamlRoot, "Save a backup of the key",
+                $"The file opens only with this password, of at least {KeyBackup.ShortestPassword} characters. Whoever has both can open your encrypted files, and if you forget it, the backup is of no use.",
+                ["Password", "The same password again"], "Choose where…", entered =>
+                {
+                    password = entered[0];
+                    return Task.FromResult(password.Length < KeyBackup.ShortestPassword ? $"It needs at least {KeyBackup.ShortestPassword} characters."
+                        : password != entered[1] ? "The two aren't the same." : null);
+                }))
+            return;
+        var picker = new FileSavePicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary, SuggestedFileName = "Ferry server key" };
+        picker.FileTypeChoices.Add("Ferry key backup", [KeyBackup.Suffix]);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, App.Window!.Handle);
+        if (await picker.PickSaveFileAsync() is not { } file)
+            return;
+        var saved = await Task.Run(() => ServerSeal.Backup(_app.Secrets, file.Path, password));
+        _app.Change(store => ServerSeal.SetBackedUp(store, saved));
+        ShowKeyCard();
+    }
+
+    private async Task RestoreKeyAsync()
+    {
+        var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+        picker.FileTypeFilter.Add(KeyBackup.Suffix);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, App.Window!.Handle);
+        if (await picker.PickSingleFileAsync() is not { } file)
+            return;
+        byte[] keys = [];
+        if (!await Dialogs.AskPasswordsAsync(XamlRoot, "Restore the key", $"The password {file.Name} was saved with. A key this PC already has is kept too.", ["Password"], "Restore", async entered =>
+            {
+                try
+                {
+                    keys = await Task.Run(() => ServerSeal.ReadBackup(file.Path, entered[0]));
+                    return null;
+                }
+                catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+                {
+                    return e.Message;
+                }
+            }))
+            return;
+        var isNew = false;
+        _app.Change(store =>
+        {
+            (var settings, isNew) = ServerSeal.Restore(store, _app.Secrets, keys);
+            return settings;
+        });
+        ShowKeyCard();
+        await Dialogs.TellAsync(XamlRoot, isNew ? "The key is restored" : "This PC already has that key",
+            isNew ? "Files encrypted for it open here now. Any that failed in Downloads can be tried again." : "Nothing was changed.");
     }
 
     /// <summary>The server, its state, and the buttons to test it or set it up again.</summary>
@@ -216,7 +335,7 @@ public sealed partial class ServerPluginPage : Page
         {
             check.IsEnabled = false;
             var (tools, problem) = await SshAnswer(again);
-            state.Text = tools?.Display ?? problem ?? "";
+            state.Text = tools is null ? problem ?? "" : $"{tools.Display}\n{Safety()}";
             state.Foreground = ThemeBrushes.Get(tools is null ? ThemeBrushes.Critical : ThemeBrushes.Secondary, ActualTheme);
             check.IsEnabled = true;
         }
@@ -225,6 +344,14 @@ public sealed partial class ServerPluginPage : Page
         var key = Settings.Text(ServerKeys.ServerKey) is { Length: > 0 } file ? $"Logs in with {file}" : "Logs in with the key set up before";
         return SettingRows.Card("\uE8D7", title, $"{key}. To use another client, set {ServerKeys.SshPath.Name} under SSH and the agent.", check);
     }
+
+    private string Safety() => ServerConnection.SafetyOf(Settings, _app.Secrets) switch
+    {
+        QuantumSafety.Safe => "Quantum-safe: Ferry doesn't connect to this server any other way",
+        QuantumSafety.ServerTooOld => "Not quantum-safe: the server's SSH is too old for it (OpenSSH 8.9 or newer can)",
+        QuantumSafety.ClientTooOld => "Not quantum-safe: this OpenSSH client can't; the one that comes with Ferry's installer can",
+        _ => "Whether it is quantum-safe shows once Ferry has connected",
+    };
 
     /// <summary>Whether there is a client, asked once per page: again only when asked to, or for another path. It starts ssh to find out.</summary>
     private Task<(SshTools? Tools, string? Problem)> SshAnswer(bool again)

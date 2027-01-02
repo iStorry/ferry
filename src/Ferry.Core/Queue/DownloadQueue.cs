@@ -174,6 +174,7 @@ public sealed class DownloadQueue : IDownloadQueue
                     Details = requests.GetValueOrDefault(item.Id, RequestDetails.None),
                     FolderChosen = item.FolderChosen,
                     Sha256 = item.Sha256,
+                    Unencrypted = item.Unencrypted,
                 };
                 entry.Limit.BytesPerSecond = Math.Max(0, item.SpeedLimit);
                 added.Add(Append(entry).Snapshot());
@@ -462,6 +463,7 @@ public sealed class DownloadQueue : IDownloadQueue
                 DownloadRetrying => entry.Retried(),
                 DownloadConnectionsReduced reduced => entry.Update(entry.Done, entry.Total, entry.BytesPerSecond, reduced.Left),
                 DownloadRestarted => entry.Update(0, entry.Total, 0, entry.Connections),
+                DownloadUnencrypted when !entry.Unencrypted => entry.CameUnencrypted(),
                 DownloadSkipped skipped => entry.Update(entry.Done, entry.Total, 0, 0, skipped.Path),
                 _ => null,
             };
@@ -491,6 +493,7 @@ public sealed class DownloadQueue : IDownloadQueue
         public RequestDetails Details { get; set; } = RequestDetails.None;
         public bool FolderChosen { get; init; }
         public string? Sha256 { get; set; }
+        public bool Unencrypted { get; set; }
         public QueueState State { get; set; } = QueueState.Waiting;
         public string? Path { get; set; }
         public long Done { get; set; }
@@ -514,7 +517,7 @@ public sealed class DownloadQueue : IDownloadQueue
         public bool IsRunning => Run is not null;
 
         public QueueItem Snapshot() => new(Id, Link, Folder, Name, State, Path, Done, Total, BytesPerSecond, Connections, Retries,
-                                           Limit.BytesPerSecond, Error, FailedAt, _revision, FolderChosen, Sha256);
+                                           Limit.BytesPerSecond, Error, FailedAt, _revision, FolderChosen, Sha256, Unencrypted);
 
         /// <summary>A snapshot after a change, newer than any before it.</summary>
         public QueueItem Next()
@@ -539,6 +542,12 @@ public sealed class DownloadQueue : IDownloadQueue
         public QueueItemUpdated Update(long done, long? total, double speed, int connections, string? path = null)
         {
             (Done, Total, BytesPerSecond, Connections, Path) = (done, total, speed, connections, path ?? Path);
+            return new QueueItemUpdated(Next());
+        }
+
+        public QueueItemUpdated CameUnencrypted()
+        {
+            Unencrypted = true;
             return new QueueItemUpdated(Next());
         }
 

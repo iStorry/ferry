@@ -43,14 +43,16 @@ public enum QueueState
 /// <param name="Revision">counts the item's changes: of two snapshots of one item, the higher is the newer</param>
 /// <param name="FolderChosen">the user chose <paramref name="Folder"/>, so the file isn't sorted by type</param>
 /// <param name="Sha256">what the finished file must hash to; once it is done, what it hashes to, when that is known</param>
+/// <param name="Unencrypted">some of it came, or comes, over a link that isn't encrypted</param>
 public sealed record QueueItem(Guid Id, FileLink Link, string Folder, string? Name, QueueState State, string? Path,
                                long Done, long? Total, double BytesPerSecond, int Connections, int Retries, long SpeedLimit,
-                               string? Error, Stage? FailedAt, long Revision = 0, bool FolderChosen = false, string? Sha256 = null)
+                               string? Error, Stage? FailedAt, long Revision = 0, bool FolderChosen = false, string? Sha256 = null,
+                               bool Unencrypted = false)
 {
     public bool IsActive => State is QueueState.Resolving or QueueState.Downloading or QueueState.Transferring;
 
     /// <summary>What to call the file: its name on disk once known, else the chosen name, else the end of the link.</summary>
-    public string DisplayName => System.IO.Path.GetFileName(Path) is { Length: > 0 } file ? file : Name ?? Link.Label;
+    public string DisplayName => System.IO.Path.GetFileName(Path) is { Length: > 0 } file ? Files.SealedFile.NameOf(file) : Name ?? Link.Label;
 
     /// <summary>At the current speed; null when the size or the speed is unknown.</summary>
     public TimeSpan? TimeLeft => Total is { } total && State is QueueState.Downloading or QueueState.Transferring

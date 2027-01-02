@@ -336,6 +336,11 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
                 };
                 break;
         }
+        if (item.Unencrypted && item.State is not (QueueState.Failed or QueueState.Skipped))
+        {
+            said = $"{said ?? Detail}, not encrypted";
+            Detail = Detail.Length > 0 ? $"{Detail}, over a link that isn't encrypted" : "Over a link that isn't encrypted";
+        }
         // nothing has been heard for a while: this is how it stood then, and a speed from then would be a false one
         if (context.Stale && CanPause)
             said = Detail = Detail.Length > 0 ? $"{Detail}, last known" : "Last known";

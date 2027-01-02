@@ -38,6 +38,9 @@ public static class PartFile
     /// <summary>Where a transport may keep how far it got with <paramref name="part"/>; it goes with the part.</summary>
     public static string ProgressPath(string part) => part + ".progress";
 
+    /// <summary>Where the finished part is encrypted into, before that gets the file's name.</summary>
+    internal static string SealingPath(string target) => PartPath(target) + Files.SealedFile.Suffix;
+
     internal static string StatePath(string target) => target + StateSuffix;
 
     /// <summary>The saved state of <paramref name="target"/>'s download, or null if there is none to continue.</summary>
@@ -85,6 +88,7 @@ public static class PartFile
         else
             File.Delete(PartPath(target));
         File.Delete(ProgressPath(PartPath(target)));
+        File.Delete(SealingPath(target));
         AtomicFile.Delete(StatePath(target));
     }
 

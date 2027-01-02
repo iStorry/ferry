@@ -28,6 +28,8 @@ Paste a link and it downloads over several connections, pausing and resuming whe
   FTP and SFTP work as they are. More is a switch away: torrents, feeds, debrid, video pages through yt-dlp.
 - **Downloads on your own server.** Server Support puts a small agent on a Linux server over SSH. The server downloads,
   also while this PC is off, and Ferry brings the finished files over, checked with SHA-256.
+- **Your server's files.** Look through its folders over SFTP, play a video from there without downloading it, in a smaller
+  quality if the line is slow, or bring any file to this PC, checked with SHA-256.
 - **Plugins people install.** A plugin teaches Ferry a site. It is a package you add from a file or a link, and it runs
   on your server, not on this PC.
 - **Yours to shape.** A speed limit, a schedule, sorting by type, rules for finished files, a PIN on the window. Every
@@ -113,6 +115,15 @@ session, which is then written to `sessions.json` in Ferry's folder.
 
 **Server mode** (Server Support) uploads a small agent, the same downloader, to a Linux server you own over SSH. The
 server downloads, also while this PC is off, and Ferry brings the finished files here, checked with SHA-256.
+
+With **Encrypt finished files** on, what waits on the server is encrypted, and only this PC has the key. The server needs a
+file's size once more in free space while it encrypts it. Save a **Key backup** too, and keep it somewhere else: if this
+PC is lost, it and its password are the only way to open the files still on the server.
+
+**Server files** is there once a server is set up, wherever downloads run. It reads the server's files over SFTP with the
+same login, needs no agent, and changes nothing there. It brings single files, not whole folders, and checks
+each with SHA-256 if the server has `sha256sum` or `shasum`. Playing a video in a smaller quality needs `ffmpeg` on the
+server.
 
 ## What Ferry sends by itself
 

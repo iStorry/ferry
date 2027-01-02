@@ -30,6 +30,8 @@ public sealed class SegmentedDownload(HttpFetcher http, SiteCatalog sites, Downl
     {
         var details = request.Details ?? RequestDetails.None;
         var first = await sites.ResolveAsync(request.Link, details, cancel);
+        if (PlainLinks.IsPlain(first.Url))
+            onEvent(new DownloadUnencrypted());
         var name = request.Name is { } custom ? FileNames.Sanitize(custom) : first.Name;
         var folder = FolderFor(request, name);
         if (options.Place is { } place && !request.FolderChosen && request.Name is null)
@@ -133,9 +135,7 @@ public sealed class SegmentedDownload(HttpFetcher http, SiteCatalog sites, Downl
         {
             done = await StreamAsync(job, probe, cancel);
         }
-        var final = target.Complete();
-        onEvent(new DownloadFinished(final, done.Bytes));
-        return new DownloadResult(final, Skipped: false, done.Sha256);
+        return await CompleteAsync(job, done.Bytes, done.Sha256, ending: null, cancel);
     }
 
     /// <summary>A file the site's own transport brings over, in the same part as any other, so it continues and is named the same way.</summary>
@@ -169,9 +169,24 @@ public sealed class SegmentedDownload(HttpFetcher http, SiteCatalog sites, Downl
         {
             await reporter.DisposeAsync();
         }
-        var final = target.Complete(ending);
-        onEvent(new DownloadFinished(final, done.Value));
-        return new DownloadResult(final, Skipped: false);
+        return await CompleteAsync(job, done.Value, sha256: null, ending, cancel);
+    }
+
+    /// <summary>The whole part as the file, encrypted first when it is to be (<see cref="DownloadOptions.SealFor"/>). Stopped while it is, the part is still there, whole.</summary>
+    private async Task<DownloadResult> CompleteAsync(Job job, long bytes, string? sha256, string? ending, CancellationToken cancel)
+    {
+        var part = PartFile.PartPath(job.Target.Path);
+        var isSealed = options.SealFor is not null && !Directory.Exists(part);
+        if (isSealed)
+        {
+            var read = await SealedFile.SealAsync(part, PartFile.SealingPath(job.Target.Path), options.SealFor!, cancel);
+            if (sha256 is not null && sha256 != read)
+                throw new StageException(Stage.Verify, "The file on the disk isn't what was downloaded: the disk may be failing.");
+            sha256 = read;
+        }
+        var final = job.Target.Complete(ending, isSealed);
+        job.OnEvent(new DownloadFinished(final, bytes));
+        return new DownloadResult(final, Skipped: false, sha256);
     }
 
     /// <summary>
@@ -351,7 +366,7 @@ public sealed class SegmentedDownload(HttpFetcher http, SiteCatalog sites, Downl
         request.Headers.UserAgent.ParseAdd(file.UserAgent);
         request.Headers.Referrer = file.Referer;
         // a login is for the link's own site, not a CDN a site's link resolved to
-        if (HttpFetcher.IsSameSite(file.Url, file.Link.Original))
+        if (HttpFetcher.IsLoginFor(file.Url, file.Link.Original))
             signed.Details.ApplyTo(request);
         if (file.Cookie is { } cookie)
             request.Headers.TryAddWithoutValidation(RequestDetails.CookieHeader, cookie);

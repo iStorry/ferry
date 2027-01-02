@@ -17,21 +17,24 @@ public static class LinkProbe
 
     /// <summary>The file at <paramref name="url"/>, whatever it is, a web page included.</summary>
     public static Task<ResolvedFile> ResolveAsync(HttpFetcher http, string userAgent, FileLink file, Uri url, RequestDetails details, CancellationToken cancel) =>
-        Retry.RunAsync(Stage.Resolve, AskRetry, async tryCancel =>
+        Retry.RunAsync(Stage.Resolve, AskRetry, tryCancel => ResolveOnceAsync(http, userAgent, file, url, details, tryCancel), cancel);
+
+    /// <summary><see cref="ResolveAsync"/> without trying again.</summary>
+    public static async Task<ResolvedFile> ResolveOnceAsync(HttpFetcher http, string userAgent, FileLink file, Uri url, RequestDetails details, CancellationToken cancel)
+    {
+        try
         {
-            try
-            {
-                using var response = await AskAsync(http, userAgent, file, url, details, tryCancel);
-                return Read(response, file, url, userAgent);
-            }
-            catch (StageException e) when (e.Status == HttpStatusCode.RequestedRangeNotSatisfiable)
-            {
-                // no first byte to give: the whole of it says its name, and its length if there is one
-                using var response = await AskAsync(http, userAgent, file, url, details, tryCancel, firstByteOnly: false);
-                var found = Read(response, file, url, userAgent);
-                return found.Size is null && await IsEmptyAsync(response, tryCancel) ? found with { Size = 0 } : found;
-            }
-        }, cancel);
+            using var response = await AskAsync(http, userAgent, file, url, details, cancel);
+            return Read(response, file, url, userAgent);
+        }
+        catch (StageException e) when (e.Status == HttpStatusCode.RequestedRangeNotSatisfiable)
+        {
+            // no first byte to give: the whole of it says its name, and its length if there is one
+            using var response = await AskAsync(http, userAgent, file, url, details, cancel, firstByteOnly: false);
+            var found = Read(response, file, url, userAgent);
+            return found.Size is null && await IsEmptyAsync(response, cancel) ? found with { Size = 0 } : found;
+        }
+    }
 
     /// <summary>The file at <paramref name="url"/>, where a web page can't be it.</summary>
     /// <param name="ifWebPage">what it means, for the user, when a web page answers</param>
@@ -51,7 +54,7 @@ public static class LinkProbe
         request.Headers.UserAgent.ParseAdd(userAgent);
         if (firstByteOnly)
             request.Headers.Range = new RangeHeaderValue(0, 0);
-        if (HttpFetcher.IsSameSite(url, file.Original))
+        if (HttpFetcher.IsLoginFor(url, file.Original))
             details.ApplyTo(request);
         return await http.SendAsync(request, Stage.Resolve, cancel, asFile: true);
     }

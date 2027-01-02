@@ -24,10 +24,11 @@ public interface IRemoteFiles
 /// <param name="Slug">the file link's slug, which identifies its unfinished transfer</param>
 /// <param name="Path">where it is on the server; its name is the name it gets here</param>
 /// <param name="Sha256">of the whole file, computed on the server, in hex</param>
-public sealed record RemoteFile(Guid Item, string Slug, string Path, long Size, string Sha256)
+/// <param name="Seal">the head of the encrypted file it is on the server, when it is one; <paramref name="Size"/> and <paramref name="Sha256"/> are what it was</param>
+public sealed record RemoteFile(Guid Item, string Slug, string Path, long Size, string Sha256, byte[]? Seal = null)
 {
     /// <summary>The file's name on the server, already safe on every OS (so it has neither kind of slash in it).</summary>
-    public string Name => Path[(Path.LastIndexOfAny(['/', '\\']) + 1)..];
+    public string Name => Seal is null ? Path[(Path.LastIndexOfAny(['/', '\\']) + 1)..] : SealedFile.NameOf(Path[(Path.LastIndexOfAny(['/', '\\']) + 1)..]);
 }
 
 /// <param name="Retry">how often a dropped transfer is tried again, counted afresh whenever it made progress</param>

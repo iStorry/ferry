@@ -16,6 +16,9 @@ public sealed record OpenSshPaths(string Folder)
     /// <summary>Ferry's own known_hosts: the one key the user confirmed.</summary>
     public string KnownHosts => Path.Combine(Folder, "known_hosts");
 
+    /// <summary>Whether the server with that key agrees on a connection's keys in a quantum-safe way (<see cref="Server.KeyExchange"/>).</summary>
+    public string KeyExchange => Path.Combine(Folder, "key_exchange");
+
     /// <summary>The key Ferry makes at setup when the user logs in with a password.</summary>
     public string OwnKey => Path.Combine(Folder, "ferry_ed25519");
 
