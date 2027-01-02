@@ -120,7 +120,7 @@ public sealed partial class PluginsPage : Page
     {
         var builtIns = PluginCatalog.BuiltIns;
         var off = builtIns.Count(plugin => !plugin.IsOn(_app.Settings));
-        return OpensPage(PluginCatalog.BuiltIn, off > 0 ? $"{off} of {builtIns.Count} turned off" : $"Always on: {string.Join(", ", builtIns.Select(plugin => plugin.Name))}",
+        return OpensPage(PluginCatalog.BuiltInGlyph, PluginCatalog.BuiltIn, off > 0 ? $"{off} of {builtIns.Count} turned off" : $"Always on: {string.Join(", ", builtIns.Select(plugin => plugin.Name))}",
             off > 0 ? ThemeBrushes.Caution : ThemeBrushes.Secondary);
     }
 
@@ -139,12 +139,12 @@ public sealed partial class PluginsPage : Page
         var on = PluginCatalog.IsOn(card, _app.Settings);
         var locked = _app.Settings[EnabledKey(card)].Source == SettingSource.Environment;
         var (status, tone) = Status(card, on, locked);
-        var opens = OpensPage(card.Name, status ?? card.What, tone);
+        var opens = OpensPage(card.Glyph, card.Name, status ?? card.What, tone);
         // room for the switch, which lies over it
-        opens.Padding = new Thickness(23, 13, 104, 13);
+        opens.Padding = new Thickness(15, 11, 104, 11);
         if (on)
             opens.Background = ThemeBrushes.Get(ThemeBrushes.Wash, ActualTheme);
-        var toggle = new LabeledSwitch { IsOn = on, IsEnabled = !locked, AccessibleName = card.Name, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 20, 0) };
+        var toggle = new LabeledSwitch { IsOn = on, IsEnabled = !locked, AccessibleName = card.Name, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 16, 0) };
         toggle.Toggled += async (_, _) =>
         {
             if (_building)
@@ -157,10 +157,10 @@ public sealed partial class PluginsPage : Page
     }
 
     /// <summary>A tile's card, which opens the plugin's page.</summary>
-    private Button OpensPage(string name, string says, string tone)
+    private Button OpensPage(string glyph, string name, string says, string tone)
     {
-        var words = new StackPanel();
-        words.Children.Add(new TextBlock { Text = name, Style = (Style)Application.Current.Resources["CardTitleStyle"], FontSize = 16, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap });
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        words.Children.Add(new TextBlock { Text = name, Style = (Style)Application.Current.Resources["CardTitleStyle"], TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap });
         words.Children.Add(new TextBlock
         {
             Text = says,
@@ -169,7 +169,7 @@ public sealed partial class PluginsPage : Page
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap,
         });
-        var button = new Button { Content = words, Style = (Style)Application.Current.Resources["CardButtonStyle"], MinHeight = 76, VerticalAlignment = VerticalAlignment.Stretch };
+        var button = new Button { Content = SettingRows.Beside(new IconTile { Glyph = glyph }, words), Style = (Style)Application.Current.Resources["CardButtonStyle"], Padding = new Thickness(15, 11, 15, 11), MinHeight = 72, VerticalAlignment = VerticalAlignment.Stretch };
         ToolTipService.SetToolTip(button, says);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{name}, {says}");
         button.Click += (_, _) => Open(name);

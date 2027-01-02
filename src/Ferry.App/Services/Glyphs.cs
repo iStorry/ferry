@@ -2,7 +2,7 @@ using Ferry.Core.Files;
 
 namespace Ferry.App.Services;
 
-/// <summary>The Segoe Fluent icons rows share: a file's kind.</summary>
+/// <summary>The Segoe Fluent icons more than one place has: a file's kind, a machine, what is done to a download.</summary>
 public static class Glyphs
 {
     public const string Server = "\uE839";
@@ -18,6 +18,10 @@ public static class Glyphs
     public const string Document = "\uE8A5";
     public const string Program = "\uE74C";
     public const string OtherFile = "\uE7C3";
+
+    public const string Pause = "\uE769";
+    public const string Resume = "\uE768";
+    public const string Retry = "\uE72C";
 
     /// <summary>Where downloads run.</summary>
     public static string For(DownloadPlace place) => place switch

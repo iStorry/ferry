@@ -39,6 +39,7 @@ public sealed partial class BuiltInPage : Page
         var builtIns = PluginCatalog.BuiltIns;
         var off = builtIns.Count(plugin => !plugin.IsOn(_app.Settings));
         Header.Title = PluginCatalog.BuiltIn;
+        Header.Glyph = PluginCatalog.BuiltInGlyph;
         Header.What = "Links Ferry reads by itself. There is nothing to turn on or set up.";
         Header.ShowOn(true);
         Header.Facts.Children.Clear();
@@ -68,9 +69,9 @@ public sealed partial class BuiltInPage : Page
         var on = plugin.IsOn(_app.Settings);
         var locked = _app.Settings[plugin.Enabled].Source == SettingSource.Environment;
         if (on)
-            return SettingRows.Card(plugin.Name, plugin.Enabled.Help);
+            return SettingRows.Card(plugin.About.Glyph, plugin.Name, plugin.Enabled.Help);
         if (locked)
-            return SettingRows.Card(plugin.Name, $"{plugin.Enabled.Help} Turned off by {plugin.Enabled.Name} in the environment, so it can't be changed here.", Pill.Make("Off", ActualTheme));
+            return SettingRows.Card(plugin.About.Glyph, plugin.Name, $"{plugin.Enabled.Help} Turned off by {plugin.Enabled.Name} in the environment, so it can't be changed here.", Pill.Make("Off", ActualTheme));
         var turnOn = new Button { Content = "Turn on" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(turnOn, $"Turn on {plugin.Name}");
         turnOn.Click += async (_, _) =>
@@ -78,7 +79,7 @@ public sealed partial class BuiltInPage : Page
             await PluginSwitch.SaveAsync(XamlRoot, _app, plugin.Enabled, plugin.Name, on: true);
             Build();
         };
-        return SettingRows.Card(plugin.Name, $"{plugin.Enabled.Help} Turned off in your settings.", turnOn);
+        return SettingRows.Card(plugin.About.Glyph, plugin.Name, $"{plugin.Enabled.Help} Turned off in your settings.", turnOn);
     }
 
     /// <summary>What to expect of one of them, after its name.</summary>

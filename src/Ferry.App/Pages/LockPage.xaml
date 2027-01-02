@@ -3,10 +3,13 @@
     x:Class="Ferry.App.Pages.LockPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:pages="using:Ferry.App.Pages"
+    xmlns:services="using:Ferry.App.Services"
     IsTabStop="True">
     <!-- four dots and a keypad, over water that rises with each digit; the number keys type too -->
     <Page.Resources>
         <Style x:Key="PinKeyStyle" TargetType="Button">
+            <Setter Property="services:Motion.Presses" Value="True" />
             <Setter Property="Width" Value="88" />
             <Setter Property="Height" Value="88" />
             <Setter Property="FontSize" Value="32" />
@@ -22,6 +25,9 @@
                     <ControlTemplate TargetType="Button">
                         <Grid x:Name="RootGrid" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
+                            <Grid.BackgroundTransition>
+                                <BrushTransition Duration="0:0:0.12" />
+                            </Grid.BackgroundTransition>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal" />
@@ -64,13 +70,7 @@
     </Page.Resources>
 
     <Grid Background="{ThemeResource FerryGroundBrush}">
-        <Grid IsHitTestVisible="False">
-            <Grid.RowDefinitions>
-                <RowDefinition x:Name="Above" Height="*" />
-                <RowDefinition x:Name="Water" Height="0*" />
-            </Grid.RowDefinitions>
-            <Rectangle Grid.Row="1" Fill="{ThemeResource FerryWashBrush}" />
-        </Grid>
+        <pages:Water x:Name="Water" />
         <!-- smaller in a low window, so that no key is out of it -->
         <Viewbox StretchDirection="DownOnly" VerticalAlignment="Center" Margin="16,8,16,24">
             <StackPanel HorizontalAlignment="Center" Spacing="24" Width="380">

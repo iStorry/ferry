@@ -203,15 +203,14 @@ public sealed partial class AlbumGroupViewModel(string name, bool isStopped) : S
     /// <summary>Its files here are paused, so the head offers to carry on rather than to pause.</summary>
     public bool IsStopped { get; } = isStopped;
     public string ActionText => IsStopped ? "Resume the album" : "Pause the album";
-    public string ActionGlyph => IsStopped ? "\uE768" : "\uE769";
+    public string ActionGlyph => IsStopped ? Glyphs.Resume : Glyphs.Pause;
 
     /// <summary>Its files in this section.</summary>
     public IReadOnlyList<ItemViewModel> Rows { get; set; } = [];
 
     public string Line { get; private set => Set(ref field, value); } = "";
     public string Percent { get; private set => Set(ref field, value); } = "0%";
-    public GridLength FillWidth { get; private set => Set(ref field, value); } = new(0, GridUnitType.Star);
-    public GridLength RestWidth { get; private set => Set(ref field, value); } = new(100, GridUnitType.Star);
+    public double Share { get; private set => Set(ref field, value); }
     public Brush? FillBrush { get; private set => Set(ref field, value); }
     public Brush? Background { get; private set => Set(ref field, value); }
 
@@ -233,7 +232,7 @@ public sealed partial class AlbumGroupViewModel(string name, bool isStopped) : S
         var progress = total > 0 ? Math.Min(100, got * 100.0 / total) : 0;
         Line = $"{(IsStopped ? "Paused, " : "")}{done} of {count} {(count == 1 ? "file" : "files")}{(speed > 0 ? $" at {Units.Speed(speed)}" : "")}";
         Percent = $"{Math.Floor(progress):0}%";
-        (FillWidth, RestWidth) = (new GridLength(progress, GridUnitType.Star), new GridLength(100 - progress, GridUnitType.Star));
+        Share = progress / 100;
         FillBrush = ThemeBrushes.Get(IsStopped ? ThemeBrushes.HoldWash : ThemeBrushes.Wash, theme);
         Background = ThemeBrushes.Get(ThemeBrushes.Card, theme);
     }

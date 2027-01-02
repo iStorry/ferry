@@ -22,7 +22,7 @@ public sealed partial class MainWindow
     // the same, with the Browser and its tabs among them
     private const double GoingHeightWithTabs = 760;
     // the sidebar's big line, as a speed and as words
-    private const double SpeedSize = 60;
+    private const double SpeedSize = 56;
     private const double SaidSize = 40;
 
     private readonly DriveRoom _room = new();
@@ -114,12 +114,11 @@ public sealed partial class MainWindow
             place.Padding = new Thickness(compact ? 10 : 12, 0, compact ? 10 : 12, 0);
             if (place.Content is not Grid row)
                 continue;
-            foreach (var part in row.Children.OfType<FrameworkElement>().Where(part => Grid.GetColumn(part) < 2))
-                part.Visibility = compact == (Grid.GetColumn(part) == 0) ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var word in row.Children.OfType<FrameworkElement>().Where(part => Grid.GetColumn(part) == 1))
+                word.Visibility = Wide(true);
         }
         PluginsCount.Visibility = Wide(true);
-        WhereCard.Padding = compact ? new Thickness(0, 12, 0, 12) : new Thickness(12, 8, 12, 8);
-        WhereIcon.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        WhereCard.Padding = compact ? new Thickness(10, 12, 10, 12) : new Thickness(12, 8, 12, 8);
         WhereLines.Visibility = Wide(true);
         UpdateProgress();
         UpdateWatchBadge();
@@ -167,15 +166,16 @@ public sealed partial class MainWindow
             return;
         if (_app.Queue.Status == ModeStatus.Offline)
         {
-            (GoingFigure.FontSize, GoingFigure.Text, GoingWords.Text) = (SaidSize, "No word", $"from {_app.Queue.WhereDisplay}, which keeps downloading");
+            (GoingFigure.FontSize, GoingFigure.Text, GoingUnit.Text, GoingWords.Text) = (SaidSize, "No word", "", $"From {_app.Queue.WhereDisplay}, which keeps downloading");
             GoingButton.IsEnabled = false;
             return;
         }
         var headline = QueueHeadline.Of(_app, _app.Queue.Queue?.Items ?? []);
-        var (figure, isSpeed, words) = headline.Say();
-        (GoingFigure.FontSize, GoingFigure.Text, GoingWords.Text) = (isSpeed ? SpeedSize : SaidSize, figure, words);
+        var (figure, unit, words) = headline.Say();
+        (GoingFigure.FontSize, GoingFigure.Text, GoingUnit.Text, GoingWords.Text) = (unit.Length > 0 ? SpeedSize : SaidSize, figure, unit, words);
         ToolTipService.SetToolTip(GoingWords, headline.Note.Length > 0 ? headline.Note : null);
         GoingButton.Content = headline.CanResume ? "Resume all" : "Pause all";
+        ButtonIcon.SetGlyph(GoingButton, headline.CanResume ? Glyphs.Resume : Glyphs.Pause);
         GoingButton.IsEnabled = headline.CanPause || headline.CanResume;
     }
 
@@ -199,7 +199,7 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// The sidebar's foot: where downloads happen, how that is, and the room left there, with a dot in the colour of how it is or a
-    /// spinner while that is changing. In a narrow window an icon says where.
+    /// spinner while that is changing. In a narrow window only its icon is left.
     /// </summary>
     private void UpdateModeLine()
     {
@@ -217,10 +217,10 @@ public sealed partial class MainWindow
         ModeTitle.Text = title;
         ModeDetail.Text = detail;
         ModeIcon.Glyph = Glyphs.For(queue.Where);
-        ModeDot.Fill = IconDot.Fill = ThemeBrushes.Get(tone, Root.ActualTheme);
-        ModeDot.Visibility = IconDot.Visibility = !busy && tone != ThemeBrushes.Tertiary ? Visibility.Visible : Visibility.Collapsed;
-        ModeSpinner.Visibility = IconSpinner.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        ModeSpinner.IsActive = IconSpinner.IsActive = busy;
+        ModeDot.Fill = ThemeBrushes.Get(tone, Root.ActualTheme);
+        ModeDot.Visibility = !busy && tone != ThemeBrushes.Tertiary ? Visibility.Visible : Visibility.Collapsed;
+        ModeSpinner.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        ModeSpinner.IsActive = busy;
         ModeIcon.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
         ToolTipService.SetToolTip(WhereCard, WhereTip(queue, title, detail));
         // in a narrow window the detail is hidden: a screen reader still hears it

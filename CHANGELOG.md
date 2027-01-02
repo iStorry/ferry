@@ -5,12 +5,14 @@
 The Browser has tabs and sessions. Ferry can start with Windows, keeps the PC awake while it downloads, and lets you
 choose what is downloaded next. Every page and window has a new, simpler look.
 
-- Everything is on plain cards on one ground, with large type for what matters and no lines or icons where words do. A
-  card that fills up shows how much: a file as far as it has come, a number in Settings as far as it goes, a step of the
-  server's setup, a video as far as it has played.
+- Everything is on plain cards on one ground, with large type for what matters and an icon at the start of each row. A
+  card that fills up shows how much: a file as far as it has come, a step of the server's setup, a video as far as it
+  has played.
+- Buttons, boxes and spacing are on one scale on every page. Progress glides, a button gives way as it is pressed, and
+  what is chosen fades in; none of it moves with Windows' animation effects off.
 - How fast and how much is left is in large type at the top of the sidebar, with Pause all or Resume all under it, on
   every page; in a small window it is at the top of Downloads. The tabs over the list of downloads, the graph of the
-  last minute, the free space bar and the file type icons are gone.
+  last minute and the free space bar are gone.
 - Plugins are on tiles with their switch, and a plugin opens in place of the list. Finding a setting lists the matches
   on the page, and numbers have a button for less and for more.
 - The window that plays videos and shows pictures has its controls under the picture, and over it only in full screen.

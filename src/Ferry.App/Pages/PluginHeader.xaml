@@ -8,12 +8,7 @@
     <!-- the top of every plugin's page: the way back, what went wrong, and a card with its name and switch, filled when it is on -->
     <StackPanel Spacing="8">
         <!-- its text on the page's edge: the button's own padding hangs outside it -->
-        <Button x:Name="BackButton" Click="OnBack" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,0" AutomationProperties.Name="Back to Plugins">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <FontIcon Glyph="&#xE76B;" FontSize="13" />
-                <TextBlock Text="Plugins" />
-            </StackPanel>
-        </Button>
+        <Button x:Name="BackButton" Click="OnBack" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,0" AutomationProperties.Name="Back to Plugins" Content="Plugins" services:ButtonIcon.Glyph="&#xE72B;" />
         <InfoBar x:Name="Problem" Visibility="{x:Bind Problem.IsOpen, Mode=OneWay}" IsClosable="True" IsOpen="False" Severity="Error" />
         <Border Style="{StaticResource CardStyle}" CornerRadius="32" Padding="0">
             <Grid>
@@ -23,7 +18,8 @@
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock x:Name="Heading" Style="{StaticResource FigureStyle}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="Heading" Style="{StaticResource FigureStyle}" TextWrapping="Wrap" Margin="0,0,56,0" />
+                    <FontIcon x:Name="Mark" FontSize="32" Margin="0,8,12,0" HorizontalAlignment="Right" VerticalAlignment="Top" />
                     <services:CardRow Grid.Row="1">
                         <StackPanel Spacing="10" VerticalAlignment="Bottom">
                             <TextBlock x:Name="Summary" FontSize="16" LineHeight="24" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" />

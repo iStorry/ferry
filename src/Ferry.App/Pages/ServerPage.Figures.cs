@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
-using Windows.UI.ViewManagement;
 
 namespace Ferry.App.Pages;
 
@@ -16,7 +15,6 @@ public sealed partial class ServerPage
     {
         private const double Size = 20;
         private const double NarrowSize = 15;
-        private static readonly UISettings Motion = new(); // Windows' "animation effects" setting
 
         private bool _flowing;
 
@@ -29,7 +27,7 @@ public sealed partial class ServerPage
             _flowing = moving;
             // in lengths of the line's thickness: dashes of 4 with gaps of 6
             line.StrokeDashArray = moving ? new DoubleCollection { 2, 3 } : new DoubleCollection();
-            if (moving && Motion.AnimationsEnabled)
+            if (moving && Motion.IsOn)
                 flow.Begin();
             else
                 flow.Stop();
@@ -66,7 +64,7 @@ public sealed partial class ServerPage
         public Gauge(string title, ResourceDictionary resources)
         {
             _value = new TextBlock { Text = "…", Style = (Style)resources["GaugeFigureStyle"] };
-            var words = new StackPanel { Padding = new Thickness(19, 11, 15, 13) };
+            var words = new StackPanel { Padding = new Thickness(19, 13, 15, 15) };
             words.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.Resources["CaptionMutedStyle"] });
             words.Children.Add(_value);
             words.Children.Add(_detail);

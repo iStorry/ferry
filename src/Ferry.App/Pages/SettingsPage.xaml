@@ -15,9 +15,9 @@
                 </Grid.ColumnDefinitions>
                 <TextBox x:Name="FindBox" Style="{StaticResource FindBoxStyle}" PlaceholderText="Find a setting" TextChanged="OnFindChanged" AutomationProperties.Name="Find a setting" />
                 <FontIcon Style="{StaticResource FindGlyphStyle}" />
-                <Button Grid.Column="1" Style="{StaticResource PillButtonStyle}" VerticalAlignment="Center" Click="OnOpenAbout" Content="About Ferry" />
+                <Button Grid.Column="1" Style="{StaticResource PillButtonStyle}" VerticalAlignment="Center" Click="OnOpenAbout" Content="About Ferry" services:ButtonIcon.Glyph="&#xE946;" />
             </Grid>
-            <services:WrapRow x:Name="Sections" Spacing="4" Margin="0,12,0,12" AutomationProperties.Name="Settings sections">
+            <services:WrapRow x:Name="Sections" Spacing="4" Margin="0,12,0,16" AutomationProperties.Name="Settings sections">
                 <RadioButton Tag="Downloads" GroupName="SettingsSections" Click="OnSection" Style="{StaticResource SegmentItemStyle}" Content="Downloads" />
                 <RadioButton Tag="Schedule" GroupName="SettingsSections" Click="OnSection" Style="{StaticResource SegmentItemStyle}" Content="Schedule" />
                 <RadioButton Tag="Adding" GroupName="SettingsSections" Click="OnSection" Style="{StaticResource SegmentItemStyle}" Content="Adding links" />

@@ -24,14 +24,14 @@ public sealed class QueueHeadline
         var schedule = app.Settings.Schedule;
         var held = app.Queue.Where != DownloadPlace.RemoteQueue && schedule is { } hours && !hours.IsOpen(TimeOnly.FromDateTime(DateTime.Now)) ? schedule : null;
         var moving = Has(QueueState.Resolving) || Has(QueueState.Downloading) || Has(QueueState.Transferring);
-        var until = held is not null && !OnServer && Has(QueueState.Waiting) ? $"until {held.Start:HH:mm}, " : "";
+        var until = held is not null && !OnServer && Has(QueueState.Waiting) ? $"Until {held.Start:HH:mm}, " : "";
         _said = moving || Has(QueueState.OnServer) ? null
             : Has(QueueState.Waiting) ? "Waiting"
             : Has(QueueState.Paused) || Has(QueueState.Cancelled) ? "Paused"
             : Has(QueueState.Failed) ? "Needs you"
             : items.Count > 0 ? "All done"
             : "Quiet";
-        Rest = items.Count > 0 ? until + RestOf(items, states) : "nothing to carry";
+        Rest = items.Count > 0 ? until + RestOf(items, states) : "Nothing to carry";
         Note = OnServer && CanPause && held is not null ? $"The server keeps downloading. Files come here from {held.Start:HH:mm}." : "";
     }
 
@@ -50,16 +50,16 @@ public sealed class QueueHeadline
 
     public static QueueHeadline Of(AppServices app, IReadOnlyList<QueueItem> items) => new(app, items);
 
-    /// <summary>The big line, whether it is a speed, and what follows it: as it is this second.</summary>
-    public (string Figure, bool IsSpeed, string Words) Say()
+    /// <summary>The big line, its unit when it is a speed, and what goes under it: as it is this second.</summary>
+    public (string Figure, string Unit, string Words) Say()
     {
         if (_said is not null)
-            return (_said, false, Rest);
+            return (_said, "", Rest);
         var (figure, unit) = QueueSpeed.Parts(_app.Speed.Downloading.Samples.LastOrDefault());
         // server mode: the speed coming here, beside the speed on the server
-        var where = OnServer ? $" on the server, {Units.Speed(_app.Speed.ComingOver.Samples.LastOrDefault())} coming here"
-            : _app.Queue.Where == DownloadPlace.RemoteQueue ? $" on {_app.Queue.WhereDisplay}" : "";
-        return (figure, true, $"{unit}{where}, {Rest}");
+        var where = OnServer ? $"On the server, {Units.Speed(_app.Speed.ComingOver.Samples.LastOrDefault())} coming here, "
+            : _app.Queue.Where == DownloadPlace.RemoteQueue ? $"On {_app.Queue.WhereDisplay}, " : "";
+        return (figure, $" {unit}", where + Rest);
     }
 
     private static string RestOf(IReadOnlyList<QueueItem> items, Dictionary<QueueState, int> states)
@@ -76,6 +76,6 @@ public sealed class QueueHeadline
         if (remaining <= 0)
             return $"{active.Count} of {items.Count} downloading";
         var speed = active.Sum(item => double.IsFinite(item.BytesPerSecond) ? item.BytesPerSecond : 0);
-        return Units.TimeLeft(remaining, speed) is { } left ? $"{Units.Size(remaining)} to go, about {Units.Time(left)} left" : $"{Units.Size(remaining)} to go";
+        return Units.TimeLeft(remaining, speed) is { } left ? $"{Units.Size(remaining)} to go, {Units.Time(left)} left" : $"{Units.Size(remaining)} to go";
     }
 }

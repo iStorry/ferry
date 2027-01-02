@@ -285,6 +285,7 @@ public sealed partial class LibraryPage : Page
         if (says is not null)
             end.Children.Add(new TextBlock { Text = says, Style = (Style)resources["SubheadingStyle"], VerticalAlignment = VerticalAlignment.Center });
         var show = new Button { Content = "Show", Style = (Style)resources["PillButtonStyle"] };
+        ButtonIcon.SetGlyph(show, "\uE838");
         show.Click += (_, _) => Show(game.Path, game.IsFolder);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(show, $"Show {game.Name} in Explorer");
         end.Children.Add(show);
@@ -297,7 +298,7 @@ public sealed partial class LibraryPage : Page
             facts.Add("outdated");
         else if (state == TitleState.UpToDate)
             facts.Add("up to date");
-        var card = SettingRows.Card(game.Name, string.Join(", ", facts), end);
+        var card = SettingRows.Card(game.IsFolder ? "\uE8B7" : Glyphs.Archive, game.Name, string.Join(", ", facts), end);
         ToolTipService.SetToolTip(card, game.Path);
         if (state == TitleState.Outdated)
             card.Background = ThemeBrushes.Get(ThemeBrushes.HoldWash, ActualTheme);

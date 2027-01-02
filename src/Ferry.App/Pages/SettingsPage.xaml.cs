@@ -27,6 +27,20 @@ public sealed partial class SettingsPage : Page
     private const string ModeNotSaved = "The choice wasn't saved";
     private const double DayHours = 24;
 
+    // as wide as this, the sections fit a line with their icons
+    private const double IconsWidth = 940;
+
+    private static readonly Dictionary<string, string> SectionIcons = new()
+    {
+        [Downloads] = "\uE896",
+        [Schedule] = "\uE787",
+        [Adding] = "\uE71B",
+        [Appearance] = "\uE790",
+        [Behaviour] = "\uE9E9",
+        [Lock] = "\uE72E",
+        [Advanced] = "\uE90F",
+    };
+
     private static readonly SettingKey[] FastKeys = [SettingKey.FilesAtOnce, SettingKey.DownloadProfile, SettingKey.DownloadThreads, SettingKey.SpeedLimit];
     private static readonly SettingKey[] LandKeys = [SettingKey.SortByType, SettingKey.OnExisting];
     private static readonly SettingKey[] ScheduleKeys = [SettingKey.ScheduleOn, SettingKey.ScheduleStart, SettingKey.ScheduleStop];
@@ -174,7 +188,7 @@ public sealed partial class SettingsPage : Page
             Section.Children.Add(Row(key));
     }
 
-    private Border Row(SettingKey key) => SettingRows.Card(key.Title, Describe(key), key == SettingKey.Accent ? AccentSwatches() : _rows.Control(key));
+    private Border Row(SettingKey key) => SettingRows.Card(SettingRows.IconOf(key), key.Title, Describe(key), key == SettingKey.Accent ? AccentSwatches() : _rows.Control(key));
 
     private void ShowDay()
     {
@@ -225,7 +239,7 @@ public sealed partial class SettingsPage : Page
             Grid.SetColumn(label, at);
             hours.Children.Add(label);
         }
-        var words = new StackPanel { Padding = new Thickness(23, 15, 23, 13), Spacing = 8 };
+        var words = new StackPanel { Padding = new Thickness(23, 15, 23, 11), Spacing = 8 };
         words.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
@@ -260,11 +274,11 @@ public sealed partial class SettingsPage : Page
                 // its own, not the button's: pointed at, a button draws its background in the theme's colours
                 Content = new Ellipse
                 {
-                    Width = 28,
-                    Height = 28,
+                    Width = 24,
+                    Height = 24,
                     Fill = new SolidColorBrush(Accent.ColorOf(name, dark)),
                     Stroke = ThemeBrushes.Get(ThemeBrushes.Primary, ActualTheme),
-                    StrokeThickness = chosen ? 3 : 0,
+                    StrokeThickness = chosen ? 2 : 0,
                 },
             };
             var label = name == Accent.AsWindows ? "As Windows" : name;
@@ -286,13 +300,13 @@ public sealed partial class SettingsPage : Page
         var server = Settings.Mode == DownloadMode.Server;
         if (Settings.ServerSupportIsOn && ServerProfile.From(Settings) is { IsSet: true } profile)
         {
-            Section.Children.Add(SettingRows.Card("Downloads happen on",
+            Section.Children.Add(SettingRows.Card(Glyphs.For(_app.Queue.Where), "Downloads happen on",
                 server ? $"{profile.Display} downloads, also while this PC is off; finished files come here" : "This PC. Your server could, and keep going while this PC is off",
                 SettingRows.ModeChoice(server, Settings[ServerKeys.Mode].Source == SettingSource.Environment, OnModeChosen)));
         }
         var change = _rows.Control(SettingKey.DownloadDir);
         change.Style = (Style)Application.Current.Resources["PillButtonStyle"];
-        var folder = SettingRows.Card("Save to", Settings.DownloadFolder, change);
+        var folder = SettingRows.Card(SettingRows.IconOf(SettingKey.DownloadDir), "Save to", Settings.DownloadFolder, change);
         ToolTipService.SetToolTip(folder, Settings.DownloadFolder);
         Section.Children.Add(folder);
     }
@@ -342,6 +356,7 @@ public sealed partial class SettingsPage : Page
             return;
         _section = section;
         Problem.IsOpen = false;
+        Motion.Arrive(Section);
         if (FindBox.Text.Length > 0)
             FindBox.Text = ""; // builds the section (OnFindChanged)
         else
@@ -352,5 +367,11 @@ public sealed partial class SettingsPage : Page
 
     private void OnFindChanged(object sender, TextChangedEventArgs e) => Build();
 
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => PageLayout.Padding = PageEdges.For(e.NewSize.Width);
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        PageLayout.Padding = PageEdges.For(e.NewSize.Width);
+        // where the sections don't fit a line with their icons, they have only their names
+        foreach (var section in Sections.Children.OfType<RadioButton>())
+            ButtonIcon.SetGlyph(section, e.NewSize.Width >= IconsWidth ? SectionIcons[(string)section.Tag] : "");
+    }
 }

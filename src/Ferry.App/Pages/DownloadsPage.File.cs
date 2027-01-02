@@ -22,8 +22,9 @@ public sealed partial class DownloadsPage
     private const double CompactPercentSize = 96;
     private const double CompactWordsSize = 48;
     private const double LineHeightShare = 1.05;
+    private const string FolderGlyph = "\uE838";
 
-    private static readonly Thickness WideFilePadding = new(24, 8, 32, 32);
+    private static readonly Thickness WideFilePadding = new(24, 12, 32, 32);
     private static readonly Thickness NarrowFilePadding = new(12, 8, 16, 16);
 
     private readonly List<FileFact> _fileFacts = [];
@@ -52,7 +53,9 @@ public sealed partial class DownloadsPage
         SelectionDetail.Text = left > 0 ? $"{Units.Size(left)} left on them"
                              : selected.All(row => row.Item.State is QueueState.Done or QueueState.Skipped) ? "All finished" : "Size not known yet";
         SelectionNext.Visibility = selected.Any(row => row.CanMove) ? Visibility.Visible : Visibility.Collapsed;
-        SelectionPause.Text = selected.All(row => row.CanResume) ? "Resume" : "Pause";
+        var resume = selected.All(row => row.CanResume);
+        SelectionPause.Content = resume ? "Resume" : "Pause";
+        ButtonIcon.SetGlyph(SelectionPause, resume ? Glyphs.Resume : Glyphs.Pause);
     }
 
     /// <summary>A click on a file's words opens it, unless it is to select more than one.</summary>
@@ -118,9 +121,8 @@ public sealed partial class DownloadsPage
         _fileShown = (row, row.Item, _context);
         var failed = row.Item.State == QueueState.Failed;
         FileCard.Background = ThemeBrushes.Get(failed ? ThemeBrushes.BadWash : ThemeBrushes.Card, ActualTheme);
-        ShowEdge(FileCard);
-        FileFill.Background = FileServerFill.Background = row.FillBrush;
-        (FileFillColumn.Width, FileRestColumn.Width) = (row.FillWidth, row.RestWidth);
+        FileFill.Fill = FileServerFill.Background = row.FillBrush;
+        (FileFill.Of, FileFill.Share) = (row, row.Share);
         FileServerFill.Visibility = row.ServerDone ? Visibility.Visible : Visibility.Collapsed;
         FileFigure.Text = row.ShowPercent ? row.Percent : row.StateText;
         SizeFigure();
@@ -130,18 +132,12 @@ public sealed partial class DownloadsPage
                          : row.ShowPercent ? $"{row.StateText}, {row.Detail}"
                          : row.Detail == row.StateText ? "" : row.Detail;
         FilePause.Content = row.CanResume ? "Resume" : row.CanRetry ? "Retry" : "Pause";
+        ButtonIcon.SetGlyph(FilePause, row.CanResume ? Glyphs.Resume : row.CanRetry ? Glyphs.Retry : Glyphs.Pause);
         FilePause.Visibility = row.CanPause || row.CanResume || row.CanRetry ? Visibility.Visible : Visibility.Collapsed;
         FileFolder.Visibility = _context.Where != DownloadPlace.RemoteQueue ? Visibility.Visible : Visibility.Collapsed;
         FileLimit.Visibility = row.CanLimit ? Visibility.Visible : Visibility.Collapsed;
         FileRename.Visibility = row.CanRename ? Visibility.Visible : Visibility.Collapsed;
         ShowFileFacts(FactsOf(row));
-    }
-
-    /// <summary>In high contrast no fill marks where a card is, so a line does.</summary>
-    private void ShowEdge(Grid card)
-    {
-        card.BorderThickness = new Thickness(ThemeBrushes.HighContrast ? 1 : 0);
-        card.BorderBrush = ThemeBrushes.Get(ThemeBrushes.CardStroke, ActualTheme);
     }
 
     private void SizeFigure()
@@ -160,25 +156,25 @@ public sealed partial class DownloadsPage
     }
 
     /// <summary>What there is to know about the file, each with its whole value when that is more than it shows.</summary>
-    private List<(string Name, string Value, string? Whole)> FactsOf(ItemViewModel row)
+    private List<Fact> FactsOf(ItemViewModel row)
     {
         var item = row.Item;
-        var facts = new List<(string Name, string Value, string? Whole)> { ("Downloads on", _context.WhereDisplay, null) };
+        var facts = new List<Fact> { new(Glyphs.For(_context.Where), "Downloads on", _context.WhereDisplay) };
         if (row.Source.Length > 0)
-            facts.Add(("Read by", row.Source, null));
+            facts.Add(new("\uEA86", "Read by", row.Source));
         var link = item.Link.Original.ToString();
-        facts.Add(("Link", item.Link.Original.Host.Length > 0 ? $"{item.Link.Original.Host}{item.Link.Original.AbsolutePath}" : link, link));
+        facts.Add(new("\uE71B", "Link", item.Link.Original.Host.Length > 0 ? $"{item.Link.Original.Host}{item.Link.Original.AbsolutePath}" : link, link));
         if (FolderFact(row) is { } folder)
             facts.Add(folder);
         if (item.Total is { } total)
-            facts.Add(("Size", Units.Size(total), null));
+            facts.Add(new("\uEDA2", "Size", Units.Size(total)));
         if (item.Connections > 0)
-            facts.Add(("Connections", item.Connections.ToString(System.Globalization.CultureInfo.CurrentCulture), null));
+            facts.Add(new("\uE968", "Connections", item.Connections.ToString(System.Globalization.CultureInfo.CurrentCulture)));
         if (item.Retries > 0)
-            facts.Add(("Retries", item.Retries.ToString(System.Globalization.CultureInfo.CurrentCulture), null));
-        facts.Add(("Speed limit", item.SpeedLimit > 0 ? Units.Speed(item.SpeedLimit) : "None", null));
+            facts.Add(new("\uE72C", "Retries", item.Retries.ToString(System.Globalization.CultureInfo.CurrentCulture)));
+        facts.Add(new("\uEC4A", "Speed limit", item.SpeedLimit > 0 ? Units.Speed(item.SpeedLimit) : "None"));
         if (item.Sha256 is { } sha)
-            facts.Add(("SHA-256", item.State == QueueState.Done ? "Checked" : "Checked when it ends", sha));
+            facts.Add(new("\uEA18", "SHA-256", item.State == QueueState.Done ? "Checked" : "Checked when it ends", sha));
         return facts;
     }
 
@@ -186,21 +182,21 @@ public sealed partial class DownloadsPage
     /// Where the file is or will be. Before it comes here, a file on the server lands in the download folder; on a remote queue
     /// it stays on that machine, as a path of its own; here, as the queue says.
     /// </summary>
-    private (string Name, string Value, string? Whole)? FolderFact(ItemViewModel row)
+    private Fact? FolderFact(ItemViewModel row)
     {
         var item = row.Item;
         if (_context.Where == DownloadPlace.RemoteQueue)
-            return (item.Path ?? item.Folder) is { Length: > 0 } there ? ("Saved there", there, there) : null;
+            return (item.Path ?? item.Folder) is { Length: > 0 } there ? new Fact(FolderGlyph, "Saved there", there, there) : null;
         if (item.Path is { } path && (_context.Where == DownloadPlace.ThisPc || ItemViewModel.OnThisPc(item)))
-            return ("Saved to", Folders.Shorten(Path.GetDirectoryName(path) ?? item.Folder), path);
+            return new(FolderGlyph, "Saved to", Folders.Shorten(Path.GetDirectoryName(path) ?? item.Folder), path);
         var folder = _context.Where == DownloadPlace.ThisPc ? item.Folder
             : row.HasAlbum ? Path.Combine(_context.DownloadFolder, row.Album)
             : _context.DownloadFolder;
-        return ("Saves to", Folders.Shorten(folder), folder);
+        return new(FolderGlyph, "Saves to", Folders.Shorten(folder), folder);
     }
 
     /// <summary>The facts on the cards already there, with cards added or taken away only when their number changed.</summary>
-    private void ShowFileFacts(List<(string Name, string Value, string? Whole)> facts)
+    private void ShowFileFacts(List<Fact> facts)
     {
         var had = _fileFacts.Count;
         while (_fileFacts.Count > facts.Count)
@@ -216,12 +212,8 @@ public sealed partial class DownloadsPage
         }
         if (had != facts.Count)
             PlaceFacts();
-        var (card, ink) = (ThemeBrushes.Get(ThemeBrushes.Card, ActualTheme), ThemeBrushes.Get(ThemeBrushes.Secondary, ActualTheme));
-        foreach (var (at, (name, value, whole)) in facts.Index())
-        {
-            _fileFacts[at].Show(name, value, whole, card, ink);
-            ShowEdge(_fileFacts[at].Card);
-        }
+        foreach (var (at, fact) in facts.Index())
+            _fileFacts[at].Show(fact);
     }
 
     /// <summary>Two to a line, or one when there is no room for more.</summary>
@@ -261,35 +253,35 @@ public sealed partial class DownloadsPage
 
     private void OnClearSelection(object sender, RoutedEventArgs e) => List.SelectedItems.Clear();
 
-    /// <summary>A card with one thing to know about the file; only what changed is set on it.</summary>
+    /// <summary>One thing to know about a file, with its whole value when that is more than it shows.</summary>
+    private sealed record Fact(string Glyph, string Name, string Value, string? Whole = null);
+
+    /// <summary>A card with one of them; only what changed is set on it.</summary>
     private sealed class FileFact
     {
-        private const double ValueSize = 16;
-
+        private readonly IconTile _tile = new();
         private readonly TextBlock _label = new() { Style = (Style)Application.Current.Resources["CaptionMutedStyle"] };
-        private readonly TextBlock _shown = new() { FontSize = ValueSize, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        private string? _whole;
+        private readonly TextBlock _shown = new() { Style = (Style)Application.Current.Resources["CardTitleStyle"], TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
+        private Fact? _fact;
 
         public FileFact()
         {
-            Card = new Grid { CornerRadius = new CornerRadius(20), Padding = new Thickness(24, 14, 24, 14) };
-            var words = new StackPanel { Spacing = 2 };
+            var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             words.Children.Add(_label);
             words.Children.Add(_shown);
-            Card.Children.Add(words);
+            Card = new Border { Style = (Style)Application.Current.Resources["TileCardStyle"], Child = SettingRows.Beside(_tile, words) };
         }
 
-        public Grid Card { get; }
+        public Border Card { get; }
 
-        public void Show(string name, string value, string? whole, Brush card, Brush ink)
+        public void Show(Fact fact)
         {
-            if (name != _label.Text)
-                _label.Text = name;
-            if (value != _shown.Text)
-                _shown.Text = value;
-            if (whole != _whole)
-                ToolTipService.SetToolTip(_shown, _whole = whole);
-            (Card.Background, _label.Foreground) = (card, ink);
+            if (fact == _fact)
+                return;
+            if (fact.Whole != _fact?.Whole)
+                ToolTipService.SetToolTip(_shown, fact.Whole);
+            _fact = fact;
+            (_tile.Glyph, _label.Text, _shown.Text) = (fact.Glyph, fact.Name, fact.Value);
         }
     }
 }

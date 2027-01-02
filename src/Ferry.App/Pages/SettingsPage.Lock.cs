@@ -29,10 +29,10 @@ public sealed partial class SettingsPage
             controls.Children.Add(change);
         }
         controls.Children.Add(toggle);
-        section.Children.Add(SettingRows.Card("Lock Ferry with a PIN",
+        section.Children.Add(SettingRows.Card("\uE72E", "Lock Ferry with a PIN",
             $"A {AppLock.PinLength}-digit PIN each time Ferry opens. Nothing loads or downloads until it is in.", controls));
         if (on)
-            section.Children.Add(SettingRows.Card("After wrong PINs",
+            section.Children.Add(SettingRows.Card("\uED1A", "After wrong PINs",
                 "Open Ferry empty, as a new install, after this many in a row; your downloads, albums and server stay hidden.",
                 DecoyChoice()));
     }

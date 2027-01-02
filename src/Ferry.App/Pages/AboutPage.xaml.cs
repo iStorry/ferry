@@ -66,6 +66,7 @@ public sealed partial class AboutPage : Page
                 Content = Updater.IsInstalled ? "Install and restart" : "Get it",
                 Style = (Style)Application.Current.Resources["InkPillStyle"],
             };
+            ButtonIcon.SetGlyph(install, "\uE896");
             install.Click += async (_, _) => await InstallAsync();
             UpdateButtons.Children.Add(skip);
             UpdateButtons.Children.Add(notes);
@@ -74,6 +75,7 @@ public sealed partial class AboutPage : Page
         else if (state != UpdateState.Downloading)
         {
             var check = new Button { Content = "Check for updates", IsEnabled = state != UpdateState.Checking, Style = (Style)Application.Current.Resources["InkPillStyle"] };
+            ButtonIcon.SetGlyph(check, Glyphs.Retry);
             check.Click += async (_, _) => await _updater.CheckAsync(manual: true);
             UpdateButtons.Children.Add(check);
         }

@@ -18,12 +18,12 @@
                     <RadioButton x:Name="AllTab" GroupName="PluginTabs" Style="{StaticResource SegmentItemStyle}" IsChecked="True" Click="OnTab" />
                     <RadioButton x:Name="OnlyOnTab" GroupName="PluginTabs" Style="{StaticResource SegmentItemStyle}" Click="OnTab" />
                     <RadioButton x:Name="OnlyOffTab" GroupName="PluginTabs" Style="{StaticResource SegmentItemStyle}" Click="OnTab" />
-                    <Button x:Name="AddButton" Style="{StaticResource SoftPillStyle}" Width="44" Padding="0" Margin="6,0,0,0" ToolTipService.ToolTip="Add a plugin" AutomationProperties.Name="Add a plugin">
-                        <FontIcon Glyph="&#xE710;" FontSize="15" />
+                    <Button x:Name="AddButton" Style="{StaticResource SoftPillStyle}" Width="40" Padding="0" Margin="6,0,0,0" ToolTipService.ToolTip="Add a plugin" AutomationProperties.Name="Add a plugin">
+                        <FontIcon Glyph="&#xE710;" FontSize="16" />
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuFlyoutItem Text="From a file…" Click="OnAddFromFile" />
-                                <MenuFlyoutItem Text="From a link…" Click="OnAddFromLink" />
+                                <MenuFlyoutItem Text="From a file…" Click="OnAddFromFile"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8E5;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                                <MenuFlyoutItem Text="From a link…" Click="OnAddFromLink"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE71B;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>

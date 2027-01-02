@@ -9,8 +9,6 @@ namespace Ferry.App.Services;
 /// <summary>A whole number between a button for one less and one for one more; it can be typed over too.</summary>
 public sealed partial class Stepper : UserControl
 {
-    private const long MostShown = 16;
-
     private readonly long _least;
     private readonly long _most;
     private readonly TextBox _box;
@@ -55,9 +53,6 @@ public sealed partial class Stepper : UserControl
     /// <summary>The user gave another number.</summary>
     public event Action<long>? Changed;
 
-    /// <summary>How far along it is, for a card to be filled as far; null when there is no end to it worth showing.</summary>
-    public double? Share => _most <= MostShown ? (double)_value / _most : null;
-
     private static string Words(long value) => value.ToString(CultureInfo.InvariantCulture);
 
     private Button Step(string glyph, string name, int by)
@@ -65,7 +60,7 @@ public sealed partial class Stepper : UserControl
         var button = new Button
         {
             Style = (Style)Application.Current.Resources["RoundButtonStyle"],
-            Content = new FontIcon { Glyph = glyph, FontSize = 13 },
+            Content = new FontIcon { Glyph = glyph, FontSize = 12 },
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(button, name);

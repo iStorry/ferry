@@ -8,12 +8,7 @@
     <ScrollViewer>
         <StackPanel x:Name="Body" Padding="{StaticResource PagePadding}" Spacing="8">
             <!-- its text on the page's edge: the button's own padding hangs outside it. The first run has its own way back -->
-            <Button x:Name="BackToPlugin" Click="OnBack" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,0" AutomationProperties.Name="Back to Server Support">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon Glyph="&#xE76B;" FontSize="13" />
-                    <TextBlock Text="Server Support" />
-                </StackPanel>
-            </Button>
+            <Button x:Name="BackToPlugin" Click="OnBack" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,0" AutomationProperties.Name="Back to Server Support" Content="Server Support" services:ButtonIcon.Glyph="&#xE72B;" />
 
             <!-- the step, on a card filled as far as the setup has come (Show) -->
             <Border Style="{StaticResource CardStyle}" CornerRadius="32" Padding="0" Margin="0,0,0,8">
@@ -34,7 +29,7 @@
             </Border>
 
             <!-- the login -->
-            <StackPanel x:Name="ServerPanel" Spacing="8">
+            <StackPanel x:Name="ServerPanel" services:Motion.Arrives="True" Spacing="8">
                 <InfoBar x:Name="SshProblem" Visibility="{x:Bind SshProblem.IsOpen, Mode=OneWay}" Severity="Error" IsClosable="False" IsOpen="False" Title="OpenSSH isn't ready" />
                 <Border Style="{StaticResource CardStyle}" Padding="23">
                     <StackPanel Spacing="16">
@@ -53,7 +48,7 @@
                             <TextBox x:Name="UserBox" Grid.Column="1" Header="User" />
                             <NumberBox x:Name="PortBox" Loaded="OnPortLoaded" Grid.Column="2" Header="Port" Value="22" Minimum="1" Maximum="65535" />
                         </Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="2" Margin="-4,0,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
                             <RadioButton GroupName="LoginWith" Style="{StaticResource OptionItemStyle}" IsChecked="True" AutomationProperties.Name="Log in with a password" Content="Password" />
                             <RadioButton x:Name="LoginKey" GroupName="LoginWith" Style="{StaticResource OptionItemStyle}" AutomationProperties.Name="Log in with a key file"
                                          Checked="OnLoginChoice" Unchecked="OnLoginChoice" Content="Key file" />
@@ -84,25 +79,25 @@
             </StackPanel>
 
             <!-- the host key -->
-            <StackPanel x:Name="HostKeyPanel" Visibility="Collapsed" Spacing="8">
+            <StackPanel x:Name="HostKeyPanel" services:Motion.Arrives="True" Visibility="Collapsed" Spacing="8">
                 <Border Style="{StaticResource CardStyle}" Padding="23,19">
                     <StackPanel>
                         <TextBlock Text="Key fingerprint" Style="{StaticResource CaptionMutedStyle}" />
-                        <TextBlock x:Name="Fingerprint" FontFamily="Cascadia Mono, Consolas" FontSize="18" LineHeight="32" FontWeight="SemiBold" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        <TextBlock x:Name="Fingerprint" FontFamily="Cascadia Mono, Consolas" FontSize="16" LineHeight="28" FontWeight="SemiBold" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         <TextBlock Style="{StaticResource CaptionMutedStyle}" Margin="0,8,0,0" Text="To see it on the server, run ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" />
                     </StackPanel>
                 </Border>
                 <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
-                    <Button x:Name="TrustButton" Content="Trust and continue" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="28,0" Click="OnTrust" />
+                    <Button x:Name="TrustButton" Content="Trust and continue" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Click="OnTrust" />
                     <Button Content="Cancel" Style="{StaticResource PillButtonStyle}" Height="48" CornerRadius="24" Click="OnDistrust" />
                 </StackPanel>
             </StackPanel>
 
             <!-- setting up, failed -->
-            <StackPanel x:Name="WorkingPanel" Visibility="Collapsed" Spacing="8">
+            <StackPanel x:Name="WorkingPanel" services:Motion.Arrives="True" Visibility="Collapsed" Spacing="8">
                 <InfoBar x:Name="SetupError" Visibility="{x:Bind SetupError.IsOpen, Mode=OneWay}" Severity="Error" IsClosable="False" IsOpen="False" />
                 <StackPanel x:Name="FailedButtons" Orientation="Horizontal" Spacing="4" Margin="0,0,0,8" Visibility="Collapsed">
-                    <Button x:Name="TryAgainButton" Content="Try again" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="28,0" Click="OnTryAgain" />
+                    <Button x:Name="TryAgainButton" Content="Try again" services:ButtonIcon.Glyph="&#xE72C;" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Click="OnTryAgain" />
                     <Button Content="Back" Style="{StaticResource PillButtonStyle}" Height="48" CornerRadius="24" Click="OnBack" />
                 </StackPanel>
                 <!-- what it has done so far, each on a card of its own (Step) -->
@@ -111,7 +106,7 @@
             </StackPanel>
 
             <!-- done -->
-            <StackPanel x:Name="DonePanel" Visibility="Collapsed" Spacing="8">
+            <StackPanel x:Name="DonePanel" services:Motion.Arrives="True" Visibility="Collapsed" Spacing="8">
                 <Border Style="{StaticResource CardStyle}" Padding="23,15">
                     <Grid x:Name="Summary" ColumnSpacing="24" RowSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -120,7 +115,7 @@
                         </Grid.ColumnDefinitions>
                     </Grid>
                 </Border>
-                <Button x:Name="FinishButton" Content="Start downloading" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="28,0" Margin="0,8,0,0" Click="OnFinish" />
+                <Button x:Name="FinishButton" Content="Start downloading" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Margin="0,8,0,0" Click="OnFinish" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

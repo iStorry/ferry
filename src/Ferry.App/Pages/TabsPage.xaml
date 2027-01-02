@@ -45,20 +45,16 @@
                 <StackPanel Padding="5,12,5,8">
                     <!-- its text on the page's edge: the button's own padding hangs outside it -->
                     <Button x:Name="BackButton" Style="{StaticResource PillButtonStyle}" Click="OnBack" Padding="12,0,16,0" Margin="-12,0,0,4" ToolTipService.ToolTip="Back (Escape)">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="&#xE76B;" FontSize="13" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE72B;" FontSize="16" />
                             <TextBlock x:Name="BackText" MaxWidth="320" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                         </StackPanel>
                     </Button>
                     <services:WrapRow Spacing="4">
                         <!-- the sessions (ShowSessions); a card can be dropped on one -->
                         <services:WrapRow x:Name="SessionItems" Spacing="4" />
-                        <Button x:Name="NewSessionButton" Style="{StaticResource PillButtonStyle}" FontWeight="Normal" Click="OnNewSession" AllowDrop="True" DragOver="OnSessionDragOver" Drop="OnSessionDrop">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE710;" FontSize="13" />
-                                <TextBlock Text="New session" />
-                            </StackPanel>
-                        </Button>
+                        <Button x:Name="NewSessionButton" Style="{StaticResource PillButtonStyle}" FontWeight="Normal" Click="OnNewSession" AllowDrop="True" DragOver="OnSessionDragOver" Drop="OnSessionDrop"
+                                Content="New session" services:ButtonIcon.Glyph="&#xE710;" />
                     </services:WrapRow>
                     <!-- a narrow window puts the actions in a row of their own (OnCardsSizeChanged) -->
                     <Grid ColumnSpacing="12" RowSpacing="12" Margin="0,16,0,0">
@@ -78,11 +74,11 @@
                                        Text="A session is a set of tabs. Start another to look into something else and come back to these as they are." />
                         </StackPanel>
                         <StackPanel x:Name="Actions" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <Button x:Name="NewTabButton" Style="{StaticResource SoftPillStyle}" Click="OnNewTab" Content="New tab" ToolTipService.ToolTip="New tab (Ctrl+T)" />
-                            <Button x:Name="KeepButton" Style="{StaticResource InkPillStyle}" Click="OnKeep" Content="Keep…" />
-                            <Button x:Name="OpenButton" Style="{StaticResource InkPillStyle}" Click="OnOpenSession" Content="Open this session" />
+                            <Button x:Name="NewTabButton" Style="{StaticResource SoftPillStyle}" Click="OnNewTab" Content="New tab" services:ButtonIcon.Glyph="&#xE710;" ToolTipService.ToolTip="New tab (Ctrl+T)" />
+                            <Button x:Name="KeepButton" Style="{StaticResource InkPillStyle}" Click="OnKeep" Content="Keep…" services:ButtonIcon.Glyph="&#xE840;" />
+                            <Button x:Name="OpenButton" Style="{StaticResource InkPillStyle}" Click="OnOpenSession" Content="Open this session" services:ButtonIcon.Glyph="&#xE8A7;" />
                             <Button x:Name="MoreButton" Style="{StaticResource RoundButtonStyle}" VerticalAlignment="Center" Click="OnMore" ToolTipService.ToolTip="More" AutomationProperties.Name="More">
-                                <FontIcon Glyph="&#xE712;" FontSize="15" />
+                                <FontIcon Glyph="&#xE712;" FontSize="16" />
                             </Button>
                         </StackPanel>
                     </Grid>
@@ -90,7 +86,7 @@
                         <TextBox x:Name="FindBox" Style="{StaticResource FindBoxStyle}" PlaceholderText="Find a tab" AutomationProperties.Name="Find a tab" TextChanged="OnFindChanged" />
                         <FontIcon Style="{StaticResource FindGlyphStyle}" />
                     </Grid>
-                    <TextBlock x:Name="NoMatch" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="24,16,0,0" Visibility="Collapsed" />
+                    <TextBlock x:Name="NoMatch" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="16,16,0,0" Visibility="Collapsed" />
                 </StackPanel>
             </GridView.Header>
 
@@ -111,13 +107,13 @@
                         <Grid CornerRadius="16" Margin="4,4,4,0" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                             <!-- an album's colour and initial -->
                             <Grid Background="{x:Bind Cover, Mode=OneWay}" Opacity="{x:Bind CoverOpacity, Mode=OneWay}" Visibility="{x:Bind CardCoverTag, Mode=OneWay}">
-                                <TextBlock Text="{x:Bind Initial, Mode=OneWay}" FontSize="44" FontWeight="SemiBold" Foreground="#E6FFFFFF"
+                                <TextBlock Text="{x:Bind Initial, Mode=OneWay}" FontSize="48" FontWeight="SemiBold" Foreground="#E6FFFFFF"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{x:Bind CardInitialTag, Mode=OneWay}" />
                                 <ProgressRing Width="24" Height="24" Foreground="White" IsActive="{x:Bind IsReading, Mode=OneWay}"
                                               Visibility="{x:Bind ReadingTag, Mode=OneWay}" />
                             </Grid>
                             <!-- a list not read yet -->
-                            <FontIcon Glyph="{x:Bind ListGlyph, Mode=OneWay}" FontSize="28" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            <FontIcon Glyph="{x:Bind ListGlyph, Mode=OneWay}" FontSize="32" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                       Visibility="{x:Bind CardListTag, Mode=OneWay}" />
                             <!-- a list: the colours of its first albums -->
                             <Grid Padding="12" ColumnSpacing="6" RowSpacing="6" Visibility="{x:Bind MosaicTag, Mode=OneWay}">
@@ -141,17 +137,17 @@
                                 <Border CornerRadius="8" Grid.Row="1" Grid.Column="3" Background="{x:Bind Mosaic[7], Mode=OneWay}" />
                             </Grid>
                             <StackPanel Orientation="Horizontal" Spacing="4" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                <Border Visibility="{x:Bind ShowingTag, Mode=OneWay}" Height="22" CornerRadius="11" Padding="9,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                                <Border Visibility="{x:Bind ShowingTag, Mode=OneWay}" Height="24" CornerRadius="12" Padding="10,0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                                     <TextBlock Text="Showing" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 </Border>
-                                <Border Visibility="{x:Bind NewTag, Mode=OneWay}" Height="22" CornerRadius="11" Padding="9,0" Background="{ThemeResource FerryWashBrush}">
+                                <Border Visibility="{x:Bind NewTag, Mode=OneWay}" Height="24" CornerRadius="12" Padding="10,0" Background="{ThemeResource FerryWashBrush}">
                                     <TextBlock Text="{x:Bind NewText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 </Border>
                             </StackPanel>
                             <Button Style="{StaticResource RowButtonStyle}" Width="32" Height="32" CornerRadius="16" Margin="8" IsTabStop="False"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnCloseCard" Visibility="{x:Bind CloseOnCard, Mode=OneWay}"
                                     ToolTipService.ToolTip="Close tab" AutomationProperties.Name="{x:Bind CloseName, Mode=OneWay}">
-                                <FontIcon Glyph="&#xE711;" FontSize="11" />
+                                <FontIcon Glyph="&#xE711;" FontSize="12" />
                             </Button>
                         </Grid>
                         <StackPanel Grid.Row="1" Margin="14,0,12,2" VerticalAlignment="Center">
@@ -164,8 +160,13 @@
                             <TextBlock Text="{x:Bind Facts, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                        Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="{x:Bind WaitingTag, Mode=OneWay}" />
                         </StackPanel>
+                        <Border Grid.RowSpan="2" CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" IsHitTestVisible="False" />
                         <Border Grid.RowSpan="2" CornerRadius="20" BorderThickness="2" BorderBrush="{ThemeResource FerryInkBrush}" IsHitTestVisible="False"
-                                Opacity="{x:Bind HoverOpacity, Mode=OneWay}" />
+                                Opacity="{x:Bind HoverOpacity, Mode=OneWay}">
+                            <Border.OpacityTransition>
+                                <ScalarTransition Duration="0:0:0.12" />
+                            </Border.OpacityTransition>
+                        </Border>
                     </Grid>
                 </DataTemplate>
             </GridView.ItemTemplate>

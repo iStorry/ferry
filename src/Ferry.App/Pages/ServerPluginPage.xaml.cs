@@ -63,6 +63,7 @@ public sealed partial class ServerPluginPage : Page
     {
         Header.Facts.Children.Clear();
         Header.What = PluginCatalog.Find(PluginCatalog.ServerSupport)?.What ?? "";
+        Header.Glyph = Glyphs.Server;
         if (!Settings.ServerSupportIsOn)
             return;
         if (!set)
@@ -84,7 +85,7 @@ public sealed partial class ServerPluginPage : Page
         if (locked)
             detail += $" Set by {ServerKeys.Mode.Name} in the environment, so it can't be changed here.";
         WhereRow.Children.Clear();
-        WhereRow.Children.Add(SettingRows.Card(title, detail, SettingRows.ModeChoice(server, locked, OnModeChosen)));
+        WhereRow.Children.Add(SettingRows.Card(server ? Glyphs.Server : Glyphs.Pc, title, detail, SettingRows.ModeChoice(server, locked, OnModeChosen)));
     }
 
     private void OnModeChosen(bool server)
@@ -124,7 +125,7 @@ public sealed partial class ServerPluginPage : Page
         {
             var setup = new Button { Content = "Set up a server…", Style = (Style)Application.Current.Resources["InkPillStyle"] };
             setup.Click += (_, _) => App.Window?.ShowServerSetup();
-            ServerSection.Children.Add(SettingRows.Card("No server set up",
+            ServerSection.Children.Add(SettingRows.Card(Glyphs.Server, "No server set up",
                 "Needs a Linux server you can log in to with SSH. Ferry puts a small agent on it.", setup));
             return;
         }
@@ -136,8 +137,8 @@ public sealed partial class ServerPluginPage : Page
         var keep = _rows.Control(ServerKeys.ServerKeepFiles);
         if (keep is LabeledSwitch keepSwitch)
             keepSwitch.Caption = "Keep them";
-        ServerSection.Children.Add(SettingRows.Card("Files on the server", "Removed once they're here and the SHA-256 matches", keep));
-        ServerSection.Children.Add(SettingRows.Card("Speed limit for bringing files here", "Such as 10M, or 0 for none. The server's own downloads follow the limit in Settings.", _rows.Control(ServerKeys.TransferLimit)));
+        ServerSection.Children.Add(SettingRows.Card("\uE8B7", "Files on the server", "Removed once they're here and the SHA-256 matches", keep));
+        ServerSection.Children.Add(SettingRows.Card("\uEC4A", "Speed limit for bringing files here", "Such as 10M, or 0 for none. The server's own downloads follow the limit in Settings.", _rows.Control(ServerKeys.TransferLimit)));
 
         var forget = new Button { Content = "Forget…", Style = (Style)Application.Current.Resources["PillButtonStyle"], Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, ActualTheme) };
         forget.Click += async (_, _) =>
@@ -152,7 +153,7 @@ public sealed partial class ServerPluginPage : Page
                 forget.IsEnabled = true;
             }
         };
-        ServerSection.Children.Add(SettingRows.Card("Forget this server",
+        ServerSection.Children.Add(SettingRows.Card("\uE74D", "Forget this server",
             "Removes the login from this PC and goes back to downloading here; optionally removes the agent from the server too.", forget));
     }
 
@@ -188,7 +189,7 @@ public sealed partial class ServerPluginPage : Page
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         buttons.Children.Add(test);
         buttons.Children.Add(again);
-        return SettingRows.Card(title, detail, buttons);
+        return SettingRows.Card(Glyphs.Server, title, detail, buttons);
     }
 
     private static string Short(string? fingerprint) =>
@@ -221,7 +222,7 @@ public sealed partial class ServerPluginPage : Page
         check.Click += async (_, _) => await ShowAsync(again: true);
         _ = ShowAsync(again: false);
         var key = Settings.Text(ServerKeys.ServerKey) is { Length: > 0 } file ? $"Logs in with {file}" : "Logs in with the key set up before";
-        return SettingRows.Card(title, $"{key}. To use another client, set {ServerKeys.SshPath.Name} under SSH and the agent.", check);
+        return SettingRows.Card("\uE8D7", title, $"{key}. To use another client, set {ServerKeys.SshPath.Name} under SSH and the agent.", check);
     }
 
     /// <summary>Whether there is a client, asked once per page: again only when asked to, or for another path. It starts ssh to find out.</summary>

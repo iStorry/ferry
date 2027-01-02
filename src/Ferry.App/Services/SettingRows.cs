@@ -28,11 +28,47 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
         ["pc"] = "Straight to this PC",
     };
 
+    // what a setting is about; the rest have their type's
+    private static readonly Dictionary<string, string> Icons = new()
+    {
+        [SettingKey.FilesAtOnce.Name] = "\uE8FD",
+        [SettingKey.DownloadProfile.Name] = "\uE968",
+        [SettingKey.DownloadThreads.Name] = "\uE8AB",
+        [SettingKey.SpeedLimit.Name] = "\uEC4A",
+        [SettingKey.SortByType.Name] = "\uE8CB",
+        [SettingKey.OnExisting.Name] = "\uE8C8",
+        [SettingKey.ScheduleOn.Name] = "\uE787",
+        [SettingKey.ScheduleStart.Name] = "\uE768",
+        [SettingKey.ScheduleStop.Name] = "\uE769",
+        [SettingKey.AskBeforeAdding.Name] = "\uE9CE",
+        [SettingKey.WatchClipboard.Name] = "\uE77F",
+        [SettingKey.Theme.Name] = "\uE793",
+        [SettingKey.Accent.Name] = "\uE790",
+        [SettingKey.StartWithWindows.Name] = "\uE7E8",
+        [SettingKey.CloseToTray.Name] = "\uE921",
+        [SettingKey.KeepAwake.Name] = "\uE706",
+        [SettingKey.NotifyWhenDone.Name] = "\uEA8F",
+        [SettingKey.CheckUpdates.Name] = "\uE895",
+        [SettingKey.MediaRoute.Name] = "\uE8B2",
+    };
+
     /// <summary>The page is drawing its controls: what they say as they are set isn't a change.</summary>
     public bool Building { get; set; }
 
-    /// <summary>One thing with its words and its control, as a card.</summary>
-    public static Border Card(object title, string description, FrameworkElement? control = null)
+    public static string IconOf(SettingKey key) => Icons.GetValueOrDefault(key.Name) ?? key.Type switch
+    {
+        SettingType.Folder => "\uE838",
+        SettingType.Duration or SettingType.TimeOfDay => "\uE823",
+        SettingType.Size => "\uEC4A",
+        SettingType.WholeNumber => "\uE8EF",
+        SettingType.Choice => "\uE8FD",
+        SettingType.Boolean => "\uE73E",
+        SettingType.Url or SettingType.Hosts => "\uE774",
+        _ => "\uE8AC",
+    };
+
+    /// <summary>One thing with an icon for what it is, its words and its control, as a card.</summary>
+    public static Border Card(string glyph, object title, string description, FrameworkElement? control = null)
     {
         var resources = Application.Current.Resources;
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -49,25 +85,20 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, name); // what a screen reader says for it
             row.Children.Add(control);
         }
-        var card = new Border { Style = (Style)resources["CardStyle"] };
-        if (StepperIn(control) is not { Share: { } share } stepper)
-        {
-            card.Child = row;
-        }
-        else
-        {
-            // filled as far as the number goes, behind the words and out to the card's edges
-            var level = new Level { Share = share };
-            stepper.Changed += _ => level.Share = stepper.Share ?? 0;
-            row.Margin = card.Padding;
-            card.Padding = default;
-            card.Child = new Grid { Children = { level, row } };
-        }
-        return card;
+        return new Border { Style = (Style)resources["TileCardStyle"], Child = Beside(new IconTile { Glyph = glyph }, row) };
     }
 
-    private static Stepper? StepperIn(FrameworkElement? control) =>
-        control as Stepper ?? (control as Panel)?.Children.OfType<Stepper>().FirstOrDefault();
+    /// <summary>A tile, and what it is of beside it.</summary>
+    public static Grid Beside(IconTile tile, FrameworkElement it)
+    {
+        var row = new Grid { ColumnSpacing = 16 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(it, 1);
+        row.Children.Add(tile);
+        row.Children.Add(it);
+        return row;
+    }
 
     /// <summary>One of a few, each as a pill, with the one chosen in ink.</summary>
     /// <param name="chosen">told the value of the one the user picks</param>
@@ -119,7 +150,7 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
             };
             end.Children.Add(reset);
         }
-        var card = Card(key.Title, app.Settings[key].Source == SettingSource.Environment ? $"{key.Name}, set in the environment" : key.Name, end);
+        var card = Card(IconOf(key), key.Title, app.Settings[key].Source == SettingSource.Environment ? $"{key.Name}, set in the environment" : key.Name, end);
         ToolTipService.SetToolTip(card, key.Help);
         return card;
     }

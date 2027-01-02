@@ -365,8 +365,8 @@ public sealed partial class BrowserPage
         var oneLine = width >= ToolsOneLineWidth;
         List.Padding = narrow ? NarrowGridPadding : WideGridPadding;
         HeroCover.Width = HeroCover.Height = narrow ? NarrowCover : WideCover;
-        PageTitle.FontSize = narrow ? 24 : 40;
-        PageTitle.LineHeight = narrow ? 30 : 46;
+        PageTitle.FontSize = narrow ? 24 : 32;
+        PageTitle.LineHeight = narrow ? 32 : 40;
         Tools.Padding = narrow ? NarrowToolsPadding : WideToolsPadding;
         SearchHost.Width = narrow ? double.NaN : FindWidth;
         SetCell(SearchHost, 0, 0, narrow ? 3 : 1);

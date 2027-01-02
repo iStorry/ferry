@@ -32,47 +32,53 @@
 
         <!-- a file that is downloading, paused or needs the user: a row filled as far as it has come. A click on its words opens it -->
         <DataTemplate x:Key="FileTemplate" x:DataType="vm:ItemViewModel">
-            <Grid MinHeight="76" CornerRadius="20" Background="{x:Bind RowBackground, Mode=OneWay}"
+            <Grid MinHeight="72" CornerRadius="20" Background="{x:Bind RowBackground, Mode=OneWay}"
                   PointerEntered="OnRowEntered" PointerExited="OnRowExited" PointerCanceled="OnRowExited">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="{x:Bind FillWidth, Mode=OneWay}" />
-                        <ColumnDefinition Width="{x:Bind RestWidth, Mode=OneWay}" />
-                    </Grid.ColumnDefinitions>
-                    <Border Grid.ColumnSpan="2" Background="{x:Bind FillBrush, Mode=OneWay}" Opacity="0.4" Visibility="{x:Bind ServerDone, Mode=OneWay}" />
-                    <Border Background="{x:Bind FillBrush, Mode=OneWay}" />
-                </Grid>
-                <Grid ColumnSpacing="8" Padding="0,0,14,0">
+                <Grid.BackgroundTransition>
+                    <BrushTransition Duration="0:0:0.12" />
+                </Grid.BackgroundTransition>
+                <Border Background="{x:Bind FillBrush, Mode=OneWay}" Opacity="0.4" Visibility="{x:Bind ServerDone, Mode=OneWay}" />
+                <services:Level Of="{x:Bind Id, Mode=OneWay}" Fill="{x:Bind FillBrush, Mode=OneWay}" Share="{x:Bind Share, Mode=OneWay}" />
+                <Grid ColumnSpacing="8" Padding="0,0,16,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Border Background="Transparent" Padding="24,12,8,12" Tapped="OnRowTapped">
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind Name, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
-                            <TextBlock Text="{x:Bind Line, Mode=OneWay}" TextWrapping="Wrap" MaxLines="{x:Bind LineCount, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                    <Grid Background="Transparent" ColumnSpacing="16" Padding="16,12,8,12" Tapped="OnRowTapped">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <services:IconTile Glyph="{x:Bind Glyph, Mode=OneWay}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind Name, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
+                            <TextBlock Text="{x:Bind Line, Mode=OneWay}" FontSize="13" TextWrapping="Wrap" MaxLines="{x:Bind LineCount, Mode=OneWay}" TextTrimming="CharacterEllipsis"
                                        ToolTipService.ToolTip="{x:Bind Detail, Mode=OneWay}" Typography.NumeralAlignment="Tabular" />
                         </StackPanel>
-                    </Border>
+                    </Grid>
                     <Button Grid.Column="1" Style="{StaticResource RoundButtonStyle}" Opacity="{x:Bind MoreOpacity, Mode=OneWay}" Click="OnMore"
                             ToolTipService.ToolTip="More" AutomationProperties.Name="More">
-                        <FontIcon Glyph="&#xE712;" FontSize="15" />
+                        <Button.OpacityTransition>
+                            <ScalarTransition Duration="0:0:0.12" />
+                        </Button.OpacityTransition>
+                        <FontIcon Glyph="&#xE712;" FontSize="16" />
                     </Button>
                     <TextBlock Grid.Column="2" Text="{x:Bind Percent, Mode=OneWay}" Visibility="{x:Bind ShowPercent, Mode=OneWay}" Style="{StaticResource PercentStyle}" Margin="0,0,4,0" />
                     <!-- only the one that applies -->
                     <Grid Grid.Column="3" VerticalAlignment="Center">
                         <Button Style="{StaticResource RowButtonStyle}" ToolTipService.ToolTip="Pause" AutomationProperties.Name="Pause" Click="OnPause" Visibility="{x:Bind CanPause, Mode=OneWay}">
-                            <FontIcon Glyph="&#xE769;" FontSize="15" />
+                            <FontIcon Glyph="&#xE769;" FontSize="16" />
                         </Button>
                         <Button Style="{StaticResource RowButtonStyle}" ToolTipService.ToolTip="Resume" AutomationProperties.Name="Resume" Click="OnResume" Visibility="{x:Bind CanResume, Mode=OneWay}">
-                            <FontIcon Glyph="&#xE768;" FontSize="15" />
+                            <FontIcon Glyph="&#xE768;" FontSize="16" />
                         </Button>
-                        <Button Style="{StaticResource PillButtonStyle}" Height="40" CornerRadius="20" Content="Retry" Click="OnRetry" Visibility="{x:Bind CanRetry, Mode=OneWay}"
+                        <Button Style="{StaticResource PillButtonStyle}" Height="36" CornerRadius="18" Content="Retry" services:ButtonIcon.Glyph="&#xE72C;" Click="OnRetry" Visibility="{x:Bind CanRetry, Mode=OneWay}"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
                     </Grid>
                 </Grid>
+                <Border CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" IsHitTestVisible="False" />
                 <Border CornerRadius="20" BorderThickness="2" BorderBrush="{x:Bind RingBrush, Mode=OneWay}" IsHitTestVisible="False" />
             </Grid>
         </DataTemplate>
@@ -81,24 +87,38 @@
         <DataTemplate x:Key="QuietTemplate" x:DataType="vm:ItemViewModel">
             <Grid Height="40" CornerRadius="20" Background="{x:Bind RowBackground, Mode=OneWay}"
                   PointerEntered="OnRowEntered" PointerExited="OnRowExited" PointerCanceled="OnRowExited">
-                <Grid ColumnSpacing="4" Padding="0,0,18,0">
+                <Grid.BackgroundTransition>
+                    <BrushTransition Duration="0:0:0.12" />
+                </Grid.BackgroundTransition>
+                <Grid ColumnSpacing="4" Padding="0,0,20,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Border Background="Transparent" Padding="24,0,8,0" Tapped="OnRowTapped">
-                        <TextBlock Text="{x:Bind Name, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
+                    <Grid Background="Transparent" ColumnSpacing="16" Padding="16,0,8,0" Tapped="OnRowTapped">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="40" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="16" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
-                    </Border>
+                    </Grid>
                     <Button Grid.Column="1" Style="{StaticResource LineButtonStyle}" Opacity="{x:Bind MoreOpacity, Mode=OneWay}" Click="OnOpenFolder" Visibility="{x:Bind CanOpenFolder, Mode=OneWay}"
                             ToolTipService.ToolTip="Open folder" AutomationProperties.Name="Open folder">
-                        <FontIcon Glyph="&#xE838;" FontSize="14" />
+                        <Button.OpacityTransition>
+                            <ScalarTransition Duration="0:0:0.12" />
+                        </Button.OpacityTransition>
+                        <FontIcon Glyph="&#xE838;" FontSize="16" />
                     </Button>
                     <Button Grid.Column="2" Style="{StaticResource LineButtonStyle}" Opacity="{x:Bind MoreOpacity, Mode=OneWay}" Click="OnMore"
                             ToolTipService.ToolTip="More" AutomationProperties.Name="More">
-                        <FontIcon Glyph="&#xE712;" FontSize="14" />
+                        <Button.OpacityTransition>
+                            <ScalarTransition Duration="0:0:0.12" />
+                        </Button.OpacityTransition>
+                        <FontIcon Glyph="&#xE712;" FontSize="16" />
                     </Button>
                     <TextBlock Grid.Column="3" Text="{x:Bind Line, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Margin="4,0,0,0"
                                ToolTipService.ToolTip="{x:Bind Detail, Mode=OneWay}" Typography.NumeralAlignment="Tabular" />
@@ -109,39 +129,36 @@
 
         <!-- an album's or a folder's files go to one folder, so they show together under this, which is filled as far as all of it has come -->
         <DataTemplate x:Key="AlbumTemplate" x:DataType="vm:AlbumGroupViewModel">
-            <Grid MinHeight="76" CornerRadius="20" Background="{x:Bind Background, Mode=OneWay}">
-                <Grid>
+            <Grid MinHeight="72" CornerRadius="20" Background="{x:Bind Background, Mode=OneWay}">
+                <services:Level Of="{x:Bind Name}" Fill="{x:Bind FillBrush, Mode=OneWay}" Share="{x:Bind Share, Mode=OneWay}" />
+                <Grid ColumnSpacing="8" Padding="16,12">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="{x:Bind FillWidth, Mode=OneWay}" />
-                        <ColumnDefinition Width="{x:Bind RestWidth, Mode=OneWay}" />
-                    </Grid.ColumnDefinitions>
-                    <Border Background="{x:Bind FillBrush, Mode=OneWay}" />
-                </Grid>
-                <Grid ColumnSpacing="8" Padding="24,12,14,12">
-                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{x:Bind Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name}" />
-                        <TextBlock Text="{x:Bind Line, Mode=OneWay}" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular" />
+                    <services:IconTile Glyph="&#xE8B7;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource CardTitleStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name}" />
+                        <TextBlock Text="{x:Bind Line, Mode=OneWay}" FontSize="13" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular" />
                     </StackPanel>
-                    <Button Grid.Column="1" Style="{StaticResource RoundButtonStyle}" ToolTipService.ToolTip="Open its folder" AutomationProperties.Name="Open its folder" Click="OnOpenAlbumFolder">
-                        <FontIcon Glyph="&#xE838;" FontSize="15" />
+                    <Button Grid.Column="2" Style="{StaticResource RoundButtonStyle}" ToolTipService.ToolTip="Open its folder" AutomationProperties.Name="Open its folder" Click="OnOpenAlbumFolder">
+                        <FontIcon Glyph="&#xE838;" FontSize="16" />
                     </Button>
-                    <TextBlock Grid.Column="2" Text="{x:Bind Percent, Mode=OneWay}" Style="{StaticResource PercentStyle}" Margin="0,0,4,0" />
-                    <Button Grid.Column="3" Style="{StaticResource RowButtonStyle}" ToolTipService.ToolTip="{x:Bind ActionText}" AutomationProperties.Name="{x:Bind ActionText}" Click="OnPauseAlbum">
-                        <FontIcon Glyph="{x:Bind ActionGlyph}" FontSize="15" />
+                    <TextBlock Grid.Column="3" Text="{x:Bind Percent, Mode=OneWay}" Style="{StaticResource PercentStyle}" Margin="0,0,4,0" />
+                    <Button Grid.Column="4" Style="{StaticResource RowButtonStyle}" ToolTipService.ToolTip="{x:Bind ActionText}" AutomationProperties.Name="{x:Bind ActionText}" Click="OnPauseAlbum">
+                        <FontIcon Glyph="{x:Bind ActionGlyph}" FontSize="16" />
                     </Button>
                 </Grid>
+                <Border CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" IsHitTestVisible="False" />
             </Grid>
         </DataTemplate>
 
         <!-- over what is done: how much, and what to do with all of it -->
         <DataTemplate x:Key="StripTemplate" x:DataType="vm:DoneStripViewModel">
-            <Grid ColumnSpacing="10" Padding="24,0,8,0">
+            <Grid ColumnSpacing="8" Padding="16,0,8,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -151,8 +168,8 @@
                 <TextBlock Grid.Column="1" Text="{x:Bind Summary, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Detail, Mode=OneWay}" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button Content="{x:Bind ToggleText, Mode=OneWay}" Click="OnToggleDoneFiles" Style="{StaticResource PillButtonStyle}" Height="40" CornerRadius="20" FontWeight="Normal" />
-                    <Button Content="Clear" Click="OnClearDone" Style="{StaticResource PillButtonStyle}" Height="40" CornerRadius="20" FontWeight="Normal"
+                    <Button Content="{x:Bind ToggleText, Mode=OneWay}" Click="OnToggleDoneFiles" Style="{StaticResource PillButtonStyle}" Height="36" CornerRadius="18" FontWeight="Normal" />
+                    <Button Content="Clear" services:ButtonIcon.Glyph="&#xE894;" Click="OnClearDone" Style="{StaticResource PillButtonStyle}" Height="36" CornerRadius="18" FontWeight="Normal"
                             ToolTipService.ToolTip="Take these off the list. The files stay where they are." />
                 </StackPanel>
             </Grid>
@@ -212,8 +229,8 @@
                     </GroupStyle.HeaderContainerStyle>
                     <GroupStyle.HeaderTemplate>
                         <DataTemplate x:DataType="vm:QueueGroup">
-                            <!-- on the rows' text, with room above it -->
-                            <StackPanel Orientation="Horizontal" Spacing="10" Padding="24,24,0,4" Visibility="{x:Bind ShowTitle}">
+                            <!-- on the rows' tiles, with room above it -->
+                            <StackPanel Orientation="Horizontal" Spacing="8" Padding="16,24,0,8" Visibility="{x:Bind ShowTitle}">
                                 <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                                 <TextBlock Text="{x:Bind CountText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                             </StackPanel>
@@ -239,16 +256,16 @@
                              IsClosable="False" Severity="Warning" Margin="0,0,0,12" IsOpen="False" Visibility="{x:Bind QueueUnreadBar.IsOpen, Mode=OneWay}" />
 
                     <!-- the server can't be reached (past the grace a drop gets): what that means, in place of how it is going -->
-                    <Grid x:Name="OfflineHero" CornerRadius="28" Padding="32,24,24,24" ColumnSpacing="24" Visibility="Collapsed">
+                    <Grid x:Name="OfflineHero" CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" Padding="24,20,20,20" ColumnSpacing="24" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Spacing="4">
-                            <TextBlock x:Name="OfflineWho" Style="{StaticResource HeadingStyle}" />
+                            <TextBlock x:Name="OfflineWho" Style="{StaticResource SubheadingStyle}" />
                             <TextBlock x:Name="OfflineDetail" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource InkPillStyle}" VerticalAlignment="Center" Click="OnRetryServer" Content="Try now" />
+                        <Button Grid.Column="1" Style="{StaticResource InkPillStyle}" VerticalAlignment="Center" Click="OnRetryServer" Content="Try now" services:ButtonIcon.Glyph="&#xE72C;" />
                     </Grid>
 
                     <!-- how it is going: how fast and how much is left, and what goes for all of it -->
@@ -260,14 +277,14 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel x:Name="HeroSays" VerticalAlignment="Center">
-                                <TextBlock x:Name="HeroFigure" Style="{StaticResource FigureStyle}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource FigureStyle}" TextTrimming="CharacterEllipsis"><Run x:Name="HeroFigure" /><Run x:Name="HeroUnit" FontSize="24" /></TextBlock>
                                 <TextBlock x:Name="HeroWords" Style="{StaticResource LeadStyle}" Typography.NumeralAlignment="Tabular" />
                                 <!-- the schedule holds what comes here, and the server carries on -->
                                 <TextBlock x:Name="HeroNote" Style="{StaticResource CaptionMutedStyle}" Visibility="Collapsed" />
                             </StackPanel>
                             <Grid Grid.Column="1" VerticalAlignment="Center">
-                                <Button x:Name="PauseAllButton" Style="{StaticResource InkPillStyle}" Click="OnPauseAll" Content="Pause all" />
-                                <Button x:Name="ResumeAllButton" Style="{StaticResource InkPillStyle}" Click="OnResumeAll" Content="Resume all" />
+                                <Button x:Name="PauseAllButton" Style="{StaticResource InkPillStyle}" Click="OnPauseAll" Content="Pause all" services:ButtonIcon.Glyph="&#xE769;" />
+                                <Button x:Name="ResumeAllButton" Style="{StaticResource InkPillStyle}" Click="OnResumeAll" Content="Resume all" services:ButtonIcon.Glyph="&#xE768;" />
                             </Grid>
                         </Grid>
                         <Grid ColumnSpacing="8">
@@ -279,55 +296,64 @@
                             <FontIcon Style="{StaticResource FindGlyphStyle}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                 <DropDownButton x:Name="LimitButton" Style="{StaticResource PillDropDownStyle}" ToolTipService.ToolTip="Speed limit, for all downloads together" AutomationProperties.Name="Speed limit">
-                                    <TextBlock x:Name="LimitText" Text="No limit" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xEC4A;" FontSize="16" />
+                                        <TextBlock x:Name="LimitText" Text="No limit" />
+                                    </StackPanel>
                                     <DropDownButton.Flyout>
                                         <MenuFlyout x:Name="LimitMenu" Placement="BottomEdgeAlignedRight" />
                                     </DropDownButton.Flyout>
                                 </DropDownButton>
                                 <DropDownButton x:Name="WhenDoneButton" Style="{StaticResource PillDropDownStyle}" ToolTipService.ToolTip="What to do when the queue finishes" AutomationProperties.Name="When the queue finishes">
-                                    <TextBlock x:Name="WhenDoneText" Text="When done" MaxWidth="160" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE930;" FontSize="16" />
+                                        <TextBlock x:Name="WhenDoneText" Text="When done" MaxWidth="160" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
                                     <DropDownButton.Flyout>
                                         <MenuFlyout x:Name="WhenDoneMenu" Placement="BottomEdgeAlignedRight" />
                                     </DropDownButton.Flyout>
                                 </DropDownButton>
-                                <Button x:Name="HeroFolder" Style="{StaticResource RoundButtonStyle}" Width="44" Height="44" CornerRadius="22" Click="OnOpenDownloadFolder" AutomationProperties.Name="Open the download folder">
-                                    <FontIcon Glyph="&#xE838;" FontSize="15" />
+                                <Button x:Name="HeroFolder" Style="{StaticResource RoundButtonStyle}" Click="OnOpenDownloadFolder" AutomationProperties.Name="Open the download folder">
+                                    <FontIcon Glyph="&#xE838;" FontSize="16" />
                                 </Button>
                             </StackPanel>
                         </Grid>
                     </StackPanel>
 
-                    <StackPanel x:Name="ReadingLinks" Orientation="Horizontal" Spacing="10" Margin="24,12,0,4" Visibility="Collapsed">
+                    <StackPanel x:Name="ReadingLinks" Orientation="Horizontal" Spacing="12" Margin="16,12,0,4" Visibility="Collapsed">
                         <ProgressRing x:Name="ReadingRing" Width="16" Height="16" IsActive="False" VerticalAlignment="Center" />
                         <TextBlock Text="Reading the links" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                     </StackPanel>
 
                     <!-- copied links are offered here, in the page: a quiet line, never a banner over everything -->
-                    <Grid x:Name="ClipboardOffer" ColumnSpacing="8" Height="60" CornerRadius="30" Padding="24,0,8,0" Margin="0,8,0,0" BorderThickness="1"
-                          BorderBrush="{ThemeResource FerryLineStrongBrush}" Visibility="Collapsed">
+                    <Grid x:Name="ClipboardOffer" ColumnSpacing="8" Height="56" CornerRadius="28" Padding="20,0,8,0" Margin="0,8,0,0" BorderThickness="1"
+                          BorderBrush="{ThemeResource FerryLineStrongBrush}" Visibility="Collapsed" services:Motion.Arrives="True">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="ClipboardWords" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        <Button Grid.Column="1" Style="{StaticResource RoundButtonStyle}" Click="OnCloseOffer" AutomationProperties.Name="Close" ToolTipService.ToolTip="Close">
-                            <FontIcon Glyph="&#xE711;" FontSize="13" />
+                        <FontIcon Glyph="&#xE71B;" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="ClipboardWords" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="2" Style="{StaticResource RoundButtonStyle}" Click="OnCloseOffer" AutomationProperties.Name="Close" ToolTipService.ToolTip="Close">
+                            <FontIcon Glyph="&#xE711;" FontSize="12" />
                         </Button>
-                        <Button Grid.Column="2" Style="{StaticResource SoftPillStyle}" Content="Add" Click="OnAddOffered" AutomationProperties.Name="Add copied links" />
+                        <Button Grid.Column="3" Style="{StaticResource SoftPillStyle}" Content="Add" Click="OnAddOffered" AutomationProperties.Name="Add copied links" />
                     </Grid>
 
                     <!-- nothing queued: what to do, in a dashed drop area. In the header, not the footer: with no files, a grouped
                          list's panel fills the view and would push a footer to the bottom of the page -->
                     <Grid x:Name="EmptyState" MinHeight="420">
-                        <Rectangle RadiusX="32" RadiusY="32" Stroke="{ThemeResource FerryLineStrongBrush}" StrokeThickness="2" StrokeDashArray="3,3" />
+                        <Rectangle RadiusX="32" RadiusY="32" Stroke="{ThemeResource FerryLineStrongBrush}" StrokeThickness="1.5" StrokeDashArray="4,4" />
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="32,48">
+                            <FontIcon Glyph="&#xE896;" FontSize="32" Margin="0,0,0,8" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                             <TextBlock x:Name="EmptyTitle" FontSize="48" LineHeight="56" FontWeight="SemiBold" CharacterSpacing="-30" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
                             <TextBlock x:Name="EmptyDetail" FontSize="16" LineHeight="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxWidth="440"
                                        HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
                             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,20,0,0">
-                                <Button Style="{StaticResource InkPillStyle}" Click="OnFocusCommandBox" Content="Paste links" />
-                                <Button x:Name="OpenBrowserButton" Style="{StaticResource SoftPillStyle}" Click="OnOpenBrowser" Content="Open the Browser" />
+                                <Button Style="{StaticResource InkPillStyle}" Click="OnFocusCommandBox" Content="Paste links" services:ButtonIcon.Glyph="&#xE77F;" />
+                                <Button x:Name="OpenBrowserButton" Style="{StaticResource SoftPillStyle}" Click="OnOpenBrowser" Content="Open the Browser" services:ButtonIcon.Glyph="&#xE774;" />
                             </StackPanel>
                         </StackPanel>
                     </Grid>
@@ -340,7 +366,7 @@
         </ListView>
 
         <!-- what is selected, and what to do with it: over the page's bottom edge -->
-        <Border x:Name="SelectionBar" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16,0,16,18" Padding="24,8,8,8" CornerRadius="30" BorderThickness="1"
+        <Border x:Name="SelectionBar" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" services:Motion.Arrives="True" Margin="16,0,16,16" Padding="24,8,8,8" CornerRadius="29" BorderThickness="1"
                 Background="{ThemeResource FerryRaisedBrush}" BorderBrush="{ThemeResource FerryLineStrongBrush}" Visibility="Collapsed" Translation="0,0,24">
             <Border.Shadow>
                 <ThemeShadow />
@@ -350,40 +376,27 @@
                     <TextBlock x:Name="SelectionWords" FontWeight="SemiBold" />
                     <TextBlock x:Name="SelectionDetail" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap" />
                 </StackPanel>
-                <Button Style="{StaticResource PillButtonStyle}" Click="OnPauseSelected">
-                    <TextBlock x:Name="SelectionPause" Text="Pause" />
-                </Button>
-                <Button x:Name="SelectionNext" Style="{StaticResource PillButtonStyle}" Click="OnDownloadSelectedNext" Content="Download next" />
-                <Button Style="{StaticResource PillButtonStyle}" Click="OnRemoveSelected" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Content="Remove" />
+                <Button x:Name="SelectionPause" Style="{StaticResource PillButtonStyle}" Click="OnPauseSelected" Content="Pause" services:ButtonIcon.Glyph="&#xE769;" />
+                <Button x:Name="SelectionNext" Style="{StaticResource PillButtonStyle}" Click="OnDownloadSelectedNext" Content="Download next" services:ButtonIcon.Glyph="&#xE74A;" />
+                <Button Style="{StaticResource PillButtonStyle}" Click="OnRemoveSelected" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Content="Remove" services:ButtonIcon.Glyph="&#xE74D;" />
                 <Button Style="{StaticResource RoundButtonStyle}" Click="OnClearSelection" ToolTipService.ToolTip="Clear the selection" AutomationProperties.Name="Clear the selection">
-                    <FontIcon Glyph="&#xE711;" FontSize="13" />
+                    <FontIcon Glyph="&#xE711;" FontSize="12" />
                 </Button>
             </StackPanel>
         </Border>
 
         <!-- one file up close, in place of the list -->
-        <ScrollViewer x:Name="FileView" Grid.Row="1" Visibility="Collapsed" PointerPressed="OnFilePointerPressed" KeyboardAcceleratorPlacementMode="Hidden">
+        <ScrollViewer x:Name="FileView" Grid.Row="1" Visibility="Collapsed" services:Motion.Arrives="True" PointerPressed="OnFilePointerPressed" KeyboardAcceleratorPlacementMode="Hidden">
             <ScrollViewer.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Escape" Invoked="OnCloseFileAccelerator" />
                 <KeyboardAccelerator Modifiers="Menu" Key="Left" Invoked="OnCloseFileAccelerator" />
             </ScrollViewer.KeyboardAccelerators>
-            <StackPanel x:Name="FileBody" Padding="24,8,32,32">
-                <Button x:Name="FileBack" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,8" Click="OnCloseFile"
-                        ToolTipService.ToolTip="Back to the list (Esc)" AutomationProperties.Name="Back to Downloads">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <FontIcon Glyph="&#xE76B;" FontSize="13" />
-                        <TextBlock Text="Downloads" />
-                    </StackPanel>
-                </Button>
-                <Grid x:Name="FileCard" CornerRadius="32" MinHeight="300">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition x:Name="FileFillColumn" Width="0*" />
-                            <ColumnDefinition x:Name="FileRestColumn" Width="100*" />
-                        </Grid.ColumnDefinitions>
-                        <Border x:Name="FileServerFill" Grid.ColumnSpan="2" Opacity="0.4" Visibility="Collapsed" />
-                        <Border x:Name="FileFill" />
-                    </Grid>
+            <StackPanel x:Name="FileBody" Padding="24,12,32,32">
+                <Button x:Name="FileBack" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,8" Click="OnCloseFile" Content="Downloads" services:ButtonIcon.Glyph="&#xE72B;"
+                        ToolTipService.ToolTip="Back to the list (Esc)" AutomationProperties.Name="Back to Downloads" />
+                <Grid x:Name="FileCard" CornerRadius="32" MinHeight="300" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}">
+                    <Border x:Name="FileServerFill" Opacity="0.4" Visibility="Collapsed" />
+                    <services:Level x:Name="FileFill" />
                     <Grid Padding="36,28" RowSpacing="24">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
@@ -398,14 +411,14 @@
                     </Grid>
                 </Grid>
                 <services:WrapRow Spacing="4" Margin="0,16,0,16">
-                    <Button x:Name="FilePause" Style="{StaticResource InkPillStyle}" MinWidth="104" Click="OnFilePause" Margin="0,0,4,0" />
-                    <Button x:Name="FileFolder" Style="{StaticResource SoftPillStyle}" Click="OnOpenFolder" Content="Open folder" />
-                    <Button x:Name="FileLimit" Style="{StaticResource PillButtonStyle}" Click="OnLimit" Content="Limit this file" />
-                    <Button x:Name="FileRename" Style="{StaticResource PillButtonStyle}" Click="OnRename" Content="Rename" />
-                    <Button Style="{StaticResource PillButtonStyle}" Click="OnCopyLink" Content="Copy link" />
-                    <Button Style="{StaticResource PillButtonStyle}" Click="OnRemove" Content="Remove" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-                    <Button Style="{StaticResource RoundButtonStyle}" Width="44" Height="44" CornerRadius="22" Click="OnMore" ToolTipService.ToolTip="More" AutomationProperties.Name="More">
-                        <FontIcon Glyph="&#xE712;" FontSize="15" />
+                    <Button x:Name="FilePause" Style="{StaticResource InkPillStyle}" MinWidth="112" Click="OnFilePause" Margin="0,0,4,0" />
+                    <Button x:Name="FileFolder" Style="{StaticResource SoftPillStyle}" Click="OnOpenFolder" Content="Open folder" services:ButtonIcon.Glyph="&#xE838;" />
+                    <Button x:Name="FileLimit" Style="{StaticResource PillButtonStyle}" Click="OnLimit" Content="Limit this file" services:ButtonIcon.Glyph="&#xEC4A;" />
+                    <Button x:Name="FileRename" Style="{StaticResource PillButtonStyle}" Click="OnRename" Content="Rename" services:ButtonIcon.Glyph="&#xE8AC;" />
+                    <Button Style="{StaticResource PillButtonStyle}" Click="OnCopyLink" Content="Copy link" services:ButtonIcon.Glyph="&#xE71B;" />
+                    <Button Style="{StaticResource PillButtonStyle}" Click="OnRemove" Content="Remove" services:ButtonIcon.Glyph="&#xE74D;" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                    <Button Style="{StaticResource RoundButtonStyle}" Click="OnMore" ToolTipService.ToolTip="More" AutomationProperties.Name="More">
+                        <FontIcon Glyph="&#xE712;" FontSize="16" />
                     </Button>
                 </services:WrapRow>
                 <Grid x:Name="FileFacts" RowSpacing="8" ColumnSpacing="8">

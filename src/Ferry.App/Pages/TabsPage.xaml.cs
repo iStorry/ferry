@@ -90,7 +90,7 @@ public sealed partial class TabsPage : Page
         var layout = new Grid { ColumnSpacing = 8 };
         for (var column = 0; column < 4; column++)
             layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        layout.Children.Add(new FontIcon { Glyph = TabMenus.GlyphOf(session), FontSize = 14 });
+        layout.Children.Add(new FontIcon { Glyph = TabMenus.GlyphOf(session), FontSize = 16 });
         var name = new TextBlock { Text = session.Name, MaxWidth = LongestChip - 90, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
         Grid.SetColumn(name, 1);
         layout.Children.Add(name);

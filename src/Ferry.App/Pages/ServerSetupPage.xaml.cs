@@ -279,20 +279,20 @@ public sealed partial class ServerSetupPage : Page
     private void Step(string text)
     {
         MarkCurrent(failed: false);
-        var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(23, 15, 23, 15) };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var row = new Grid { ColumnSpacing = 16, Padding = new Thickness(23, 15, 23, 15) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(new TextBlock { Text = text, Style = (Style)Application.Current.Resources["CardTitleStyle"], TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var words = new TextBlock { Text = text, Style = (Style)Application.Current.Resources["CardTitleStyle"], TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(words, 1);
+        row.Children.Add(words);
         var ring = new ProgressRing { Width = 16, Height = 16, IsActive = true };
         var icon = new FontIcon { FontSize = 16, Visibility = Visibility.Collapsed };
-        foreach (var mark in new FrameworkElement[] { ring, icon })
-        {
-            Grid.SetColumn(mark, 1);
-            row.Children.Add(mark);
-        }
+        row.Children.Add(ring);
+        row.Children.Add(icon);
         var level = new Level();
-        Tasks.Children.Add(new Border { Style = (Style)Application.Current.Resources["CardStyle"], Padding = default, MinHeight = 60, Child = new Grid { Children = { level, row } } });
+        Tasks.Children.Add(new Border { Style = (Style)Application.Current.Resources["CardStyle"], Padding = default, MinHeight = 56, Child = new Grid { Children = { level, row } } });
         _current = (level, icon, ring);
+        Motion.Arrive(Tasks.Children[^1]);
     }
 
     private void MarkCurrent(bool failed)

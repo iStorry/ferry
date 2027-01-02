@@ -28,7 +28,6 @@ public sealed partial class DownloadsPage
         var offline = status == ModeStatus.Offline;
         OfflineHero.Visibility = offline ? Visibility.Visible : Visibility.Collapsed;
         OfflineHero.Background = ThemeBrushes.Get(ThemeBrushes.HoldWash, ActualTheme);
-        ShowEdge(OfflineHero);
         OfflineWho.Text = $"{_app.Queue.WhereDisplay} can't be reached";
         OfflineDetail.Text = offline ? $"The server keeps downloading. What it finishes comes here once it answers. {_app.Queue.StatusDetail}" : "";
         ShowSections();
@@ -109,8 +108,8 @@ public sealed partial class DownloadsPage
         ResumeAllButton.Visibility = _headline?.CanResume == true ? Visibility.Visible : Visibility.Collapsed;
         if (!shows || _headline is null)
             return;
-        (HeroFigure.Text, var isSpeed, HeroWords.Text) = _headline.Say();
-        HeroFigure.FontSize = isSpeed ? SpeedSize : SaidSize;
+        (HeroFigure.Text, HeroUnit.Text, HeroWords.Text) = _headline.Say();
+        HeroFigure.FontSize = HeroUnit.Text.Length > 0 ? SpeedSize : SaidSize;
         HeroNote.Text = _headline.Note;
         HeroNote.Visibility = HeroNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

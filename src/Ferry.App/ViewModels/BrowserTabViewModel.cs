@@ -20,7 +20,7 @@ public sealed class BrowserTabViewModel(BrowserTab tab, BrowserTabs tabs) : INot
     private const int MosaicPlaces = 8;
 
     // room for the mark, the name and what follows it; in a narrow window the mark alone, in the middle
-    private static readonly Thickness WideRow = new(10, 0, 10, 0);
+    private static readonly Thickness WideRow = new(13, 0, 13, 0);
     private static readonly Thickness CompactRow = new(11, 0, 11, 0);
 
     private bool _pointer;

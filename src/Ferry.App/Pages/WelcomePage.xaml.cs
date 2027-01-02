@@ -19,6 +19,7 @@ public sealed partial class WelcomePage : Page
     // as wide as this, its headline is at its largest
     private const double WideWidth = 1160;
 
+    // never quite to the top, where the words are
     private const double HighestWater = 0.9;
 
     private readonly AppServices _app = App.Services;
@@ -50,13 +51,7 @@ public sealed partial class WelcomePage : Page
     }
 
     /// <summary>The water beside the page, as high as the steps have come.</summary>
-    private void Rise(double share)
-    {
-        // never quite to the top, where the words are
-        var level = share * HighestWater;
-        Water.Height = new GridLength(level, GridUnitType.Star);
-        Above.Height = new GridLength(1 - level, GridUnitType.Star);
-    }
+    private void Rise(double share) => Water.Level = share * HighestWater;
 
     private void OnChooseNext(object sender, RoutedEventArgs e) => ShowPlan(toServer: ServerChoice.IsChecked == true);
 

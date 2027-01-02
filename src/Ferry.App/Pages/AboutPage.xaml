@@ -9,12 +9,7 @@
     <ScrollViewer>
         <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="8">
             <!-- its text on the page's edge: the button's own padding hangs outside it -->
-            <Button x:Name="BackToSettings" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,0" Click="OnBackToSettings">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon Glyph="&#xE76B;" FontSize="13" />
-                    <TextBlock Text="Settings" />
-                </StackPanel>
-            </Button>
+            <Button x:Name="BackToSettings" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,0" Click="OnBackToSettings" Content="Settings" services:ButtonIcon.Glyph="&#xE72B;" />
 
             <!-- filled; while an update comes down, as far as it has -->
             <Border Style="{StaticResource CardStyle}" CornerRadius="32" Padding="0" Margin="0,0,0,8">
@@ -40,42 +35,65 @@
                 </Grid>
             </Border>
 
-            <Border Style="{StaticResource CardStyle}">
-                <services:CardRow>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Source code" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="github.com/iStorry/ferry" Style="{StaticResource CaptionMutedStyle}" />
-                    </StackPanel>
-                    <Button Style="{StaticResource PillButtonStyle}" VerticalAlignment="Center" Content="Open" Tag="https://github.com/iStorry/ferry" Click="OnLink" AutomationProperties.Name="Source code on GitHub" />
-                </services:CardRow>
+            <Border Style="{StaticResource TileCardStyle}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <services:IconTile Glyph="&#xE943;" />
+                    <services:CardRow Grid.Column="1">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Source code" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="github.com/iStorry/ferry" Style="{StaticResource CaptionMutedStyle}" />
+                        </StackPanel>
+                        <Button Style="{StaticResource PillButtonStyle}" VerticalAlignment="Center" Content="Open" services:ButtonIcon.Glyph="&#xE8A7;" Tag="https://github.com/iStorry/ferry" Click="OnLink" AutomationProperties.Name="Source code on GitHub" />
+                    </services:CardRow>
+                </Grid>
             </Border>
-            <Border Style="{StaticResource CardStyle}">
-                <services:CardRow>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="License" Style="{StaticResource CardTitleStyle}" />
-                        <TextBlock Text="MIT" Style="{StaticResource CaptionMutedStyle}" />
-                    </StackPanel>
-                    <Button Style="{StaticResource PillButtonStyle}" VerticalAlignment="Center" Content="Read" Tag="https://github.com/iStorry/ferry/blob/main/LICENSE" Click="OnLink" AutomationProperties.Name="Read the license" />
-                </services:CardRow>
+            <Border Style="{StaticResource TileCardStyle}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <services:IconTile Glyph="&#xE8A5;" />
+                    <services:CardRow Grid.Column="1">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="License" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="MIT" Style="{StaticResource CaptionMutedStyle}" />
+                        </StackPanel>
+                        <Button Style="{StaticResource PillButtonStyle}" VerticalAlignment="Center" Content="Read" services:ButtonIcon.Glyph="&#xE8A7;" Tag="https://github.com/iStorry/ferry/blob/main/LICENSE" Click="OnLink" AutomationProperties.Name="Read the license" />
+                    </services:CardRow>
+                </Grid>
             </Border>
             <!-- the notices have no page of their own to open, so they open here -->
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel>
-                    <services:CardRow>
+            <Border Style="{StaticResource TileCardStyle}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <services:IconTile Glyph="&#xE946;" />
+                    <services:CardRow Grid.Column="1">
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="Third-party notices" Style="{StaticResource CardTitleStyle}" />
                             <TextBlock Text="OpenSSH, .NET, Windows App SDK" Style="{StaticResource CaptionMutedStyle}" />
                         </StackPanel>
                         <Button x:Name="NoticesButton" Style="{StaticResource PillButtonStyle}" VerticalAlignment="Center" Content="Show" Click="OnNotices" AutomationProperties.Name="Show the third-party notices" />
                     </services:CardRow>
-                    <StackPanel x:Name="Notices" Visibility="Collapsed" Margin="0,8,18,4">
+                    <StackPanel x:Name="Notices" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" services:Motion.Arrives="True" Margin="0,8,16,4">
                         <Grid><TextBlock Text="OpenSSH (Win32-OpenSSH), in openssh\" LineHeight="32" /><TextBlock Text="BSD" LineHeight="32" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></Grid>
                         <Grid><TextBlock Text="Windows App SDK" LineHeight="32" /><TextBlock Text="MIT" LineHeight="32" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></Grid>
                         <Grid><TextBlock Text=".NET runtime" LineHeight="32" /><TextBlock Text="MIT" LineHeight="32" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></Grid>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
             </Border>
-            <TextBlock Text="No account, no ads, no telemetry." Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="24,12,24,0" TextWrapping="Wrap" />
+            <TextBlock Text="No account, no ads, no telemetry." Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="16,12,16,0" TextWrapping="Wrap" />
         </StackPanel>
     </ScrollViewer>
 </Page>

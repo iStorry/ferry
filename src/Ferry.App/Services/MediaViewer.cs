@@ -210,7 +210,7 @@ internal sealed partial class MediaViewer
 
     private static Button BarButton(string glyph, string tip)
     {
-        var button = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 14 }, Style = (Style)Application.Current.Resources["RoundButtonStyle"], VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 16 }, Style = (Style)Application.Current.Resources["RoundButtonStyle"], VerticalAlignment = VerticalAlignment.Center };
         ToolTipService.SetToolTip(button, tip);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, tip);
         return button;

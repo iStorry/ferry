@@ -122,7 +122,7 @@ public sealed class AddLinksDialog : IDisposable
     {
         var change = new Button { Content = "Change…", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
         change.Click += async (_, _) => await PickFolderAsync();
-        var card = SettingRows.Card($"Save to {Folders.Shorten(_chosenFolder)}", Free(), change);
+        var card = SettingRows.Card("\uE838", $"Save to {Folders.Shorten(_chosenFolder)}", Free(), change);
         ToolTipService.SetToolTip(card, _chosenFolder);
         _folder.Children.Clear();
         _folder.Children.Add(card);
@@ -172,7 +172,7 @@ public sealed class AddLinksDialog : IDisposable
             open.Content = show ? "Hide" : "Add";
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"{title}: {(show ? "hide" : "add")}");
         };
-        var card = SettingRows.Card(title, what, open);
+        var card = SettingRows.Card("\uE8D7", title, what, open);
         var row = card.Child;
         card.Child = null;
         var all = new StackPanel();

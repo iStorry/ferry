@@ -22,9 +22,9 @@
 
         <!-- a short word on a picture -->
         <Style x:Key="TagStyle" TargetType="Border">
-            <Setter Property="Height" Value="22" />
-            <Setter Property="CornerRadius" Value="11" />
-            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="10,0" />
             <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
         </Style>
         <Style x:Key="TagTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
@@ -37,11 +37,12 @@
             <Setter Property="Width" Value="32" />
             <Setter Property="Height" Value="32" />
             <Setter Property="CornerRadius" Value="16" />
+            <!-- it grows under the pointer and dips when it is pressed (OnRoundButtonEntered) -->
+            <Setter Property="services:Motion.Presses" Value="False" />
         </Style>
         <Style x:Key="AlbumSearchStyle" TargetType="TextBox" BasedOn="{StaticResource AutoSuggestBoxTextBoxStyle}">
-            <Setter Property="MinHeight" Value="52" />
-            <Setter Property="Padding" Value="50,14,16,12" />
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="44,9,16,9" />
         </Style>
     </Page.Resources>
 
@@ -107,7 +108,7 @@
                                             CornerRadius="7" BorderThickness="1" BorderBrush="{ThemeResource TextFillColorSecondaryBrush}" />
                                     <Border x:Name="TickOn" Grid.Row="1" Visibility="Collapsed" Width="22" Height="22" Margin="0,0,14,4" HorizontalAlignment="Right" VerticalAlignment="Center"
                                             IsHitTestVisible="False" CornerRadius="7" Background="{ThemeResource FerryInkBrush}">
-                                        <FontIcon Glyph="&#xE73E;" FontSize="13" Foreground="{ThemeResource FerryOnInkBrush}" />
+                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource FerryOnInkBrush}" />
                                     </Border>
                                 </Grid>
                             </ControlTemplate>
@@ -120,14 +121,9 @@
                 <!-- the cards' margins are 5, so what is 5 in from the grid's padding lines up with them, as every page's edges do -->
                 <StackPanel x:Name="HeaderRoot" Padding="0,12,0,0" SizeChanged="OnHeaderSizeChanged">
                     <!-- a page open: its cover, name and actions on a card, filled as far as its files are downloaded; it scrolls away above its tools -->
-                    <StackPanel x:Name="Result" Visibility="Collapsed" Margin="5,0,5,0">
+                    <StackPanel x:Name="Result" Visibility="Collapsed" services:Motion.Arrives="True" Margin="5,0,5,0">
                         <!-- its text on the page's edge: the button's own padding hangs outside it -->
-                        <Button Style="{StaticResource PillButtonStyle}" Click="OnClosePage" Padding="12,0,16,0" Margin="-12,0,0,8" AutomationProperties.Name="Back to the albums">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <FontIcon Glyph="&#xE76B;" FontSize="13" />
-                                <TextBlock Text="Albums" />
-                            </StackPanel>
-                        </Button>
+                        <Button Style="{StaticResource PillButtonStyle}" Click="OnClosePage" Padding="12,0,16,0" Margin="-12,0,0,8" AutomationProperties.Name="Back to the albums" Content="Albums" services:ButtonIcon.Glyph="&#xE72B;" />
                         <Grid CornerRadius="32" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource FerryEdgeBrush}" BorderThickness="1">
                             <services:Level x:Name="Had" />
                             <Grid Padding="11,11,24,11" ColumnSpacing="32">
@@ -135,10 +131,10 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <Grid x:Name="HeroCover" Width="196" Height="196" CornerRadius="22" VerticalAlignment="Top">
+                                <Grid x:Name="HeroCover" Width="196" Height="196" CornerRadius="20" VerticalAlignment="Top">
                                     <TextBlock x:Name="HeroInitial" FontSize="72" FontWeight="SemiBold" Foreground="#E6FFFFFF"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    <Border x:Name="HeroPicture" CornerRadius="22" />
+                                    <Border x:Name="HeroPicture" CornerRadius="20" />
                                 </Grid>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8">
                                     <TextBlock x:Name="PageTitle" Style="{StaticResource HeadingStyle}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" MaxLines="2"
@@ -150,11 +146,14 @@
                                     <StackPanel x:Name="HeroActions">
                                         <services:WrapRow Spacing="8" Margin="0,16,0,8">
                                             <Button x:Name="DownloadAllButton" Style="{StaticResource InkPillStyle}" Click="OnDownloadAll">
-                                                <TextBlock x:Name="DownloadAllText" Text="Download all" />
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <FontIcon Glyph="&#xE896;" FontSize="16" />
+                                                    <TextBlock x:Name="DownloadAllText" Text="Download all" />
+                                                </StackPanel>
                                             </Button>
                                             <ToggleButton x:Name="WatchButton" Background="{ThemeResource SubtleFillColorTertiaryBrush}" FontWeight="SemiBold" Click="OnWatchToggled">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <FontIcon x:Name="WatchGlyph" FontSize="14" />
+                                                    <FontIcon x:Name="WatchGlyph" FontSize="16" />
                                                     <TextBlock x:Name="WatchText" />
                                                 </StackPanel>
                                             </ToggleButton>
@@ -167,7 +166,7 @@
                         </Grid>
                     </StackPanel>
 
-                    <StackPanel x:Name="Reading" Orientation="Horizontal" Spacing="8" Margin="29,4,5,12" Visibility="Collapsed">
+                    <StackPanel x:Name="Reading" Orientation="Horizontal" Spacing="8" Margin="21,4,5,12" Visibility="Collapsed">
                         <ProgressRing x:Name="ReadingRing" Width="14" Height="14" IsActive="False" VerticalAlignment="Center" />
                         <TextBlock x:Name="ReadingText" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTipService.ToolTip="{x:Bind ReadingText.Text, Mode=OneWay}" />
@@ -176,29 +175,29 @@
                     <InfoBar x:Name="Problem" Visibility="{x:Bind Problem.IsOpen, Mode=OneWay}" Severity="Error" IsClosable="True" Margin="5,8,5,8" IsOpen="False" />
 
                     <!-- nothing open: the watched albums, and the albums the site lists -->
-                    <StackPanel x:Name="Home" Margin="5,0,5,8">
+                    <StackPanel x:Name="Home" services:Motion.Arrives="True" Margin="5,0,5,8">
                         <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <AutoSuggestBox x:Name="AlbumSearch" CornerRadius="26" TextBoxStyle="{StaticResource AlbumSearchStyle}"
+                            <AutoSuggestBox x:Name="AlbumSearch" CornerRadius="20" TextBoxStyle="{StaticResource AlbumSearchStyle}"
                                             PlaceholderText="Search albums" QuerySubmitted="OnAlbumSearch" TextChanged="OnAlbumSearchChanged"
                                             AutomationProperties.Name="Search albums" />
                             <FontIcon Style="{StaticResource FindGlyphStyle}" />
                             <ComboBox x:Name="AlbumSizeBox" Grid.Column="1" MinWidth="130" VerticalAlignment="Center" Background="Transparent"
                                       SelectionChanged="OnAlbumSizeChanged" AutomationProperties.Name="Hide albums smaller than"
                                       ToolTipService.ToolTip="Hide albums smaller than this" />
-                            <Button x:Name="RefreshAlbumsButton" Grid.Column="2" Style="{StaticResource SoftPillStyle}" Width="44" Padding="0" VerticalAlignment="Center"
+                            <Button x:Name="RefreshAlbumsButton" Grid.Column="2" Style="{StaticResource SoftPillStyle}" Width="40" Padding="0" VerticalAlignment="Center"
                                     Click="OnRefreshAlbums" ToolTipService.ToolTip="Read the list again" AutomationProperties.Name="Read the list again">
-                                <FontIcon Glyph="&#xE72C;" FontSize="15" />
+                                <FontIcon Glyph="&#xE72C;" FontSize="16" />
                             </Button>
                         </Grid>
 
                         <!-- the watched albums, three a row: what is new in each, or why it couldn't be read -->
                         <StackPanel x:Name="WatchedSection" Visibility="Collapsed">
-                            <Grid ColumnSpacing="10" Margin="24,8,0,0">
+                            <Grid ColumnSpacing="8" Margin="16,8,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -207,11 +206,11 @@
                                 <TextBlock Text="Watching" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                                 <TextBlock x:Name="WatchEveryText" Grid.Column="1" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                <Button x:Name="CheckNowButton" Grid.Column="2" VerticalAlignment="Center" Click="OnCheckNow" Style="{StaticResource QuietButtonStyle}" Content="Check now" />
+                                <Button x:Name="CheckNowButton" Grid.Column="2" VerticalAlignment="Center" Click="OnCheckNow" Style="{StaticResource QuietButtonStyle}" Content="Check now" services:ButtonIcon.Glyph="&#xE72C;" />
                             </Grid>
                             <ItemsRepeater x:Name="WatchedList">
                                 <ItemsRepeater.Layout>
-                                    <UniformGridLayout MinItemWidth="240" MinItemHeight="74" MinRowSpacing="8" MinColumnSpacing="8"
+                                    <UniformGridLayout MinItemWidth="240" MinItemHeight="72" MinRowSpacing="8" MinColumnSpacing="8"
                                                        MaximumRowsOrColumns="3" ItemsStretch="Fill" />
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
@@ -220,13 +219,13 @@
                                               BorderBrush="{ThemeResource FerryEdgeBrush}">
                                             <!-- new files are the one thing here in colour -->
                                             <Border Background="{ThemeResource FerryWashBrush}" Visibility="{x:Bind HasNew}" />
-                                            <Grid ColumnSpacing="14" Padding="10,10,8,10">
+                                            <Grid ColumnSpacing="16" Padding="11,11,11,11">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="52" />
+                                                    <ColumnDefinition Width="48" />
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
-                                                <Grid Width="52" Height="52" CornerRadius="12" Background="{x:Bind Placeholder}" VerticalAlignment="Center">
+                                                <Grid Width="48" Height="48" CornerRadius="12" Background="{x:Bind Placeholder}" VerticalAlignment="Center">
                                                     <TextBlock Text="{x:Bind Initial}" FontSize="20" FontWeight="SemiBold" Foreground="#E6FFFFFF"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Grid>
@@ -243,7 +242,7 @@
                                                 </StackPanel>
                                                 <Button Grid.Column="2" Style="{StaticResource RoundButtonStyle}" VerticalAlignment="Center" Click="OnWatchedMore"
                                                         ToolTipService.ToolTip="More" AutomationProperties.Name="More">
-                                                    <FontIcon Glyph="&#xE712;" FontSize="15" />
+                                                    <FontIcon Glyph="&#xE712;" FontSize="16" />
                                                 </Button>
                                             </Grid>
                                         </Grid>
@@ -254,7 +253,7 @@
 
                         <!-- the albums the site lists, read where pages are; more load as the page scrolls near their end -->
                         <StackPanel x:Name="AlbumsSection">
-                            <Grid ColumnSpacing="10" Margin="24,20,0,8">
+                            <Grid ColumnSpacing="8" Margin="16,24,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -264,7 +263,7 @@
                                 <TextBlock x:Name="WhereText" Grid.Column="1" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" TextWrapping="NoWrap"
                                            TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind WhereText.Text, Mode=OneWay}" />
                             </Grid>
-                            <StackPanel x:Name="AlbumsStatus" Orientation="Horizontal" Spacing="8" Margin="24,0,0,8" Visibility="Collapsed">
+                            <StackPanel x:Name="AlbumsStatus" Orientation="Horizontal" Spacing="8" Margin="16,0,0,8" Visibility="Collapsed">
                                 <ProgressRing x:Name="AlbumsRing" Width="14" Height="14" IsActive="False" VerticalAlignment="Center" />
                                 <TextBlock x:Name="AlbumsText" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
                             </StackPanel>
@@ -306,19 +305,19 @@
                                                 <Button Style="{StaticResource RowButtonStyle}" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnDownloadAlbumCard"
                                                         ToolTipService.ToolTip="Download album" AutomationProperties.Name="Download album">
                                                     <Grid>
-                                                        <FontIcon Glyph="&#xE896;" FontSize="15" Opacity="{x:Bind ArrowOpacity, Mode=OneWay}">
+                                                        <FontIcon Glyph="&#xE896;" FontSize="16" Opacity="{x:Bind ArrowOpacity, Mode=OneWay}">
                                                             <FontIcon.OpacityTransition>
                                                                 <ScalarTransition Duration="0:0:0.2" />
                                                             </FontIcon.OpacityTransition>
                                                         </FontIcon>
-                                                        <FontIcon Glyph="&#xE73E;" FontSize="15" Opacity="{x:Bind DoneOpacity, Mode=OneWay}">
+                                                        <FontIcon Glyph="&#xE73E;" FontSize="16" Opacity="{x:Bind DoneOpacity, Mode=OneWay}">
                                                             <FontIcon.OpacityTransition>
                                                                 <ScalarTransition Duration="0:0:0.2" />
                                                             </FontIcon.OpacityTransition>
                                                         </FontIcon>
                                                     </Grid>
                                                 </Button>
-                                                <Border Grid.Row="1" Background="{ThemeResource FerryWashBrush}" Opacity="{x:Bind DoneOpacity, Mode=OneWay}">
+                                                <Border Grid.Row="1" CornerRadius="0,0,20,20" Background="{ThemeResource FerryWashBrush}" Opacity="{x:Bind DoneOpacity, Mode=OneWay}">
                                                     <Border.OpacityTransition>
                                                         <ScalarTransition Duration="0:0:0.2" />
                                                     </Border.OpacityTransition>
@@ -328,8 +327,13 @@
                                                     <TextBlock Text="{x:Bind Facts, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap"
                                                                TextTrimming="CharacterEllipsis" />
                                                 </StackPanel>
+                                                <Border Grid.RowSpan="2" CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" IsHitTestVisible="False" />
                                                 <Border Grid.RowSpan="2" CornerRadius="20" BorderThickness="2" BorderBrush="{ThemeResource FerryInkBrush}" IsHitTestVisible="False"
-                                                        Opacity="{x:Bind HoverOpacity, Mode=OneWay}" />
+                                                        Opacity="{x:Bind HoverOpacity, Mode=OneWay}">
+                                                    <Border.OpacityTransition>
+                                                        <ScalarTransition Duration="0:0:0.12" />
+                                                    </Border.OpacityTransition>
+                                                </Border>
                                             </Grid>
                                         </Button>
                                     </DataTemplate>
@@ -352,7 +356,7 @@
                             <TextBlock x:Name="ServerDownWords" FontSize="16" LineHeight="24" TextWrapping="Wrap" />
                             <TextBlock x:Name="ServerDownDetail" Style="{StaticResource CaptionMutedStyle}" />
                             <services:WrapRow Spacing="8" Margin="0,16,0,0">
-                                <Button Style="{StaticResource InkPillStyle}" Click="OnRetryServer" Content="Try now" />
+                                <Button Style="{StaticResource InkPillStyle}" Click="OnRetryServer" Content="Try now" services:ButtonIcon.Glyph="&#xE72C;" />
                                 <Button x:Name="WaitingBack" Style="{StaticResource SoftPillStyle}" Content="Back to the albums" Click="OnClosePage" Visibility="Collapsed" />
                             </services:WrapRow>
                         </StackPanel>
@@ -361,7 +365,7 @@
                     <!-- where the tools lie, over the list, until the page has scrolled them to its top (PinTools) -->
                     <Border x:Name="ToolsSlot" Visibility="Collapsed" />
 
-                    <StackPanel x:Name="NoMatch" Orientation="Horizontal" Spacing="8" Margin="29,6,5,0" Visibility="Collapsed">
+                    <StackPanel x:Name="NoMatch" Orientation="Horizontal" Spacing="8" Margin="21,8,5,0" Visibility="Collapsed">
                         <TextBlock Text="No files match" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
                         <Button Content="Clear filters" Style="{StaticResource QuietButtonStyle}" Click="OnClearFilters" />
                     </StackPanel>
@@ -414,7 +418,7 @@
                                 <Button.ScaleTransition>
                                     <Vector3Transition Duration="0:0:0.15" />
                                 </Button.ScaleTransition>
-                                <FontIcon Glyph="{x:Bind ViewGlyph}" FontSize="13" />
+                                <FontIcon Glyph="{x:Bind ViewGlyph}" FontSize="16" />
                             </Button>
                             <!-- with the pointer on the card: this file to Downloads, a tick once it is there -->
                             <Button Style="{StaticResource PictureButtonStyle}" CenterPoint="16,16,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" Click="OnDownloadFile"
@@ -428,12 +432,12 @@
                                     <Vector3Transition Duration="0:0:0.15" />
                                 </Button.ScaleTransition>
                                 <Grid>
-                                    <FontIcon Glyph="&#xE896;" FontSize="13" Opacity="{x:Bind ArrowOpacity, Mode=OneWay}">
+                                    <FontIcon Glyph="&#xE896;" FontSize="16" Opacity="{x:Bind ArrowOpacity, Mode=OneWay}">
                                         <FontIcon.OpacityTransition>
                                             <ScalarTransition Duration="0:0:0.2" />
                                         </FontIcon.OpacityTransition>
                                     </FontIcon>
-                                    <FontIcon Glyph="&#xE73E;" FontSize="13" Opacity="{x:Bind DoneOpacity, Mode=OneWay}">
+                                    <FontIcon Glyph="&#xE73E;" FontSize="16" Opacity="{x:Bind DoneOpacity, Mode=OneWay}">
                                         <FontIcon.OpacityTransition>
                                             <ScalarTransition Duration="0:0:0.2" />
                                         </FontIcon.OpacityTransition>
@@ -448,6 +452,7 @@
                             <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionMutedStyle}" FontSize="12" LineHeight="16" TextWrapping="NoWrap"
                                        TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Detail}" />
                         </StackPanel>
+                        <Border Grid.RowSpan="2" CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" IsHitTestVisible="False" />
                     </Grid>
                 </DataTemplate>
             </GridView.ItemTemplate>
@@ -473,41 +478,41 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid x:Name="SearchHost" Width="220">
-                    <TextBox x:Name="SearchBox" Style="{StaticResource FindBoxStyle}" Height="44" CornerRadius="22" Padding="42,11,12,10" FontSize="14"
+                    <TextBox x:Name="SearchBox" Style="{StaticResource FindBoxStyle}"
                              PlaceholderText="Find in this album" TextChanged="OnSearchChanged" KeyDown="OnSearchKeyDown"
                              ToolTipService.ToolTip="Every word must match" AutomationProperties.Name="Search file names" />
-                    <FontIcon Style="{StaticResource FindGlyphStyle}" FontSize="14" Margin="17,0,0,0" />
+                    <FontIcon Style="{StaticResource FindGlyphStyle}" />
                 </Grid>
                 <!-- it scrolls sideways only when the window is narrower than it -->
                 <ScrollViewer x:Name="KindsHost" Grid.Column="1" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
                               VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
                     <StackPanel Orientation="Horizontal" Spacing="2">
                         <RadioButton x:Name="AllToggle" AutomationProperties.Name="All" Style="{StaticResource SegmentItemStyle}" IsChecked="True" Click="OnFilterClicked">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="All" />
                                 <TextBlock x:Name="AllCount" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="VideosToggle" AutomationProperties.Name="Videos" Style="{StaticResource SegmentItemStyle}" Click="OnFilterClicked">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="Videos" />
                                 <TextBlock x:Name="VideosCount" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="ImagesToggle" AutomationProperties.Name="Images" Style="{StaticResource SegmentItemStyle}" Click="OnFilterClicked">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="Images" />
                                 <TextBlock x:Name="ImagesCount" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="ArchivesToggle" AutomationProperties.Name="Archives" Style="{StaticResource SegmentItemStyle}" Click="OnFilterClicked">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="Archives" />
                                 <TextBlock x:Name="ArchivesCount" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="OthersToggle" AutomationProperties.Name="Other" Style="{StaticResource SegmentItemStyle}" Click="OnFilterClicked">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="Other" />
                                 <TextBlock x:Name="OthersCount" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                             </StackPanel>
@@ -519,8 +524,8 @@
                         <Button.Flyout>
                             <MenuFlyout x:Name="SizeMenu" Placement="BottomEdgeAlignedLeft" />
                         </Button.Flyout>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE71C;" FontSize="14" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE71C;" FontSize="16" />
                             <TextBlock x:Name="SizeText" />
                         </StackPanel>
                     </Button>
@@ -528,26 +533,29 @@
                         <Button.Flyout>
                             <MenuFlyout x:Name="SortMenu" Placement="BottomEdgeAlignedLeft" />
                         </Button.Flyout>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE8CB;" FontSize="14" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8CB;" FontSize="16" />
                             <TextBlock x:Name="SortText" />
                         </StackPanel>
                     </Button>
-                    <ToggleButton x:Name="DescendingToggle" Width="44" Padding="0" Click="OnFilterClicked"
+                    <ToggleButton x:Name="DescendingToggle" Width="40" Padding="0" Click="OnFilterClicked"
                                   ToolTipService.ToolTip="Reverse the order" AutomationProperties.Name="Reverse the order">
-                        <FontIcon Glyph="&#xE74B;" FontSize="14" />
+                        <FontIcon Glyph="&#xE74B;" FontSize="16" />
                     </ToggleButton>
                     <ToggleButton x:Name="HideInDownloadsBox" Click="OnFilterClicked"
                                   ToolTipService.ToolTip="Hide queued and downloaded" AutomationProperties.Name="Hide queued and downloaded">
-                        <TextBlock Text="Hide queued and downloaded" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xED1A;" FontSize="16" />
+                            <TextBlock Text="Hide queued and downloaded" />
+                        </StackPanel>
                     </ToggleButton>
                 </services:WrapRow>
             </Grid>
         </Border>
 
         <!-- what is selected on the page open, and what to do with it, over the page's bottom edge, with a soft shadow -->
-        <Border x:Name="SelectionBar" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,18"
-                Padding="24,8,8,8" CornerRadius="30" BorderThickness="1" MaxWidth="720" Translation="0,0,32"
+        <Border x:Name="SelectionBar" Visibility="Collapsed" services:Motion.Arrives="True" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,16"
+                Padding="24,8,8,8" CornerRadius="29" BorderThickness="1" MaxWidth="720" Translation="0,0,32"
                 Background="{ThemeResource FerryRaisedBrush}" BorderBrush="{ThemeResource FerryLineStrongBrush}">
             <Border.Shadow>
                 <ThemeShadow />
@@ -573,7 +581,10 @@
                 <Button x:Name="SelectAllButton" Grid.Column="1" Style="{StaticResource QuietButtonStyle}" VerticalAlignment="Center" Click="OnSelectAll" />
                 <Button x:Name="AddButton" Grid.Column="2" Style="{StaticResource InkPillStyle}" VerticalAlignment="Center"
                         IsEnabled="False" Click="OnAddToDownloads">
-                    <TextBlock x:Name="AddText" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE896;" FontSize="16" />
+                        <TextBlock x:Name="AddText" />
+                    </StackPanel>
                 </Button>
             </Grid>
         </Border>

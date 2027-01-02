@@ -144,13 +144,13 @@ public static class Dialogs
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = new TextBlock { Text = title, Style = Application.Current.Resources["HeadingStyle"] as Style, FontSize = 28, LineHeight = 36, TextWrapping = TextWrapping.Wrap },
+            Title = new TextBlock { Text = title, Style = Application.Current.Resources["HeadingStyle"] as Style, FontSize = 24, LineHeight = 32, TextWrapping = TextWrapping.Wrap },
             Content = content,
             Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
             RequestedTheme = (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default,
         };
         AutomationProperties.SetName(dialog, title); // a title that isn't text by itself isn't read out
-        dialog.CornerRadius = new CornerRadius(28);
+        dialog.CornerRadius = new CornerRadius(24);
         dialog.Loaded += (_, _) => ShapeButtons(dialog);
         return dialog;
     }
@@ -160,7 +160,8 @@ public static class Dialogs
     {
         foreach (var button in VisualTree.Descendants<Button>(dialog).Where(button => button.Name is "PrimaryButton" or "SecondaryButton" or "CloseButton"))
         {
-            (button.Height, button.CornerRadius) = (44, new CornerRadius(22));
+            (button.Height, button.CornerRadius) = (40, new CornerRadius(20));
+            button.BackgroundSizing = BackgroundSizing.OuterBorderEdge;
             button.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         }
     }
@@ -255,7 +256,7 @@ public static class Dialogs
             CornerRadius = new CornerRadius(IconTile / 2),
             VerticalAlignment = VerticalAlignment.Top,
             Background = Pill.Wash(tint),
-            Child = new FontIcon { Glyph = glyph, FontSize = 18, Foreground = tint },
+            Child = new FontIcon { Glyph = glyph, FontSize = 16, Foreground = tint },
         };
         var words = new ContentPresenter { Content = content, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(words, 1);

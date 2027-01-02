@@ -25,7 +25,7 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
     private static readonly PropertyChangedEventArgs AllChanged = new(string.Empty);
 
     // what changes with every tick of a download; the rest changes with its state, or when it is said again
-    private static readonly PropertyChangedEventArgs[] ProgressChanged = Changes(nameof(Percent), nameof(FillWidth), nameof(RestWidth), nameof(Line), nameof(Detail));
+    private static readonly PropertyChangedEventArgs[] ProgressChanged = Changes(nameof(Percent), nameof(Share), nameof(Line), nameof(Detail));
     private static readonly PropertyChangedEventArgs[] MarkChanged = Changes(nameof(RowBackground), nameof(RingBrush), nameof(MoreOpacity));
 
     // shared by every row: a tick of a download makes no brushes
@@ -50,11 +50,12 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
     /// <summary>It waits or is done, so it is only a line, without a row of its own to fill.</summary>
     public bool IsQuiet => Section is QueueSection.UpNext or QueueSection.Done;
 
-    /// <summary>The row filled as far as the file has come, as the shares of its width before and after that.</summary>
-    public GridLength FillWidth => new(Fill, GridUnitType.Star);
-    public GridLength RestWidth => new(100 - Fill, GridUnitType.Star);
+    /// <summary>What kind of file it is.</summary>
+    public string Glyph => Glyphs.ForFile(Name);
+
+    /// <summary>How much of the row is filled: as far as the file has come, from 0 to 1.</summary>
+    public double Share => ShowPercent ? Progress / 100 : 0;
     public Brush? FillBrush { get; private set; }
-    private double Fill => ShowPercent ? Progress : 0;
 
     /// <summary>In server mode, the server has all of it: a fainter fill, which what comes here covers.</summary>
     public bool ServerDone { get; private set; }
@@ -70,9 +71,7 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
         : Hovered ? Lifted() : ThemeBrushes.Get(ThemeBrushes.Card, _theme);
 
     public Brush? RingBrush =>
-        Selected ? ThemeBrushes.Get(ThemeBrushes.Primary, _theme)
-        : ThemeBrushes.HighContrast && !IsQuiet ? ThemeBrushes.Get(ThemeBrushes.CardStroke, _theme) // nothing else marks where a row is
-        : Clear;
+        Selected ? ThemeBrushes.Get(ThemeBrushes.Primary, _theme) : Clear;
 
     private ElementTheme _theme;
 

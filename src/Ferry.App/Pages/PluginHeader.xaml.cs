@@ -27,6 +27,13 @@ public sealed partial class PluginHeader : UserControl
         }
     }
 
+    /// <summary>The plugin's icon.</summary>
+    public string Glyph
+    {
+        get => Mark.Glyph;
+        set => Mark.Glyph = value;
+    }
+
     /// <summary>What the plugin does, in a line under its name.</summary>
     public string What
     {

@@ -154,8 +154,7 @@ public sealed partial class LockPage : Page
             dot.StrokeThickness = on ? 0 : 2; // an empty dot is its outline, from the style, which follows the theme
         }
         // and the water behind rises, to the top with the last digit
-        Water.Height = new GridLength(_wrong ? 0 : _typed.Length, GridUnitType.Star);
-        Above.Height = new GridLength(AppLock.PinLength - (_wrong ? 0 : _typed.Length), GridUnitType.Star);
+        Water.Level = _wrong ? 0 : (double)_typed.Length / AppLock.PinLength;
         AutomationName($"{_typed.Length} of {AppLock.PinLength} digits");
     }
 

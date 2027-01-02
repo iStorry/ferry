@@ -44,6 +44,7 @@ public sealed partial class PluginOptionsPage : Page
         var on = plugin.IsOn(_app.Settings);
         var locked = _app.Settings[plugin.Enabled].Source == SettingSource.Environment;
         Header.Title = plugin.Name;
+        Header.Glyph = card.Glyph;
         Header.What = plugin.Enabled.Help;
         Header.ShowOn(on);
         Header.Toggle.IsOn = on;
@@ -70,9 +71,9 @@ public sealed partial class PluginOptionsPage : Page
 
         Notes.Children.Clear();
         if (card.Reads.Count > 0)
-            Notes.Children.Add(SettingRows.Card("Works with", string.Join(", ", card.Reads)));
+            Notes.Children.Add(SettingRows.Card("\uE774", "Works with", string.Join(", ", card.Reads)));
         if (card.Limits.Count > 0)
-            Notes.Children.Add(SettingRows.Card("Good to know", string.Join(' ', card.Limits)));
+            Notes.Children.Add(SettingRows.Card("\uE946", "Good to know", string.Join(' ', card.Limits)));
         Notes.Visibility = Shown(Notes.Children.Count > 0);
 
         InstalledRows.Children.Clear();
@@ -109,7 +110,7 @@ public sealed partial class PluginOptionsPage : Page
         controls.Children.Add(save);
         controls.Children.Add(remove);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, secret.Title);
-        return SettingRows.Card(secret.Title, secret.Help, controls);
+        return SettingRows.Card("\uE8D7", secret.Title, secret.Help, controls);
     }
 
     /// <summary>Whose an installed plugin is, how it does on the server, where a newer one is looked for, and the ways to update it and take it off.</summary>
@@ -149,7 +150,7 @@ public sealed partial class PluginOptionsPage : Page
                 App.Window?.ShowPlugins();
         };
         buttons.Children.Add(remove);
-        return SettingRows.Card($"Version {manifest.Version}, by {manifest.Publisher}", $"It runs on your server, never on this PC. It is {signed}.{updates}{onServer}", buttons);
+        return SettingRows.Card("\uEA86", $"Version {manifest.Version}, by {manifest.Publisher}", $"It runs on your server, never on this PC. It is {signed}.{updates}{onServer}", buttons);
     }
 
     /// <summary>What uses a secret reads it when the settings are read, so they are read again.</summary>
@@ -173,7 +174,7 @@ public sealed partial class PluginOptionsPage : Page
         var folder = Path.Combine(AppContext.BaseDirectory, "extension");
         var open = new Button { Content = "Show folder" };
         open.Click += (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
-        return SettingRows.Card("The extension",
+        return SettingRows.Card("\uEA86", "The extension",
             "In Chrome or Edge: open the extensions page, turn on developer mode, choose Load unpacked, and pick this folder. Then right-click a link.", open);
     }
 
