@@ -70,7 +70,7 @@ public sealed partial class MainWindow
         WatchBadge.Value = added;
         WatchBadge.Visibility = Wide(added > 0);
         WatchDot.Visibility = added > 0 && _compact ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetName(BrowserItem, added > 0 ? $"Browser, {added} new in watched albums" : "Browser");
+        AutomationProperties.SetName(BrowserItem, added > 0 ? $"Search, {added} new in watched albums" : "Search");
     }
 
     /// <summary>The heading over what plugins add, while there is any; a line for it in a narrow window.</summary>

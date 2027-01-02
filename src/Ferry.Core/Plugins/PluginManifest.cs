@@ -39,16 +39,19 @@ public sealed record ManifestSetting(string Name, SettingType Type, string Defau
 /// <param name="SiteIds">the ids of its sites, which the files it downloads carry</param>
 /// <param name="Pages">which of its links are pages to browse; null when it has none</param>
 /// <param name="LooksUpTitles">it can say which versions of a title its site lists, for the Library page</param>
+/// <param name="Lists">the lists its site has besides the latest albums; null when it has none</param>
 /// <param name="Update">where a newer package is looked for, if anywhere</param>
 public sealed partial record PluginManifest(string Id, string Name, string Version, int Api, string Entry, string Type, string Publisher,
                                             string What, PluginAbout About, LinkClaims Claims, ManifestSetting Enabled,
                                             IReadOnlyList<ManifestSetting> Settings, IReadOnlyList<PluginSecret> Secrets, IReadOnlyList<string> SiteIds,
-                                            PagePatterns? Pages = null, bool LooksUpTitles = false, Uri? Update = null)
+                                            PagePatterns? Pages = null, bool LooksUpTitles = false, Uri? Update = null,
+                                            IReadOnlyList<AlbumListing>? Lists = null)
 {
     public const string FileName = "plugin.json";
 
     private const int MaxName = 60;
     private const int MaxId = 64;
+    private const int MaxLists = 8;
 
     /// <summary>The manifest of <paramref name="plugin"/>, for packing it.</summary>
     /// <param name="type">the plugin's type, by its full name</param>
@@ -57,7 +60,8 @@ public sealed partial record PluginManifest(string Id, string Name, string Versi
         var site = plugin.Plugin;
         return new PluginManifest(plugin.Id, site.Name, version, PluginApi.Version, entry, type, plugin.Publisher, site.Enabled.Help, site.About,
                                   plugin.Claims, ManifestSetting.From(site.Enabled), [.. site.Options.Select(ManifestSetting.From)], site.Secrets, site.SiteIds,
-                                  (plugin as IBrowsingPlugin)?.Pages, plugin is ILookupPlugin, update);
+                                  (plugin as IBrowsingPlugin)?.Pages, plugin is ILookupPlugin, update,
+                                  (plugin as IBrowsingPlugin)?.Lists is { Count: > 0 } lists ? lists : null);
     }
 
     public string ToJson() => JsonSerializer.Serialize(this, PluginJson.Default.PluginManifest);
@@ -113,6 +117,9 @@ public sealed partial record PluginManifest(string Id, string Name, string Versi
             return $"Its site's id, \"{site}\", isn't one: lower-case letters and digits, with dots or dashes between them.";
         if (Pages?.Problem() is { } pages)
             return pages;
+        if (Lists is { } lists && (lists.Count > MaxLists || lists.Any(list => list.Id.Length > MaxId || !IdForm().IsMatch(list.Id) || !IsLine(list.Name, MaxName))
+                                   || lists.DistinctBy(list => list.Id).Count() != lists.Count))
+            return $"Its lists of albums aren't ones: at most {MaxLists}, each with an id of its own and a name.";
         // every web link would be its own, and nothing else could be downloaded
         if (Claims.Schemes.FirstOrDefault(scheme => !Uri.CheckSchemeName(scheme) || scheme is "http" or "https" or "file") is { } scheme)
             return $"It can't take every \"{scheme}\" link.";

@@ -150,7 +150,7 @@ public sealed partial class TabsPage : Page
         {
             BrowserTabViewModel.Count(_viewing.Tabs.Count, "tab"),
             _viewing.Tabs.Sum(tab => tab.NewFiles) is var added and > 0 ? BrowserTabViewModel.Count(added, "new file") : null,
-            here ? "in the Browser now" : null,
+            here ? "in Search now" : null,
             _viewing.IsKept ? "kept on this PC" : "goes when Ferry quits",
         }.OfType<string>());
     }

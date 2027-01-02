@@ -1,7 +1,10 @@
 using Ferry.Core;
 namespace Ferry.Core.Browse;
 
-/// <summary>An album as its site lists it: its link, its name, how many files it says it has, and its picture.</summary>
+/// <summary>
+/// An album as its site lists it: its link, its name, how many files it says it has, and its picture. One of a site's
+/// other lists (<see cref="AlbumListing"/>) may have files of their own among them, which <see cref="PageLink.Kind"/> says.
+/// </summary>
 /// <param name="Files">the count the card shows, or null if it shows none</param>
 /// <param name="Thumbnail">the card's picture, or null if it has none</param>
 public sealed record AlbumCard(PageLink Link, string Title, int? Files, Uri? Thumbnail);
@@ -13,7 +16,15 @@ public sealed record AlbumQuery(string Search = "", int Page = 1)
     public const int MaxSearch = 200;
 
     public static AlbumQuery Latest { get; } = new();
+
+    /// <summary>Another of the site's lists, by its <see cref="AlbumListing.Id"/>, in place of the latest; null for those. It isn't searched.</summary>
+    public string? List { get; init; }
 }
+
+/// <summary>A list a site has besides its latest albums, such as its most viewed: a choice on the Search page.</summary>
+/// <param name="Id">what the plugin knows it by (<see cref="AlbumQuery.List"/>): lower-case letters and digits, with dots or dashes between them</param>
+/// <param name="Name">what the page calls it</param>
+public sealed record AlbumListing(string Id, string Name);
 
 /// <summary>What an album's own page says about all of it ("(2.13 GB) 663 Files"); null for what it doesn't say.</summary>
 public sealed record AlbumDetails(int? Files, long? Size);

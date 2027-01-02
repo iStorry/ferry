@@ -2,7 +2,7 @@
 
 ## 0.0.8 (pre-release)
 
-The Browser has tabs and sessions. Ferry can start with Windows, keeps the PC awake while it downloads, and lets you
+Search, which was the Browser, has tabs and sessions. Ferry can start with Windows, keeps the PC awake while it downloads, and lets you
 choose what is downloaded next. Every page and window has a new, simpler look.
 
 - Every page starts with its name, with what finds something on it beside that. What belongs together is the rows of one
@@ -28,7 +28,9 @@ choose what is downloaded next. Every page and window has a new, simpler look.
 - Click a file's name, or press Enter on it, to open it on a page of its own, in place of the panel at the side. Esc,
   Alt+Left or the mouse's back button goes back. On every page that has one, the button back stays as the
   page scrolls. Ctrl or Shift with a click selects several, as before.
-- The Browser has tabs, listed under it in the sidebar on every page. Ctrl+click, a middle click or Open in new tab on an
+- The Browser is called Search. Over its albums are the site's other lists, such as its most viewed, when its plugin has
+  any; a list may be of files by themselves, which open and download as an album does.
+- Search has tabs, listed under it in the sidebar on every page. Ctrl+click, a middle click or Open in new tab on an
   album opens it in a tab behind the one you are in, and each tab keeps its place, filters and selection. Ctrl+T opens a
   tab, Ctrl+W closes one, Ctrl+Shift+T brings it back, Ctrl+Tab and Ctrl+1 to Ctrl+9 go from one to another.
 - A session is a set of tabs; start another to look into something else. The Tabs page (Ctrl+Shift+A) shows a

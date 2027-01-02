@@ -15,7 +15,8 @@ namespace Ferry.App.Pages;
 /// On the home: the albums the site lists, read by the server, or those a
 /// search finds. The first page is read the first time the home shows, or once the server can be reached, and again
 /// on Refresh or a search; the next page as the page scrolls near the end of the cards. Each album's own page is then
-/// read for its files and size, which can hide the small ones (BrowserPage.AlbumCards.cs).
+/// read for its files and size, which can hide the small ones (BrowserPage.AlbumCards.cs). The site's other lists are
+/// choices over the albums (BrowserPage.Lists.cs).
 /// </summary>
 public sealed partial class BrowserPage
 {
@@ -67,6 +68,7 @@ public sealed partial class BrowserPage
     {
         AlbumGrid.ItemsSource = _shownAlbums;
         AlbumSearch.Text = Tab.Search;
+        ShowLists();
         var remembered = long.TryParse(_app.State(AlbumSizeState), out var minSize) ? minSize : 0;
         var index = Array.FindIndex(AlbumSizes, size => size.MinSize == remembered);
         AlbumSizeBox.ItemsSource = AlbumSizes.Select(size => size.Label).ToList();
@@ -231,6 +233,8 @@ public sealed partial class BrowserPage
         _albumsTried = true;
         RefreshAlbumsButton.IsEnabled = false;
         var search = AlbumSearch.Text.Trim();
+        if (!more && search.Length > 0)
+            ChooseList(null); // the latest are what is searched
         if (more)
         {
             AlbumsMoreRing.IsActive = true;
@@ -245,7 +249,7 @@ public sealed partial class BrowserPage
         var read = false;
         try
         {
-            var albums = await _albums.ReadAsync(search, more, reading.Token, fresh);
+            var albums = await _albums.ReadAsync(search, more, reading.Token, fresh, _list);
             if (more)
                 AddAlbumCards(albums);
             else

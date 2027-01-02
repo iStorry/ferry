@@ -119,7 +119,8 @@ public sealed partial class BrowserPage
         AlbumDetails? details;
         try
         {
-            details = await _app.Browse.DetailsAsync(card.Album.Link, cancel);
+            // only an album's page says how many files there are and how large they are
+            details = card.IsAlbum ? await _app.Browse.DetailsAsync(card.Album.Link, cancel) : null;
         }
         catch (StageException)
         {
@@ -304,7 +305,7 @@ public sealed partial class BrowserPage
         var behind = MenuItem("Open in new tab", NewTabGlyph, () => OpenBehind(card));
         behind.KeyboardAcceleratorTextOverride = "Ctrl click";
         menu.Items.Add(behind);
-        menu.Items.Add(MenuItem("Download album", "\uE896", () => _ = DownloadAlbumAsync(card)));
+        menu.Items.Add(MenuItem(card.DownloadLabel, "\uE896", () => _ = DownloadAlbumAsync(card)));
         if (args.TryGetPosition(sender, out var point))
             menu.ShowAt(sender, point);
         else
@@ -332,6 +333,12 @@ public sealed partial class BrowserPage
             return;
         }
         card.ShowDownload("Adding…", downloading: true);
+        if (!card.IsAlbum)
+        {
+            var file = await AddToDownloadsAsync([card.Album.Link.Original.ToString()]);
+            card.ShowDownload(file is null ? "" : file.Added.Count > 0 ? "Added" : "In Downloads", downloading: false, added: file is { Rejected.Count: 0 });
+            return;
+        }
         try
         {
             var page = await _app.Browse.OpenAsync(card.Album.Link, CancellationToken.None);

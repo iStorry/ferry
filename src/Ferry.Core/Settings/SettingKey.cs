@@ -221,9 +221,9 @@ public sealed record SettingKey(string Name, SettingType Type, string Default, s
     { Title = "Watch the clipboard for links" };
 
     public static readonly SettingKey MediaRoute = new("FERRY_MEDIA_ROUTE", SettingType.Choice, "server",
-        "How videos and pictures you look at in the Browser come: through the server, which the site then sees as it does for downloads, or straight to this PC, which is faster.", Shown: true, AppOnly: true)
+        "How videos and pictures you look at in Search come: through the server, which the site then sees as it does for downloads, or straight to this PC, which is faster.", Shown: true, AppOnly: true)
     {
-        Title = "Videos and pictures in the Browser",
+        Title = "Videos and pictures in Search",
         Choices = ["server", "pc"],
     };
 

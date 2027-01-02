@@ -340,7 +340,7 @@ public sealed partial class MainWindow : Window
     private static Type PageFor(RadioButton item) => item.Tag switch
     {
         "About" => typeof(AboutPage),
-        "Browser" => typeof(BrowserPlace),
+        "Search" => typeof(BrowserPlace),
         "Library" => typeof(LibraryPage),
         "Plugins" => typeof(PluginsPage),
         "Server" => typeof(ServerPage),

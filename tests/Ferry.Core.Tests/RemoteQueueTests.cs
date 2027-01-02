@@ -1029,10 +1029,12 @@ public sealed class RemoteQueueTests : IAsyncLifetime, IDisposable
 
         public PassedCheck? Pass;
         public int Asked;
+        public Ferry.Core.Browse.AlbumQuery? Query;
 
         public Task<IReadOnlyList<Ferry.Core.Browse.AlbumCard>> AlbumsAsync(Ferry.Core.Browse.AlbumQuery query, CancellationToken cancel)
         {
             Asked++;
+            Query = query;
             return Pass is null
                 ? throw new StageException(Stage.Resolve, "albums.example wants a person.") { Check = Check }
                 : Task.FromResult<IReadOnlyList<Ferry.Core.Browse.AlbumCard>>([]);
@@ -1050,6 +1052,21 @@ public sealed class RemoteQueueTests : IAsyncLifetime, IDisposable
         var host = AgentHost.Start(Agent, browsing: new AgentBrowsing("Example", _ => true, (_, _) => null, _ => site), passed: pass => site.Pass = pass);
         _running.Add(host);
         return host;
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("most-viewed")]
+    public async Task TheListAskedForReachesTheSite(string? list)
+    {
+        var site = new CheckedSite { Pass = new PassedCheck(CheckedSite.Check.Page, "pass", "earned", "A browser") };
+        var pc = Pc();
+        await AttachAsync(pc, StartAgent(site));
+        var query = new Ferry.Core.Browse.AlbumQuery(Page: 2) { List = list };
+
+        await new RemotePageBrowser(pc).AlbumsAsync(query, _stop.Token).WaitAsync(Patience);
+
+        Assert.Equal(query, site.Query);
     }
 
     [Fact]
