@@ -118,6 +118,7 @@ public sealed partial class MainWindow
             Taskbar.Show(Taskbar.State.Paused, fraction);
         else
             Taskbar.Show(Taskbar.State.None);
+        KeepAwake.Follow(_app.Settings.Boolean(SettingKey.KeepAwake) && _app.Queue.ComesHere(items));
         QueueRing.Value = fraction;
         QueueRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         DownloadsGlyph.FontSize = busy ? 12 : 16;

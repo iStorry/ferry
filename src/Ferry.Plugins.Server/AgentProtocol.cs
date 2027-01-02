@@ -50,6 +50,9 @@ public enum AgentCommand
     Remove,
     Rename,
     SetLimit,
+
+    /// <summary>Move waiting files (<see cref="AgentRequest.Ids"/>) in the line (<see cref="AgentRequest.Move"/>).</summary>
+    Move,
     PauseAll,
     ResumeAll,
 
@@ -115,6 +118,9 @@ public enum AgentEventKind
     Updated,
     Removed,
 
+    /// <summary>Files moved in the line: <see cref="AgentMessage.Order"/> has all of them, in order.</summary>
+    Reordered,
+
     /// <summary>The watched albums changed: <see cref="AgentMessage.Albums"/> has all of them.</summary>
     WatchedChanged,
 }
@@ -130,12 +136,14 @@ public enum AgentEventKind
 /// <param name="Details">Add, Details, Expand, Read, Media: what to send with every request for these files; kept in the agent's memory only</param>
 /// <param name="Sha256">Add: what the finished file must hash to</param>
 /// <param name="Pass">Passed: the check and what passing it earned; kept in the agent's memory only</param>
+/// <param name="Ids">Move: the files to move</param>
+/// <param name="Move">Move: where they go</param>
 internal sealed record AgentRequest(int Id, AgentCommand Command, Guid? Item = null, List<string>? Lines = null,
                                     string? Name = null, long? BytesPerSecond = null, bool? Flag = null,
                                     string? Version = null, Dictionary<string, string>? Settings = null,
                                     string? Link = null, string? Folder = null, RequestDetails? Details = null, string? Sha256 = null,
                                     BrowsedPage? Page = null, AlbumQuery? Query = null, Dictionary<string, string>? Secrets = null,
-                                    PassedCheck? Pass = null);
+                                    PassedCheck? Pass = null, List<Guid>? Ids = null, QueueMove? Move = null);
 
 /// <summary>
 /// One line from the agent to the PC: the answer to request <see cref="Answers"/>, or an event
@@ -155,6 +163,7 @@ internal sealed record AgentRequest(int Id, AgentCommand Command, Guid? Item = n
 /// <param name="Name">Read: the file's name as its site gives it</param>
 /// <param name="Size">FileInfo: the finished file's size. Read: the file's size, when its site says it before downloading</param>
 /// <param name="Check">with <see cref="Error"/>: the site wants a check only a person can pass, and this is it</param>
+/// <param name="Order">the Reordered event: every file in the queue, in order</param>
 /// <param name="Media">Media: where the video's or picture's bytes are, and what to send for them</param>
 internal sealed record AgentMessage(int? Answers = null, string? Error = null, Stage? ErrorStage = null,
                                     string? Version = null, List<RemoteItem>? Items = null,
@@ -165,7 +174,7 @@ internal sealed record AgentMessage(int? Answers = null, string? Error = null, S
                                     string? Name = null, List<AgentPlugin>? Plugins = null, BrowsedPage? Page = null,
                                     List<WatchedAlbum>? Albums = null, List<AlbumCard>? Cards = null, byte[]? Picture = null,
                                     AlbumDetails? Details = null, List<FoundTitle>? Titles = null, PersonCheck? Check = null,
-                                    MediaSource? Media = null);
+                                    MediaSource? Media = null, List<Guid>? Order = null);
 
 /// <summary>The one plugin whose site the agent browses, for the Browser page: its pages, its list of albums, and albums watched.</summary>
 /// <param name="Name">what people call the plugin</param>

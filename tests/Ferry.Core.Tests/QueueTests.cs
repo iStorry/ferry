@@ -117,6 +117,41 @@ public sealed class QueueTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task AMovedFileIsDownloadedNextAndTheOrderIsSaved()
+    {
+        var a = AddFile("a", seed: 1, holdAt: MiB);
+        var d = AddFile("d", seed: 4, holdAt: MiB);
+        AddFile("b", seed: 2);
+        AddFile("c", seed: 3);
+        var queue = Queue(filesAtOnce: 1, connections: 1);
+        var ids = (await queue.AddAsync([Link("a"), Link("b"), Link("c"), Link("d")])).Added.Select(i => i.Id).ToList();
+        await a.Held.Task.WaitAsync(Patience);
+        await queue.PauseAsync(ids[1]);
+        var reordered = 0;
+        queue.Reordered += () => reordered++;
+
+        await queue.MoveAsync([ids[3]], QueueMove.First);
+
+        // the one downloading and the one paused keep their places
+        Assert.Equal([ids[0], ids[1], ids[3], ids[2]], queue.Items.Select(i => i.Id));
+        Assert.Equal(1, reordered);
+        await queue.MoveAsync([ids[3], ids[0], ids[1]], QueueMove.First); // nothing that waits is moved by this
+        Assert.Equal(1, reordered);
+
+        var store = new QueueStore(Path.Combine(_folder, "queue.json"));
+        store.Save(queue.Items);
+        var second = Queue();
+        second.Restore(store.Load(), new Dictionary<Guid, RequestDetails>());
+        Assert.Equal(queue.Items.Select(i => i.Id), second.Items.Select(i => i.Id));
+
+        a.Release();
+        await d.Held.Task.WaitAsync(Patience);
+        Assert.Equal(QueueState.Waiting, queue.Find(ids[2])!.State);
+        d.Release();
+        await queue.WhenIdle.WaitAsync(Patience);
+    }
+
+    [Fact]
     public async Task RaisingFilesAtOnceStartsWaitingFiles()
     {
         var (a, b) = (AddFile("a", seed: 1, holdAt: MiB), AddFile("b", seed: 2, holdAt: MiB));

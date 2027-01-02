@@ -26,18 +26,35 @@ public sealed partial class MainWindow : Window
     private bool _sessionStarted;
     private bool _queueRead; // the Downloads page has something true to show
     private bool _goingToPage; // a place is being marked for a page that is navigated to with what it needs
+    private bool _unopened; // started by Windows, and nobody has looked at the window yet
     private readonly Throttle _progress;
 
-    public MainWindow()
+    /// <param name="quiet">Windows started Ferry, not a person: <see cref="StartQuietly"/> comes next, not Activate</param>
+    public MainWindow(bool quiet = false)
     {
         InitializeComponent();
         Handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        _unopened = quiet;
+        if (quiet)
+            Cloak.Set(Handle, true);
         Taskbar = new Taskbar(Handle);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        WindowPlacement.Restore(AppWindow, Handle, _app);
+        var maximized = WindowPlacement.Restore(AppWindow, Handle, _app, quiet);
+        if (quiet)
+            Activated += OnFirstOpened;
+
+        void OnFirstOpened(object sender, WindowActivatedEventArgs e)
+        {
+            if (e.WindowActivationState == WindowActivationState.Deactivated)
+                return;
+            Activated -= OnFirstOpened;
+            _unopened = false;
+            if (maximized && AppWindow.Presenter is OverlappedPresenter presenter)
+                presenter.Maximize();
+        }
 
         ApplyTheme();
         // the taskbar follows at most four times a second, not once per progress event of every file
@@ -60,6 +77,13 @@ public sealed partial class MainWindow : Window
 
         if (locked)
             ShowLock();
+    }
+
+    /// <summary>Remember where the window is. One nobody opened stays where it was the last time someone did.</summary>
+    private void SavePlacement()
+    {
+        if (!_unopened)
+            WindowPlacement.Save(AppWindow, _app);
     }
 
     public nint Handle { get; }
@@ -95,6 +119,7 @@ public sealed partial class MainWindow : Window
 #pragma warning restore CA1031
         {
             CrashLog.Write("starting", e);
+            BringToFront(); // it may have started without its window
             await Dialogs.ShowErrorAsync(Root.XamlRoot, "Ferry couldn't start", e.Message);
             _closeConfirmed = true;
             Close();
@@ -114,6 +139,7 @@ public sealed partial class MainWindow : Window
         ApplyTheme();
         _app.SettingsChanged += ApplyTheme;
         _app.SettingsChanged += UpdatePlugins;
+        _app.SettingsChanged += UpdateProgress; // whether this PC is kept awake is a setting
         _app.Queue.StatusChanged += UpdateModeLine;
         _app.Queue.StatusChanged += OnStatusChanged;
         _app.Queue.Changed += OnQueueChanged;
@@ -149,11 +175,52 @@ public sealed partial class MainWindow : Window
             plugins.Start();
             Closed += (_, _) => plugins.Dispose();
             _plugins = plugins;
+            _app.SettingsChanged += FollowStartWithWindows;
+            FollowStartWithWindows();
         }
         if (WelcomeFrame.Visibility == Visibility.Collapsed && ContentFrame.Content is null)
             ShowDownloads();
         else
             TakeHeldLinksToDownloads(); // a place was chosen meanwhile, and links came
+    }
+
+    /// <summary>
+    /// Start as when Windows starts Ferry: in the notification area, without the window. It is shown where nobody sees it until
+    /// its content has loaded, as what the session asks needs that. With the lock on nothing opens before the PIN, the
+    /// icon neither, so the window waits minimized in the taskbar.
+    /// </summary>
+    public void StartQuietly()
+    {
+        if (_app.Lock.Status != LockStatus.Off && AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.Minimize(activateWindow: false);
+            Cloak.Set(Handle, false);
+            return;
+        }
+        Root.Loaded += HideOnce;
+        AppWindow.Show(activateWindow: false);
+
+        void HideOnce(object sender, RoutedEventArgs e)
+        {
+            Root.Loaded -= HideOnce;
+            if (!_unopened)
+                return; // someone opened it meanwhile
+            AppWindow.Hide();
+            Cloak.Set(Handle, false);
+        }
+    }
+
+    private void FollowStartWithWindows()
+    {
+        try
+        {
+            StartWithWindows.Follow(_app.Settings.Boolean(SettingKey.StartWithWindows));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            CrashLog.Write("starting with Windows", e);
+            _tray?.Notify("Start with Windows", $"It couldn't be changed: {e.Message}");
+        }
     }
 
     /// <summary>Done once the window has drawn what is waiting to be drawn.</summary>
@@ -191,6 +258,7 @@ public sealed partial class MainWindow : Window
 
     public void BringToFront()
     {
+        Cloak.Set(Handle, false);
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
             presenter.Restore();
         AppWindow.Show();

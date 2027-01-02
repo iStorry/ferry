@@ -118,6 +118,9 @@ public sealed class QueueHost(AppServices app, DispatcherQueue ui) : IAsyncDispo
     /// <summary>A queue event, on the UI thread.</summary>
     public event Action<QueueEvent>? Changed;
 
+    /// <summary>Files moved in the line, on the UI thread.</summary>
+    public event Action? Reordered;
+
     /// <summary>A different queue took over (the mode changed, or the server connected): rebuild the list.</summary>
     public event Action? QueueReplaced;
 
@@ -221,6 +224,14 @@ public sealed class QueueHost(AppServices app, DispatcherQueue ui) : IAsyncDispo
         ? i.IsActive || i.State == QueueState.Waiting
         : i.State == QueueState.Transferring);
 
+    /// <summary>Whether any of <paramref name="items"/> is on its way to this PC right now, which its sleeping would stop.</summary>
+    public bool ComesHere(IReadOnlyList<QueueItem> items) => Where switch
+    {
+        DownloadPlace.ThisPc => items.Any(item => item.IsActive),
+        DownloadPlace.Server => items.Any(item => item.State == QueueState.Transferring),
+        _ => false,
+    };
+
     /// <summary>Pause what runs here and save, for closing or updating.</summary>
     /// <param name="disconnect">whether the server's session ends too, as this PC won't be there to use it</param>
     public async Task PauseAndSaveAsync(bool disconnect = true)
@@ -288,6 +299,7 @@ public sealed class QueueHost(AppServices app, DispatcherQueue ui) : IAsyncDispo
         _queueUnread = !await ReadLocalQueueAsync(local);
         _local = local;
         local.Changed += OnLocalChanged;
+        local.Reordered += OnLocalReordered;
         Use(local, ModeStatus.Local, settings.DownloadFolder);
         ApplySchedule();
     }
@@ -396,6 +408,11 @@ public sealed class QueueHost(AppServices app, DispatcherQueue ui) : IAsyncDispo
                     if (e is not QueueItemUpdated)
                         SaveSoon();
                     Changed?.Invoke(e);
+                });
+                session.Queue.Reordered += () => OnUi(() =>
+                {
+                    if (Current())
+                        Reordered?.Invoke();
                 });
                 session.Queue.ConnectionChanged += attached => OnUi(() =>
                 {
@@ -521,6 +538,15 @@ public sealed class QueueHost(AppServices app, DispatcherQueue ui) : IAsyncDispo
         });
     }
 
+    private void OnLocalReordered()
+    {
+        OnUi(() =>
+        {
+            SaveSoon();
+            Reordered?.Invoke();
+        });
+    }
+
     /// <summary>Save once the burst of changes is over, not once per change.</summary>
     private void SaveSoon()
     {
@@ -631,6 +657,7 @@ public sealed class QueueHost(AppServices app, DispatcherQueue ui) : IAsyncDispo
         if (_local is not null)
         {
             _local.Changed -= OnLocalChanged;
+            _local.Reordered -= OnLocalReordered;
             await _local.PauseAllAsync();
             Save();
             _local = null;

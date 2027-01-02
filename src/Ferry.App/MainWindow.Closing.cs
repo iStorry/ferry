@@ -113,7 +113,7 @@ public sealed partial class MainWindow
     /// <summary>Install an update: pause and save what runs, start the setup, and close so it can replace the app. If it can't start, the window comes back and says why.</summary>
     public async Task InstallUpdateAsync(string setup)
     {
-        WindowPlacement.Save(AppWindow, _app);
+        SavePlacement();
         ShowClosing("Getting ready to update…", _app.Settings.Mode == DownloadMode.Server
             ? "Disconnecting from the server; it keeps downloading meanwhile."
             : "Pausing downloads; what was downloaded is kept.");
@@ -156,14 +156,14 @@ public sealed partial class MainWindow
             return; // already asking, or already pausing to close
         if (_tray is not null && !_quitting && _app.Settings.Boolean(SettingKey.CloseToTray))
         {
-            WindowPlacement.Save(AppWindow, _app);
+            SavePlacement();
             AppWindow.Hide();
             return;
         }
         _closing = true;
         try
         {
-            WindowPlacement.Save(AppWindow, _app);
+            SavePlacement();
             var running = _app.Queue.ActiveHere;
             if (_app.Settings.Mode == DownloadMode.Local && running > 0
                 && !await Dialogs.ConfirmAsync(Root.XamlRoot, $"{running} download{(running == 1 ? " is" : "s are")} running",

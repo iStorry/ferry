@@ -81,8 +81,8 @@ public sealed class AgentHost : IAsyncDisposable
     private static readonly HashSet<AgentCommand> Mutating =
     [
         AgentCommand.Settings, AgentCommand.Add, AgentCommand.Details, AgentCommand.Pause, AgentCommand.Resume, AgentCommand.Cancel,
-        AgentCommand.Retry, AgentCommand.Remove, AgentCommand.Rename, AgentCommand.SetLimit, AgentCommand.PauseAll, AgentCommand.ResumeAll,
-        AgentCommand.Collected,
+        AgentCommand.Retry, AgentCommand.Remove, AgentCommand.Rename, AgentCommand.SetLimit, AgentCommand.Move, AgentCommand.PauseAll,
+        AgentCommand.ResumeAll, AgentCommand.Collected,
     ];
     private readonly AgentPaths _paths;
     private readonly string _version;
@@ -152,6 +152,7 @@ public sealed class AgentHost : IAsyncDisposable
         // the request details are kept in memory only: a PC that connects sends them again (AgentCommand.Details)
         host._queue.Restore(host._store.Load(), new Dictionary<Guid, RequestDetails>(), resumeInterrupted: true);
         host._queue.Changed += host.OnQueueChanged; // after the restore: what was in the queue before isn't news, and is saved already
+        host._queue.Reordered += host.OnReordered;
         host._watcher.Changed += host.OnWatchedChanged;
         host._watcher.Start();
         return host;
@@ -429,6 +430,9 @@ public sealed class AgentHost : IAsyncDisposable
                 return ok;
             case AgentCommand.SetLimit:
                 await _queue.SetSpeedLimitAsync(Item(request).Id, request.BytesPerSecond ?? 0);
+                return ok;
+            case AgentCommand.Move:
+                await _queue.MoveAsync(request.Ids ?? [], request.Move ?? throw new InvalidOperationException("Where to move the files wasn't sent."));
                 return ok;
             case AgentCommand.PauseAll:
                 await _queue.PauseAllAsync();
@@ -711,6 +715,18 @@ public sealed class AgentHost : IAsyncDisposable
         {
             foreach (var session in _sessions)
                 session.Send(message, droppable: e is QueueItemUpdated);
+        }
+    }
+
+    private void OnReordered()
+    {
+        SaveSoon(SaveDelay);
+        lock (_sessionsLock)
+        {
+            // read in here: of two moves at once, the order sent last is the one that stands
+            var message = new AgentMessage(Event: AgentEventKind.Reordered, Order: [.. _queue.Items.Select(item => item.Id)]);
+            foreach (var session in _sessions)
+                session.Send(message);
         }
     }
 

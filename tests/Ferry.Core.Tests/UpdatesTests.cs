@@ -26,7 +26,7 @@ public sealed class UpdatesTests : IDisposable
     private Releases Releases => new(_http, _github.Url);
 
     /// <summary>A release with these files (and a SHA256SUMS.txt listing them, unless told otherwise).</summary>
-    private void Publish(string path, string tag, IReadOnlyDictionary<string, byte[]> files, bool sums = true, string? tamper = null)
+    private void Publish(string path, string tag, IReadOnlyDictionary<string, byte[]> files, bool sums = true, string? tamper = null, bool prerelease = false)
     {
         var assets = new List<string>();
         var lines = new StringBuilder();
@@ -41,7 +41,7 @@ public sealed class UpdatesTests : IDisposable
             _github.Static[$"/download/{tag}/SHA256SUMS.txt"] = ("text/plain", Encoding.UTF8.GetBytes(lines.ToString()));
             assets.Add($$"""{"name":"SHA256SUMS.txt","browser_download_url":"{{_github.Url}}download/{{tag}}/SHA256SUMS.txt","size":{{lines.Length}}}""");
         }
-        var json = $$"""{"tag_name":"{{tag}}","body":"What's new","html_url":"https://github.com/x/releases/{{tag}}","draft":false,"assets":[{{string.Join(',', assets)}}]}""";
+        var json = $$"""{"tag_name":"{{tag}}","body":"What's new","html_url":"https://github.com/x/releases/{{tag}}","draft":false,"prerelease":{{(prerelease ? "true" : "false")}},"assets":[{{string.Join(',', assets)}}]}""";
         _github.Static[path] = ("application/json", Encoding.UTF8.GetBytes(json));
     }
 
@@ -60,6 +60,44 @@ public sealed class UpdatesTests : IDisposable
         Assert.True(release.IsNewerThan("0.1.0+abc"));
         Assert.False(release.IsNewerThan("9.1.0"));
         Assert.Equal(3, release.Asset("ferry-9.1.0-SETUP.exe")!.Size);
+    }
+
+    private static readonly Dictionary<string, byte[]> NoFiles = [];
+
+    private static string ByTag(string version) => $"/repos/{Releases.Repository}/releases/tags/v{version}";
+
+    /// <summary>GitHub's list of releases, as its API answers.</summary>
+    private void List(params (string Tag, bool Prerelease, bool Draft)[] releases) =>
+        _github.Static[$"/repos/{Releases.Repository}/releases"] = ("application/json", Encoding.UTF8.GetBytes(
+            $"[{string.Join(',', releases.Select(r => $$"""{"tag_name":"{{r.Tag}}","draft":{{(r.Draft ? "true" : "false")}},"prerelease":{{(r.Prerelease ? "true" : "false")}}}"""))}]"));
+
+    [Fact]
+    public async Task WhoRunsAPreReleaseHearsOfTheNewestOfAll()
+    {
+        Publish(ByTag("9.0.1"), "v9.0.1", NoFiles, prerelease: true);
+        // by when they were made, not by version: a fix for an older one came last
+        List(("v9.0.2", true, false), ("v9.0.10", true, false), ("v9.9.9", false, true), ("nightly", true, false), ("v9.0.1", true, false));
+
+        var release = await Releases.NewestForAsync("9.0.1+abc", CancellationToken.None);
+
+        Assert.Equal("v9.0.10", release?.Tag);
+        Assert.True(release!.IsPrerelease);
+    }
+
+    [Theory]
+    [InlineData(true)] // it runs a release that isn't a pre-release
+    [InlineData(false)] // it runs a build that was never released
+    public async Task AnyoneElseHearsOfTheLatestOnly(bool released)
+    {
+        if (released)
+            Publish(ByTag("9.1.0"), "v9.1.0", NoFiles);
+        Publish(Latest, "v9.2.0", NoFiles);
+        List(("v9.3.0", true, false), ("v9.2.0", false, false));
+
+        var release = await Releases.NewestForAsync("9.1.0", CancellationToken.None);
+
+        Assert.Equal("v9.2.0", release?.Tag);
+        Assert.False(release!.IsPrerelease);
     }
 
     [Fact]

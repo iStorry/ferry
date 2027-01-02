@@ -20,6 +20,13 @@ public static class CollectionMatching
         {
             if (i < list.Count && ReferenceEquals(list[i], wanted[i]))
                 continue;
+            if (i + 1 < list.Count && ReferenceEquals(list[i + 1], wanted[i]))
+            {
+                // one that goes further down: taken out here and put in at its turn, or all it passes would be moved up one by one
+                present.Remove(list[i]);
+                list.RemoveAt(i);
+                continue;
+            }
             if (present.Contains(wanted[i]))
                 list.RemoveAt(list.IndexOf(wanted[i]));
             list.Insert(i, wanted[i]);

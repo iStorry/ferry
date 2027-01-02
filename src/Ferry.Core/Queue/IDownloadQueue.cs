@@ -13,6 +13,10 @@ public interface IDownloadQueue : IAsyncDisposable
     /// seen is older news.</summary>
     event Action<QueueEvent>? Changed;
 
+    /// <summary>Files moved in the line: <see cref="Items"/> has the order as it is now. Raised on a background thread.</summary>
+    event Action? Reordered;
+
+    /// <summary>In the order they are downloaded in.</summary>
     IReadOnlyList<QueueItem> Items { get; }
 
     /// <summary>Completes when nothing is waiting or downloading.</summary>
@@ -48,6 +52,10 @@ public interface IDownloadQueue : IAsyncDisposable
 
     /// <summary>Limit this file's speed, also while it downloads; 0 removes the limit.</summary>
     Task SetSpeedLimitAsync(Guid id, long bytesPerSecond);
+
+    /// <summary>Move files in the line, keeping their order among themselves. Only files still waiting move; others are passed over.</summary>
+    /// <exception cref="InvalidOperationException">this queue's order isn't Ferry's to change</exception>
+    Task MoveAsync(IReadOnlyCollection<Guid> ids, QueueMove move);
 
     Task PauseAllAsync();
 

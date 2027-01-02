@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.8 (pre-release)
+
+Ferry can start with Windows, keeps the PC awake while it downloads, and lets you choose what is downloaded next.
+
+- Waiting files can be moved in the queue: Download next, Move up, Move down and Move to the end in a file's menu, or
+  Alt with Home, Up, Down and End. With several files selected, the bar has Download next. In server mode the server's
+  queue is moved, for every PC connected to it. An aria2 or Download Station queue keeps its own order.
+- Up next shows files in the order they will be downloaded in, also one that was paused and resumed.
+- Settings, Start with Windows starts Ferry when you sign in, in the notification area without its window. With App lock
+  on, it waits in the taskbar for the PIN. It is off unless you turn it on, and uninstalling takes it away.
+- While files download to this PC or come over from the server, the PC doesn't go to sleep by itself; the screen still
+  turns off. Settings, Stay awake while downloading turns this off.
+- Who runs a pre-release now hears of newer pre-releases too. Versions before this one only hear of full releases, so
+  this one has to be installed from its page.
+- The bar for selected files no longer says "All finished" about files whose size isn't known yet.
+
 ## 0.0.7 (pre-release)
 
 Fixes to the window that plays videos and shows pictures, and to going through albums on the Browser page.

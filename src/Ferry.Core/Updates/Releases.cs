@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Ferry.Core.Http;
 
 namespace Ferry.Core.Updates;
@@ -13,7 +14,8 @@ public sealed record ReleaseAsset(string Name, Uri Url, long Size);
 /// <param name="Tag">"v0.2.0"</param>
 /// <param name="Notes">the release's text (Markdown)</param>
 /// <param name="Page">the release's page on GitHub</param>
-public sealed record Release(string Tag, Version Version, string Notes, Uri Page, IReadOnlyList<ReleaseAsset> Assets)
+/// <param name="IsPrerelease">published as a pre-release, which GitHub never calls the latest</param>
+public sealed record Release(string Tag, Version Version, string Notes, Uri Page, IReadOnlyList<ReleaseAsset> Assets, bool IsPrerelease = false)
 {
     public ReleaseAsset? Asset(string name) => Assets.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
 
@@ -32,12 +34,23 @@ public sealed class Releases(HttpFetcher http, Uri? api = null)
     public const string Repository = "iStorry/ferry";
     public const string ChecksumsName = "SHA256SUMS.txt";
     private const long MaxAnswerBytes = 4 << 20;
+    private const int MostListed = 30; // the newest ones, which is all that is looked for
 
     private readonly Uri _api = api ?? new Uri("https://api.github.com/");
 
     public static Uri ReleasesPage { get; } = new($"https://github.com/{Repository}/releases");
 
-    /// <summary>The newest published release, or null when there is none yet.</summary>
+    /// <summary>
+    /// The release to offer someone who runs <paramref name="running"/>. Who runs a pre-release hears of every newer release,
+    /// pre-releases too; anyone else, a build of their own included, only of those that aren't. Null when there is none.
+    /// </summary>
+    /// <exception cref="StageException">GitHub can't be reached or answered with an error (<see cref="Stage.Update"/>)</exception>
+    public async Task<Release?> NewestForAsync(string running, CancellationToken cancel) =>
+        TryParseVersion(running, out var version) && await ForVersionAsync(version.ToString(3), cancel) is { IsPrerelease: true }
+            ? await NewestAsync(cancel)
+            : await LatestAsync(cancel);
+
+    /// <summary>The newest release that isn't a pre-release, or null when there is none yet.</summary>
     /// <exception cref="StageException">GitHub can't be reached or answered with an error (<see cref="Stage.Update"/>)</exception>
     public Task<Release?> LatestAsync(CancellationToken cancel) => GetAsync($"repos/{Repository}/releases/latest", cancel);
 
@@ -138,12 +151,20 @@ public sealed class Releases(HttpFetcher http, Uri? api = null)
         return false;
     }
 
-    private async Task<Release?> GetAsync(string path, CancellationToken cancel)
+    /// <summary>The release with the highest version, pre-releases too: GitHub lists them by when they were made.</summary>
+    private async Task<Release?> NewestAsync(CancellationToken cancel) =>
+        (await ReadAsync($"repos/{Repository}/releases?per_page={MostListed}", ReleasesJson.Default.ListGitHubRelease, cancel) ?? [])
+            .Select(From).OfType<Release>().MaxBy(release => release.Version);
+
+    private async Task<Release?> GetAsync(string path, CancellationToken cancel) =>
+        From(await ReadAsync(path, ReleasesJson.Default.GitHubRelease, cancel));
+
+    /// <summary>GitHub's answer, or null when it has nothing there.</summary>
+    private async Task<T?> ReadAsync<T>(string path, JsonTypeInfo<T> type, CancellationToken cancel) where T : class
     {
-        GitHubRelease? release;
         try
         {
-            release = JsonSerializer.Deserialize(await GetTextAsync(new Uri(_api, path), cancel), ReleasesJson.Default.GitHubRelease);
+            return JsonSerializer.Deserialize(await GetTextAsync(new Uri(_api, path), cancel), type);
         }
         catch (StageException e) when (e.Status == HttpStatusCode.NotFound)
         {
@@ -153,6 +174,11 @@ public sealed class Releases(HttpFetcher http, Uri? api = null)
         {
             throw new StageException(Stage.Update, "GitHub's answer about the release could not be read.", inner: e);
         }
+    }
+
+    /// <summary>A release as GitHub tells it; null for a draft, or one whose tag isn't a version.</summary>
+    private static Release? From(GitHubRelease? release)
+    {
         if (release is null || release.Draft || release.TagName is null || !TryParseVersion(release.TagName, out var version))
             return null;
         // a file without a name or a usable address can't be fetched, so it isn't offered
@@ -160,7 +186,7 @@ public sealed class Releases(HttpFetcher http, Uri? api = null)
             .Where(a => a.Name is { Length: > 0 } && Uri.TryCreate(a.BrowserDownloadUrl, UriKind.Absolute, out _))
             .Select(a => new ReleaseAsset(a.Name!, new Uri(a.BrowserDownloadUrl!), a.Size));
         var page = Uri.TryCreate(release.HtmlUrl, UriKind.Absolute, out var html) ? html : ReleasesPage;
-        return new Release(release.TagName, version, release.Body ?? "", page, [.. assets]);
+        return new Release(release.TagName, version, release.Body ?? "", page, [.. assets], release.Prerelease);
     }
 
     private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(30);
@@ -199,9 +225,11 @@ public sealed class Releases(HttpFetcher http, Uri? api = null)
         [property: JsonPropertyName("body")] string? Body,
         [property: JsonPropertyName("html_url")] string? HtmlUrl,
         [property: JsonPropertyName("draft")] bool Draft,
+        [property: JsonPropertyName("prerelease")] bool Prerelease,
         [property: JsonPropertyName("assets")] List<GitHubAsset>? Assets);
 }
 
 /// <summary>Source-generated JSON for GitHub's release answers (AOT).</summary>
 [JsonSerializable(typeof(Releases.GitHubRelease))]
+[JsonSerializable(typeof(List<Releases.GitHubRelease>))]
 internal sealed partial class ReleasesJson : JsonSerializerContext;

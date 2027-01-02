@@ -33,6 +33,7 @@ public sealed partial class DownloadsPage
     private readonly OrderedDictionary<Guid, QueueEvent> _news = []; // the latest about each file, until it is shown
     private readonly DispatcherQueueTimer _newsTimer;
     private bool _newsAsked; // shown as soon as the UI is done with what is ahead of it
+    private bool _orderMoved; // since the news was last shown, files moved in the line
     private bool _statesMoved; // among the news since it was last shown, a file came, went or changed state
     private IDownloadQueue? _rowsOf; // the queue the rows were made for
     private RowWidth _rowWidth;
@@ -94,11 +95,21 @@ public sealed partial class DownloadsPage
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, ShowNews);
     }
 
+    /// <summary>Files moved in the line: shown as soon as the UI is free, so a key held down shows each step.</summary>
+    private void OnReordered()
+    {
+        _orderMoved = true;
+        if (_newsAsked)
+            return;
+        _newsAsked = true;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, ShowNews);
+    }
+
     /// <summary>What was noted, on the rows and the totals; what comes now waits for <see cref="Throttle.Every"/>.</summary>
     private void ShowNews()
     {
         _newsAsked = false;
-        if (_news.Count == 0)
+        if (_news.Count == 0 && !_orderMoved)
             return;
         var statesMoved = _statesMoved;
         _statesMoved = false;
@@ -169,11 +180,41 @@ public sealed partial class DownloadsPage
     /// <summary>The rows that came, went and moved, each section arranged once, and those that moved still selected if they are still shown.</summary>
     private void SettleRows(List<ItemViewModel> selectAgain)
     {
+        // what is up next shows in the order it will be downloaded in, wherever in the line a file came back or was moved to
+        var upNext = _groups[(int)QueueSection.UpNext];
+        ItemViewModel? focused = null;
+        if (_orderMoved || upNext.IsUnsettled)
+        {
+            upNext.Order((Queue?.Items ?? []).Select(item => item.Id));
+            // a row that is moved is taken out of the list and put in again, which loses the selection and the focus
+            selectAgain.AddRange(upNext.Rows.Where(row => row.Selected));
+            focused = _orderMoved ? FocusedRow() : null;
+            _orderMoved = false;
+        }
         foreach (var group in _groups)
             group.Settle();
         ShowSections();
         foreach (var row in selectAgain.Where(row => _shown.Contains(GroupOf(row)) && GroupOf(row).Contains(row)))
-            List.SelectedItems.Add(row);
+        {
+            if (!List.SelectedItems.Contains(row))
+                List.SelectedItems.Add(row);
+        }
+        if (focused is not null)
+            KeepFocusOn(focused);
+    }
+
+    private ItemViewModel? FocusedRow() =>
+        FocusManager.GetFocusedElement(XamlRoot) is ListViewItem container ? List.ItemFromContainer(container) as ItemViewModel : null;
+
+    /// <summary>The row in view and with the focus, so the next key goes to it too.</summary>
+    private void KeepFocusOn(ItemViewModel row)
+    {
+        if (!GroupOf(row).Contains(row))
+            return;
+        List.ScrollIntoView(row);
+        List.UpdateLayout(); // its container is there only once the list has been laid out
+        if (List.ContainerFromItem(row) is ListViewItem container && !ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), container))
+            container.Focus(FocusState.Keyboard);
     }
 
     private QueueGroup GroupOf(ItemViewModel row) => _groups[(int)row.Section];

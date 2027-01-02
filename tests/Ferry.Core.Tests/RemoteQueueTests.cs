@@ -226,6 +226,40 @@ public sealed class RemoteQueueTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task MovingAFileMovesItOnTheServerAndForEveryPc()
+    {
+        AddFile("a", seed: 1, holdAt: MiB);
+        foreach (var (slug, seed) in new[] { ("b", 2), ("c", 3), ("d", 4) })
+            AddFile(slug, seed: seed);
+        var host = StartAgent();
+        var settings = Settings(("FERRY_FILES_AT_ONCE", "1"));
+        var (pc, other, away) = (Pc(settings), Pc(settings), Pc(settings));
+        foreach (var each in new[] { pc, other, away })
+            await AttachAsync(each, host);
+        var ids = (await pc.AddAsync([Link("a"), Link("b"), Link("c"), Link("d")])).Added.Select(i => i.Id).ToList();
+        foreach (var each in new[] { pc, other, away })
+            await QueueWait.UntilAsync(each, () => each.Find(ids[0])?.State == QueueState.Downloading && each.Items.Count == ids.Count);
+        await away.DetachAsync();
+        var heard = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        other.Reordered += heard.SetResult;
+
+        await pc.MoveAsync([ids[2], ids[3]], QueueMove.First);
+
+        Guid[] expected = [ids[0], ids[2], ids[3], ids[1]];
+        Assert.Equal(expected, host.Queue.Items.Select(i => i.Id));
+        Assert.Equal(expected, pc.Items.Select(i => i.Id));
+        await heard.Task.WaitAsync(Patience);
+        Assert.Equal(expected, other.Items.Select(i => i.Id));
+
+        // one that was away hears of it when it is back
+        var caughtUp = false;
+        away.Reordered += () => caughtUp = true;
+        await AttachAsync(away, host);
+        Assert.True(caughtUp);
+        Assert.Equal(expected, away.Items.Select(i => i.Id));
+    }
+
+    [Fact]
     public async Task FilesCanBeKeptOnTheServer()
     {
         var a = AddFile("a");

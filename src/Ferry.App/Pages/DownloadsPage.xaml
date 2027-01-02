@@ -469,6 +469,7 @@
                 <Button Click="OnPauseSelected" Height="28" Padding="10,0" FontSize="12" VerticalAlignment="Center">
                     <TextBlock x:Name="SelectionPause" Text="Pause" />
                 </Button>
+                <Button x:Name="SelectionNext" Click="OnDownloadSelectedNext" Height="28" Padding="10,0" FontSize="12" VerticalAlignment="Center" Content="Download next" />
                 <Button Click="OnRemoveSelected" Height="28" Padding="10,0" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Content="Remove" />
                 <Button Style="{StaticResource RowActionStyle}" Click="OnClearSelection" VerticalAlignment="Center" ToolTipService.ToolTip="Clear the selection" AutomationProperties.Name="Clear the selection">
                     <FontIcon Glyph="&#xE711;" FontSize="12" />

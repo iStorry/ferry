@@ -15,7 +15,9 @@ public static partial class WindowPlacement
     private const int MinHeight = 500;
 
     /// <summary>Put the window where it was, if that is still on a screen; otherwise 1000×680 in the middle.</summary>
-    public static void Restore(AppWindow window, nint hwnd, AppServices app)
+    /// <param name="quiet">leave it unmaximized, as maximizing shows the window and brings it to the front</param>
+    /// <returns>whether it was maximized</returns>
+    public static bool Restore(AppWindow window, nint hwnd, AppServices app, bool quiet = false)
     {
         var scale = GetDpiForWindow(hwnd) / 96.0;
         if (window.Presenter is OverlappedPresenter presenter)
@@ -33,14 +35,15 @@ public static partial class WindowPlacement
             if (area is not null)
             {
                 window.MoveAndResize(rect);
-                if (maximized == "1" && window.Presenter is OverlappedPresenter overlapped)
+                if (maximized == "1" && !quiet && window.Presenter is OverlappedPresenter overlapped)
                     overlapped.Maximize();
-                return;
+                return maximized == "1";
             }
         }
         var size = new SizeInt32((int)(DefaultWidth * scale), (int)(DefaultHeight * scale));
         var work = DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Primary).WorkArea;
         window.MoveAndResize(new RectInt32(work.X + (work.Width - size.Width) / 2, work.Y + (work.Height - size.Height) / 2, size.Width, size.Height));
+        return false;
     }
 
     public static void Save(AppWindow window, AppServices app)

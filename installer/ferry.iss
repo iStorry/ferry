@@ -50,6 +50,10 @@ Type: filesandordirs; Name: "{app}\*.dll"
 Name: "{autoprograms}\Ferry"; Filename: "{app}\Ferry.exe"
 Name: "{autodesktop}\Ferry"; Filename: "{app}\Ferry.exe"; Tasks: desktopicon
 
+[Registry]
+; the app adds this itself when Start with Windows is on (StartWithWindows.cs); here only so uninstalling takes it away
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Ferry"; Flags: dontcreatekey uninsdeletevalue
+
 [Run]
 Filename: "{app}\Ferry.exe"; Description: "Start Ferry"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\Ferry.exe"; Flags: nowait; Check: Relaunch

@@ -44,7 +44,9 @@ public sealed partial class DownloadsPage
         {
             SelectionWords.Text = $"{selected.Count} selected";
             var left = selected.Sum(row => Math.Max(0, (row.Item.Total ?? 0) - row.Item.Done));
-            SelectionDetail.Text = left > 0 ? $"{Units.Size(left)} left on them" : "All finished";
+            SelectionDetail.Text = left > 0 ? $"{Units.Size(left)} left on them"
+                                 : selected.All(row => row.Item.State is QueueState.Done or QueueState.Skipped) ? "All finished" : "Size not known yet";
+            SelectionNext.Visibility = selected.Any(row => row.CanMove) ? Visibility.Visible : Visibility.Collapsed;
             SelectionPause.Text = selected.All(row => row.CanResume) ? "Resume" : "Pause";
         }
     }
@@ -148,6 +150,9 @@ public sealed partial class DownloadsPage
         var resume = selected.All(row => row.CanResume);
         await RunAllAsync([.. selected.Where(row => resume || row.CanPause)], (q, row) => resume ? q.ResumeAsync(row.Id) : q.PauseAsync(row.Id));
     }
+
+    private async void OnDownloadSelectedNext(object sender, RoutedEventArgs e) =>
+        await MoveAsync(List.SelectedItems.OfType<ItemViewModel>(), QueueMove.First);
 
     private async void OnRemoveSelected(object sender, RoutedEventArgs e) => await RemoveAsync([.. List.SelectedItems.OfType<ItemViewModel>()]);
 

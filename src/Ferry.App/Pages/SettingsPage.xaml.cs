@@ -40,7 +40,8 @@ public sealed partial class SettingsPage : Page
     private static readonly SettingKey[] ScheduleKeys = [SettingKey.ScheduleOn, SettingKey.ScheduleStart, SettingKey.ScheduleStop];
     private static readonly SettingKey[] AddingKeys = [SettingKey.AskBeforeAdding, SettingKey.WatchClipboard];
     private static readonly SettingKey[] LookKeys = [SettingKey.Theme, SettingKey.Accent];
-    private static readonly SettingKey[] BehaviourKeys = [SettingKey.CloseToTray, SettingKey.NotifyWhenDone, SettingKey.CheckUpdates, SettingKey.MediaRoute];
+    private static readonly SettingKey[] BehaviourKeys =
+        [SettingKey.StartWithWindows, SettingKey.CloseToTray, SettingKey.KeepAwake, SettingKey.NotifyWhenDone, SettingKey.CheckUpdates, SettingKey.MediaRoute];
 
     // the rows' words, where the table's help is written for the command line
     private static readonly Dictionary<string, string> RowHelp = new()
@@ -51,6 +52,8 @@ public sealed partial class SettingsPage : Page
         [SettingKey.SpeedLimit.Name] = "For all downloads together. Such as 10M or 500K; 0 for none.",
         [SettingKey.OnExisting.Name] = "For a file of the same name in the folder.",
         [SettingKey.CheckUpdates.Name] = "Once a day; you choose when to install.",
+        [SettingKey.StartWithWindows.Name] = "In the notification area, without the window. With App lock on, it waits in the taskbar for the PIN.",
+        [SettingKey.KeepAwake.Name] = "While files download to it or come over from the server. The screen still turns off.",
         [SettingKey.WatchClipboard.Name] = "Offers copied links when you copy them.",
         [SettingKey.Accent.Name] = "Bars, graphs and what is live. Everything else stays in ink.",
         [SettingKey.MediaRoute.Name] = "Through the server, the site sees it, as for downloads. Straight to this PC is faster. The viewer switches for one file.",

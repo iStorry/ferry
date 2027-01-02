@@ -4,8 +4,8 @@
 
 1. Put the version's notes in `CHANGELOG.md` under a heading with the version (`## 0.2.0`). The release notes are that
    section, and the release stops if it is missing or empty. `## 0.2.0 (pre-release)` publishes a pre-release: the app's
-   update check asks GitHub for the latest release, which is never a pre-release, so only people who install it from its
-   page get it. The tag stays plain (`v0.2.0`).
+   update check offers it only to people who run a pre-release already (from 0.0.8 on; older versions hear of full
+   releases only). Everyone else gets it from its page. The tag stays plain (`v0.2.0`).
 2. Tag and push a plain version: `git tag v0.2.0 && git push origin v0.2.0`. Only `vX.Y.Z` tags release, as the updater
    and the agent download look files up by that version. `.github/workflows/release.yml` runs the tests, then builds:
    - `Ferry-0.2.0-setup.exe`: the app, per user (no admin).
@@ -13,7 +13,7 @@
    - `ferry-0.2.0-{linux-x64,linux-arm64}.tar.gz`: the server's agent, which server mode fetches when it isn't beside
      the app.
    - `SHA256SUMS.txt`: the app's updater and the agent download check files against it.
-3. The version in every build is the tag's (`-p:Version=`), so the app compares it with the latest release.
+3. The version in every build is the tag's (`-p:Version=`), so the app compares it with the newest release it may offer.
 
 The repository has to be public for this to reach anyone: the update check and the agent download read GitHub's API
 without signing in.

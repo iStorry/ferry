@@ -61,6 +61,9 @@ Paste links in the box at the top (Ctrl+K), or drop them on the window. An Add d
 first. Settings holds the download folder, connections, speed limit, sort by type, the schedule and the rest. Plugins
 turns each plugin on or off and holds its settings; what is built in is there as one entry, with nothing to turn on.
 
+Files download in the order they were added. To change it, use a waiting file's menu (Download next, Move up, Move down,
+Move to the end), or Alt with Home, Up, Down and End.
+
 Every setting is an environment variable too (`FERRY_FILES_AT_ONCE=4`), which wins over the settings file. The file is
 `%LOCALAPPDATA%\Ferry\settings.json`, or wherever `FERRY_CONFIG_PATH` points.
 
@@ -109,7 +112,7 @@ server downloads, also while this PC is off, and Ferry brings the finished files
 
 ## What Ferry sends by itself
 
-- Once a day it asks GitHub whether there is a newer release of Ferry.
+- Once a day it asks GitHub whether there is a newer release of Ferry; a pre-release also hears of newer pre-releases.
 - For each plugin you installed from a GitHub release, it asks that repository whether there is a newer package: after it
   starts and when you open Plugins, at most once an hour. A repository that isn't public is asked with the access token
   you gave for it, which is kept encrypted for your Windows user and sent to GitHub only.

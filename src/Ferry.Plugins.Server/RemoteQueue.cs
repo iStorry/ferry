@@ -62,6 +62,8 @@ public sealed class RemoteQueue : IDownloadQueue
 
     public event Action<QueueEvent>? Changed;
 
+    public event Action? Reordered;
+
     /// <summary>The connection to the agent came (true) or went (false); raised on a background thread.</summary>
     public event Action<bool>? ConnectionChanged;
 
@@ -247,6 +249,7 @@ public sealed class RemoteQueue : IDownloadQueue
         Dictionary<Guid, bool> forget;
         Dictionary<Guid, RequestDetails> details;
         bool dead;
+        var reordered = false;
         lock (_lock)
         {
             // closed between its hello and now: OnClosed has been and gone, so it must not become the client
@@ -261,6 +264,7 @@ public sealed class RemoteQueue : IDownloadQueue
                 AgentVersion = hello.Version;
                 Plugins = hello.Plugins ?? [];
                 Sync(hello.Items ?? [], session, events);
+                reordered = QueueOrder.Arrange(_views, (hello.Items ?? []).Select(item => item.Id), view => view.Id);
                 foreach (var view in _views.Where(v => v.Overlay is { State: QueueState.Failed, RetryOnAttach: true }))
                 {
                     view.Overlay!.State = QueueState.OnServer;
@@ -278,6 +282,8 @@ public sealed class RemoteQueue : IDownloadQueue
             throw new StageException(Stage.Server, "The connection to the server was lost.", isRetryable: true);
         }
         Raise(events);
+        if (reordered)
+            QueueListeners.RaiseReordered(Reordered, _log);
         WatchedChanged?.Invoke(hello.Albums ?? []);
         _ = HeartbeatAsync(client);
         ConnectionChanged?.Invoke(true);
@@ -420,6 +426,10 @@ public sealed class RemoteQueue : IDownloadQueue
 
     public Task SetSpeedLimitAsync(Guid id, long bytesPerSecond) =>
         RequestAsync(new AgentRequest(0, AgentCommand.SetLimit, Item: id, BytesPerSecond: bytesPerSecond));
+
+    /// <summary>The line is the server's: it says the new order back, to every PC.</summary>
+    public Task MoveAsync(IReadOnlyCollection<Guid> ids, QueueMove move) =>
+        RequestAsync(new AgentRequest(0, AgentCommand.Move, Ids: [.. ids], Move: move));
 
     /// <summary>Pause the transfers here, then everything on the server.</summary>
     public async Task PauseAllAsync()
@@ -612,6 +622,15 @@ public sealed class RemoteQueue : IDownloadQueue
                 current = session == _session;
             if (current)
                 WatchedChanged?.Invoke(message.Albums ?? []);
+            return;
+        }
+        if (message.Event == AgentEventKind.Reordered)
+        {
+            bool moved;
+            lock (_lock)
+                moved = session == _session && QueueOrder.Arrange(_views, message.Order ?? [], view => view.Id);
+            if (moved)
+                QueueListeners.RaiseReordered(Reordered, _log);
             return;
         }
         var events = new List<QueueEvent>();

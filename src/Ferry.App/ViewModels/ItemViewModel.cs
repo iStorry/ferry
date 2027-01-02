@@ -165,6 +165,9 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
     public bool CanOpenFolder { get; private set; }
     public bool CanRename { get; private set; }
 
+    /// <summary>It waits in a line whose order is Ferry's to change.</summary>
+    public bool CanMove { get; private set; }
+
     /// <summary>How much room the row has.</summary>
     public RowWidth Width { get; private set; }
 
@@ -302,6 +305,7 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
         CanRetry = item.State is QueueState.Failed or QueueState.Cancelled;
         CanOpenFolder = context.Where != DownloadPlace.RemoteQueue && item.State is QueueState.Done or QueueState.Skipped && item.Path is not null;
         CanRename = item.State == QueueState.Waiting && item.Path is null;
+        CanMove = item.State == QueueState.Waiting && context.Where != DownloadPlace.RemoteQueue;
 
         switch (item.State)
         {

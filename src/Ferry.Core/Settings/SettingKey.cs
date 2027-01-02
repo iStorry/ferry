@@ -200,6 +200,14 @@ public sealed record SettingKey(string Name, SettingType Type, string Default, s
         "Closing the window keeps Ferry running in the notification area, downloading.", Shown: true, AppOnly: true)
     { Title = "Keep running when closed" };
 
+    public static readonly SettingKey StartWithWindows = new("FERRY_START_WITH_WINDOWS", SettingType.Boolean, "false",
+        "Start Ferry when you sign in to Windows, in the notification area without its window.", Shown: true, AppOnly: true)
+    { Title = "Start with Windows" };
+
+    public static readonly SettingKey KeepAwake = new("FERRY_KEEP_AWAKE", SettingType.Boolean, "true",
+        "Keep this PC from going to sleep by itself while files download to it or come over from the server. The screen still turns off.", Shown: true, AppOnly: true)
+    { Title = "Stay awake while downloading" };
+
     public static readonly SettingKey NotifyWhenDone = new("FERRY_NOTIFY_WHEN_DONE", SettingType.Boolean, "true",
         "Show a notification when the queue finishes while Ferry is not in front.", Shown: true, AppOnly: true)
     { Title = "Notify when downloads finish" };
@@ -254,7 +262,7 @@ public sealed record SettingKey(string Name, SettingType Type, string Default, s
     public static IReadOnlyList<SettingKey> Standard { get; } =
     [
         DownloadDir, DownloadProfile, DownloadThreads, FilesAtOnce, OnExisting, SpeedLimit, SortByType, ScheduleOn, ScheduleStart, ScheduleStop,
-        CheckUpdates, AskBeforeAdding, WatchClipboard, CloseToTray, NotifyWhenDone, MediaRoute, LibraryFolder, Theme, Accent,
+        CheckUpdates, AskBeforeAdding, WatchClipboard, StartWithWindows, CloseToTray, KeepAwake, NotifyWhenDone, MediaRoute, LibraryFolder, Theme, Accent,
         DownloadMaxThreads, ConnectionsPerHost, DownloadStallTimeout, DownloadConnectTimeout, DownloadMinSplitSize,
         DownloadRetries, DownloadRetryWait, BrowserUserAgent, LogLevel,
     ];

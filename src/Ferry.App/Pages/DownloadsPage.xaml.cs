@@ -31,6 +31,7 @@ public sealed partial class DownloadsPage : Page
         ActualThemeChanged += (_, _) => UpdateStatus();
         // the ListView takes Space for selection and marks it handled: listen to handled keys too
         List.AddHandler(KeyDownEvent, new KeyEventHandler(OnListKeyDown), handledEventsToo: true);
+        List.PreviewKeyDown += OnListPreviewKeyDown; // before the list takes the arrows
         // a row's container is what a screen reader names: the file, its state and its detail
         List.ContainerContentChanging += (_, args) =>
         {
@@ -64,6 +65,7 @@ public sealed partial class DownloadsPage : Page
             return; // navigating to the page it is on can load it again before it was unloaded
         _onScreen = true;
         _app.Queue.Changed += OnQueueChanged;
+        _app.Queue.Reordered += OnReordered;
         _app.Queue.QueueReplaced += Rebuild;
         _app.Queue.StatusChanged += UpdateStatus;
         _app.SettingsChanged += UpdateStatus;
@@ -91,6 +93,7 @@ public sealed partial class DownloadsPage : Page
             return; // the last of an old visit, heard after the new one's load
         _onScreen = false;
         _app.Queue.Changed -= OnQueueChanged;
+        _app.Queue.Reordered -= OnReordered;
         _app.Queue.QueueReplaced -= Rebuild;
         _app.Queue.StatusChanged -= UpdateStatus;
         _app.SettingsChanged -= UpdateStatus;

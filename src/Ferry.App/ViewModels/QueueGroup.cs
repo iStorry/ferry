@@ -66,6 +66,23 @@ public sealed class QueueGroup(QueueSection section) : ObservableCollection<obje
         _unsettled = true;
     }
 
+    /// <summary>Files came or went, or were put in another order, since the last <see cref="Settle"/>.</summary>
+    public bool IsUnsettled => _unsettled;
+
+    /// <summary>The files in the queue's own order, which shows at <see cref="Settle"/>; one the queue no longer has stays last until it leaves.</summary>
+    public void Order(IEnumerable<Guid> line)
+    {
+        var places = new Dictionary<Guid, int>();
+        foreach (var id in line)
+            places.TryAdd(id, places.Count);
+        List<ItemViewModel> ordered = [.. _rows.OrderBy(row => places.GetValueOrDefault(row.Id, int.MaxValue))];
+        if (ordered.SequenceEqual(_rows))
+            return;
+        _rows.Clear();
+        _rows.AddRange(ordered);
+        _unsettled = true;
+    }
+
     /// <summary>The files that came and went since last time, shown.</summary>
     public void Settle()
     {

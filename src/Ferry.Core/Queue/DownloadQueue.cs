@@ -7,9 +7,10 @@ using Ferry.Core.Http;
 namespace Ferry.Core.Queue;
 
 /// <summary>
-/// The files to download on this machine, <see cref="FilesAtOnce"/> at a time, in the order they were added. Each can
-/// be paused, resumed, cancelled, retried or removed; stopping one keeps what it downloaded, so it continues later. A
-/// link already in the queue is not added twice. Changes are raised through <see cref="Changed"/>.
+/// The files to download on this machine, <see cref="FilesAtOnce"/> at a time, in the order they were added unless they
+/// are moved (<see cref="MoveAsync"/>). Each can be paused, resumed, cancelled, retried or removed; stopping one keeps what
+/// it downloaded, so it continues later. A link already in the queue is not added twice. Changes are raised through
+/// <see cref="Changed"/>.
 /// </summary>
 [SuppressMessage("Naming", "CA1711", Justification = "It is a queue of downloads, though not a Queue<T>.")]
 public sealed class DownloadQueue : IDownloadQueue
@@ -34,6 +35,8 @@ public sealed class DownloadQueue : IDownloadQueue
     }
 
     public event Action<QueueEvent>? Changed;
+
+    public event Action? Reordered;
 
     /// <summary>
     /// Hold the queue, or let it go: while held nothing starts, and what was downloading goes back in line, keeping what it
@@ -263,6 +266,21 @@ public sealed class DownloadQueue : IDownloadQueue
             changed = entry.Next();
         }
         Raise([new QueueItemUpdated(changed)]);
+        return Task.CompletedTask;
+    }
+
+    public Task MoveAsync(IReadOnlyCollection<Guid> ids, QueueMove move)
+    {
+        var moving = ids.ToHashSet();
+        bool moved;
+        lock (_lock)
+        {
+            // the waiting files change places with each other only: what is paused or done keeps its own
+            var slots = Enumerable.Range(0, _entries.Count).Where(i => _entries[i].State == QueueState.Waiting).ToList();
+            moved = QueueOrder.Fill(_entries, slots, QueueOrder.Move([.. slots.Select(slot => _entries[slot])], entry => moving.Contains(entry.Id), move));
+        }
+        if (moved)
+            QueueListeners.RaiseReordered(Reordered, _log);
         return Task.CompletedTask;
     }
 

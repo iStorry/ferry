@@ -35,6 +35,13 @@ public abstract class PolledQueue : IDownloadQueue
 
     public event Action<QueueEvent>? Changed;
 
+    /// <summary>Never raised: the order is the machine's own.</summary>
+    public event Action? Reordered
+    {
+        add { }
+        remove { }
+    }
+
     /// <summary>The machine couldn't be reached, or can again (null).</summary>
     public event Action<string?>? ProblemChanged;
 
@@ -140,6 +147,9 @@ public abstract class PolledQueue : IDownloadQueue
 
     public Task SetSpeedLimitAsync(Guid id, long bytesPerSecond) =>
         OnTaskAsync(id, (task, cancel) => LimitTaskAsync(task, bytesPerSecond, cancel));
+
+    public Task MoveAsync(IReadOnlyCollection<Guid> ids, QueueMove move) =>
+        throw new InvalidOperationException($"{Name} keeps its own order, so it can't be changed here.");
 
     public virtual async Task PauseAllAsync()
     {

@@ -73,7 +73,7 @@ public sealed class Updater(AppServices app, DispatcherQueue ui) : IDisposable
         Set(UpdateState.Checking, "");
         try
         {
-            var release = await Task.Run(() => new Releases(_http).LatestAsync(CancellationToken.None));
+            var release = await Task.Run(() => new Releases(_http).NewestForAsync(Product.Version, CancellationToken.None));
             app.SetState(LastCheck, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
             if (release is null)
             {

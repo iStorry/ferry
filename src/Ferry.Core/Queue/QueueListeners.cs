@@ -26,4 +26,20 @@ public static class QueueListeners
             }
         }
     }
+
+    /// <param name="reordered">those who listen for a new order</param>
+    /// <param name="log">where a listener's failure goes; nowhere when null</param>
+    public static void RaiseReordered(Action? reordered, Action<string, Exception>? log)
+    {
+        try
+        {
+            reordered?.Invoke();
+        }
+#pragma warning disable CA1031 // whatever a listener throws, the queue carries on
+        catch (Exception failure)
+#pragma warning restore CA1031
+        {
+            log?.Invoke("a queue listener failed on a new order", failure);
+        }
+    }
 }

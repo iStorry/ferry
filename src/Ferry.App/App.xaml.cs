@@ -47,9 +47,14 @@ public partial class App : Application
         {
             Services = new AppServices(DispatcherQueue.GetForCurrentThread());
             Accent.Apply(Services.Settings); // before anything is drawn in it
-            Window = new MainWindow();
+            var quiet = Environment.GetCommandLineArgs().Contains(StartWithWindows.Argument);
+            Window = new MainWindow(quiet);
             Window.Closed += (_, _) => Services.EndDecoy();
-            Window.Activate(); // the session opens once the window is on screen
+            // the session opens once the window is on screen, or would be
+            if (quiet)
+                Window.StartQuietly();
+            else
+                Window.Activate();
         }
 #pragma warning disable CA1031 // no window: log why and end, or this process would keep the single-instance key and every later launch would go to it
         catch (Exception e)
@@ -105,7 +110,8 @@ public partial class App : Application
         }
         window.DispatcherQueue.TryEnqueue(() =>
         {
-            window.BringToFront();
+            if (!text.Contains(StartWithWindows.Argument, StringComparison.Ordinal))
+                window.BringToFront(); // Windows starting it while it runs already isn't someone asking for it
             GiveLinks(text);
         });
     }

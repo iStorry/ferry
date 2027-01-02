@@ -31,6 +31,30 @@ public sealed partial class DownloadsPage
         }
     }
 
+    /// <summary>Alt with Up, Down, Home or End moves the waiting files that are selected in the line.</summary>
+    private async void OnListPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        QueueMove? move = e.Key switch
+        {
+            VirtualKey.Up => QueueMove.Up,
+            VirtualKey.Down => QueueMove.Down,
+            VirtualKey.Home => QueueMove.First,
+            VirtualKey.End => QueueMove.Last,
+            _ => null,
+        };
+        if (move is not { } to || !e.KeyStatus.IsMenuKeyDown || e.OriginalSource is not ListViewItem)
+            return;
+        e.Handled = true;
+        await MoveAsync(List.SelectedItems.OfType<ItemViewModel>(), to);
+    }
+
+    private async Task MoveAsync(IEnumerable<ItemViewModel> rows, QueueMove move)
+    {
+        List<Guid> ids = [.. rows.Where(row => row.CanMove).Select(row => row.Id)];
+        if (ids.Count > 0)
+            await RunAsync(q => q.MoveAsync(ids, move));
+    }
+
     private static ItemViewModel Row(object sender) => (ItemViewModel)((FrameworkElement)sender).DataContext;
 
     private async void OnPause(object sender, RoutedEventArgs e) => await RunAsync(q => q.PauseAsync(Row(sender).Id));
@@ -100,6 +124,15 @@ public sealed partial class DownloadsPage
         Add("Cancel", "\uE71A", row.CanCancel, () => RunAsync(q => q.CancelAsync(row.Id)));
         Add("Retry", "\uE72C", row.CanRetry, () => RunAsync(q => q.RetryAsync(row.Id)));
         menu.Items.Add(new MenuFlyoutSeparator());
+        if (row.CanMove && _groups[(int)QueueSection.UpNext].Rows is { Count: > 1 } line)
+        {
+            var (first, last) = (ReferenceEquals(line[0], row), ReferenceEquals(line[^1], row));
+            Add("Download next", "\uE898", !first, () => MoveAsync([row], QueueMove.First), "Alt+Home");
+            Add("Move up", "\uE74A", !first, () => MoveAsync([row], QueueMove.Up), "Alt+Up");
+            Add("Move down", "\uE74B", !last, () => MoveAsync([row], QueueMove.Down), "Alt+Down");
+            Add("Move to the end", "\uE896", !last, () => MoveAsync([row], QueueMove.Last), "Alt+End");
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
         Add("Rename…", "\uE70F", row.CanRename, () => RenameAsync(row));
         // the limit is the download's: there is none once the file is downloaded (on the server, coming here, done)
         Add("Speed limit for this file…", "\uEC4A",
