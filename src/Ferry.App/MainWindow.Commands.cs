@@ -4,13 +4,16 @@ using Ferry.App.Services;
 using Ferry.Core.Queue;
 using Ferry.Core.Settings;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.System;
 
 namespace Ferry.App;
 
 /// <summary>
-/// The box in the title bar: links to add, things to do, places to go. Enter runs the top line. It lists
+/// What Ctrl+K opens in the middle of the window: links to add, things to do, places to go. Enter runs the line that is marked. It lists
 /// what can be done and found now, and keeps nothing that was typed or opened, so there is no list of recent ones.
 /// </summary>
 public sealed partial class MainWindow
@@ -19,46 +22,156 @@ public sealed partial class MainWindow
     private const int MostSettings = 3;
     private const int MostTabs = 4;
 
+    private const double MostCommandHeight = 580;
+    private const double CommandMargin = 48;
+
+    private string _toFix = ""; // links that weren't added, for the next time it opens
+    private Control? _beforeCommands; // what had the focus
+    private bool _beforeByKeyboard; // and its outline
+
+    /// <summary>It is open, and the keys are its own.</summary>
+    public bool IsChoosing => CommandLayer.Visibility == Visibility.Visible;
+
     private void OnCommandAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (CommandArea.Visibility != Visibility.Visible)
-            return;
         args.Handled = true;
-        if (CommandBox.Focus(FocusState.Keyboard))
-            OpenCommandList();
+        if (IsChoosing)
+            CloseCommands();
+        else
+            OpenCommands();
     }
 
-    /// <summary>
-    /// A click in the box lists what can be done, as Ctrl+K does. Not on focus: focus comes back to the box when a line has been
-    /// chosen and falls on it as a page opens, and neither is asking for the list.
-    /// </summary>
-    private void OnCommandPressed(object sender, PointerRoutedEventArgs e) => OpenCommandList();
-
-    private void OpenCommandList()
+    /// <summary>Open, unless there is nothing to do yet or something else has to be answered first.</summary>
+    public void OpenCommands()
     {
-        CommandBox.ItemsSource = Lines(CommandBox.Text);
-        CommandBox.IsSuggestionListOpen = true;
+        if (IsChoosing || Body.Visibility != Visibility.Visible || ClosingOverlay.Visibility == Visibility.Visible
+            || VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Any(popup => popup.Child is ContentDialog))
+            return;
+        _beforeCommands = FocusManager.GetFocusedElement(Root.XamlRoot) as Control;
+        _beforeByKeyboard = _beforeCommands?.FocusState == FocusState.Keyboard;
+        (CommandBox.Text, _toFix) = (_toFix, "");
+        ShowLines();
+        PlaceCommands();
+        CommandLayer.Visibility = Visibility.Visible;
+        CommandBox.Focus(FocusState.Programmatic);
+        CommandBox.Select(CommandBox.Text.Length, 0);
+    }
+
+    private void CloseCommands()
+    {
+        if (!IsChoosing)
+            return;
+        var before = _beforeCommands;
+        _beforeCommands = null;
+        // before it is gone: the focus would go to the first thing in the window, and after a key, with an outline it didn't have
+        var how = _beforeByKeyboard ? FocusState.Keyboard : FocusState.Pointer;
+        if (before?.Focus(how) != true)
+            (ContentFrame.Content as Control)?.Focus(how);
+        CommandLayer.Visibility = Visibility.Collapsed;
+        CommandBox.Text = "";
+        CommandList.ItemsSource = null;
+    }
+
+    /// <summary>In the middle with a full list; with a shorter one its top stays where it is, so the box doesn't move as it is typed in.</summary>
+    private void PlaceCommands()
+    {
+        var high = Math.Clamp(Root.ActualHeight - 2 * CommandMargin, 0, MostCommandHeight);
+        CommandCard.MaxHeight = high;
+        CommandCard.Margin = new Thickness(24, Math.Max(0, (Root.ActualHeight - high) / 2), 24, 0);
     }
 
     /// <summary>What Enter will do with the text, under the box as it is typed or pasted.</summary>
-    private void OnCommandTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    private void OnCommandTextChanged(object sender, TextChangedEventArgs e)
     {
-        // with text in the box its clear button is there instead
-        CommandShortcut.Visibility = CommandBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
-            CommandBox.ItemsSource = Lines(CommandBox.Text);
+        if (IsChoosing)
+            ShowLines();
     }
 
-    private void OnCommandSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    private void ShowLines()
     {
-        var line = args.ChosenSuggestion as CommandItem;
-        if (line?.Run is null && args.QueryText.Trim().Length > 0)
-            line = Lines(args.QueryText).FirstOrDefault(item => item.Run is not null);
+        var lines = Lines(CommandBox.Text);
+        CommandList.ItemsSource = lines;
+        CommandList.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CommandNone.Visibility = lines.Count == 0 && CommandBox.Text.Trim().Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CommandLine.Visibility = lines.Count > 0 || CommandNone.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+        Mark(lines.Find(line => line.Run is not null));
+    }
+
+    /// <summary>The line Enter runs, said aloud, as the focus stays in the box.</summary>
+    private void Mark(CommandItem? line)
+    {
+        if (ReferenceEquals(CommandList.SelectedItem, line))
+            return;
+        CommandList.SelectedItem = line;
+        if (line is null)
+            return;
+        CommandList.ScrollIntoView(line);
+        FrameworkElementAutomationPeer.FromElement(CommandBox)?.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent, line.ToString(), "FerryCommand");
+    }
+
+    /// <summary>Its keys, before the box or the page under it sees them.</summary>
+    private void OnCommandKey(object sender, KeyRoutedEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case VirtualKey.Escape:
+                CloseCommands();
+                break;
+            case VirtualKey.Enter:
+                Run(CommandList.SelectedItem as CommandItem);
+                break;
+            case VirtualKey.Down or VirtualKey.Up:
+                // round from the last to the first; a line that only says something is passed over
+                var lines = CommandList.Items.OfType<CommandItem>().Where(line => line.Run is not null).ToList();
+                if (lines.Count > 0)
+                    Mark(lines[(lines.FindIndex(line => ReferenceEquals(line, CommandList.SelectedItem)) + (e.Key == VirtualKey.Down ? 1 : lines.Count - 1)) % lines.Count]);
+                break;
+            case VirtualKey.Tab:
+                break; // there is only the box to be in
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    private void OnCommandPointed(object sender, PointerRoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is CommandItem { Run: not null } line)
+            Mark(line);
+    }
+
+    private void OnCommandClick(object sender, ItemClickEventArgs e) => Run(e.ClickedItem as CommandItem);
+
+    /// <summary>A click beside it closes it.</summary>
+    private void OnCommandLayerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, CommandLayer))
+            CloseCommands();
+    }
+
+    /// <summary>A key of the page's took the focus there, as Ctrl+F does: this is done with. Not so for the box's own menu, or another window.</summary>
+    private void OnCommandLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (!IsChoosing || FocusManager.GetFocusedElement(Root.XamlRoot) is not DependencyObject focused)
+            return;
+        for (DependencyObject? at = focused; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (ReferenceEquals(at, CommandLayer))
+                return;
+            if (!ReferenceEquals(at, Root))
+                continue;
+            _beforeCommands = focused as Control;
+            _beforeByKeyboard = _beforeCommands?.FocusState == FocusState.Keyboard;
+            CloseCommands();
+            return;
+        }
+    }
+
+    private void Run(CommandItem? line)
+    {
         if (line?.Run is not { } run)
             return;
-        sender.Text = "";
-        sender.ItemsSource = null;
-        sender.IsSuggestionListOpen = false;
+        CloseCommands();
         _ = Dialogs.GuardAsync(Root.XamlRoot, DidntWork, run);
     }
 
@@ -138,11 +251,11 @@ public sealed partial class MainWindow
         yield return new CommandItem("\uE896", "Go to Downloads", Run: () => Done(ShowDownloads));
         if (BrowserItem.Visibility == Visibility.Visible)
         {
-            yield return new CommandItem("\uF0E2", "Go to the Browser", Run: () => Done(ShowBrowser));
+            yield return new CommandItem("\uE774", "Go to the Browser", Run: () => Done(ShowBrowser));
             yield return new CommandItem("\uE710", "New Browser tab", "", "Ctrl T", () => Done(NewTab));
         }
         if (LibraryItem.Visibility == Visibility.Visible)
-            yield return new CommandItem("\uE7FC", "Go to the Library", Run: () => Done(ShowLibrary));
+            yield return new CommandItem("\uE8F1", "Go to the Library", Run: () => Done(ShowLibrary));
         if (ServerItem.Visibility == Visibility.Visible)
             yield return new CommandItem(Glyphs.Server, "Go to Server", Run: () => Done(() => ServerItem.IsChecked = true));
         yield return new CommandItem("\uEA86", "Go to Plugins", Run: () => Done(ShowPlugins));

@@ -22,7 +22,7 @@ public sealed partial class AboutPage : Page
         {
             _updater.Changed += ShowUpdate;
             ShowUpdate();
-            BackToSettings.Focus(FocusState.Programmatic); // or it goes to the first thing that can take it, the box at the top
+            BackToSettings.Focus(FocusState.Programmatic); // or it goes to the first thing that can take it, in the sidebar
         };
         Unloaded += (_, _) => _updater.Changed -= ShowUpdate;
     }
@@ -107,6 +107,6 @@ public sealed partial class AboutPage : Page
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        PageLayout.Padding = PageEdges.For(e.NewSize.Width);
+        PageEdges.Under(BackToSettings, PageLayout, e.NewSize.Width);
     }
 }

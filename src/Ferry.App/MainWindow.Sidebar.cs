@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     private const double WideSidebar = 248;
     private const double CompactSidebar = 64;
     // lower than this, how the queue is going would leave no room for the places
-    private const double GoingHeight = 640;
+    private const double GoingHeight = 600;
     // the same, with the Browser and its tabs among them
     private const double GoingHeightWithTabs = 740;
     // the sidebar's line on the queue, as a speed and as words
@@ -110,11 +110,12 @@ public sealed partial class MainWindow
     {
         var compact = e.NewSize.Width < SidebarWidth;
         FitGoing(e.NewSize);
+        PlaceCommands();
         if (compact == _compact)
             return;
         _compact = compact;
         var width = new GridLength(compact ? CompactSidebar : WideSidebar);
-        (SideColumn.Width, TitleColumn.Width) = (width, width);
+        SideColumn.Width = width;
         TitleText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         foreach (var place in new[] { DownloadsItem, BrowserItem, LibraryItem, ServerItem, PluginsItem, SettingsItem, AboutItem })
         {
@@ -168,7 +169,7 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(DownloadsItem, string.Join(", ", parts.Prepend("Downloads")));
     }
 
-    /// <summary>How fast, or what the queue is doing instead, and what is left: with the button that goes for all of it.</summary>
+    /// <summary>How fast, or what the queue is doing instead, and what is left.</summary>
     private void ShowGoing()
     {
         if (!SaysGoing || !_sessionStarted)
@@ -176,20 +177,13 @@ public sealed partial class MainWindow
         if (_app.Queue.Status == ModeStatus.Offline)
         {
             (GoingFigure.FontSize, GoingFigure.Text, GoingUnit.Text, GoingWords.Text) = (SaidSize, "No word", "", $"From {_app.Queue.WhereDisplay}, which keeps downloading");
-            GoingButton.IsEnabled = false;
             return;
         }
         var headline = QueueHeadline.Of(_app, _app.Queue.Queue?.Items ?? []);
         var (figure, unit, words) = headline.Say();
         (GoingFigure.FontSize, GoingFigure.Text, GoingUnit.Text, GoingWords.Text) = (unit.Length > 0 ? SpeedSize : SaidSize, figure, unit, words);
         ToolTipService.SetToolTip(GoingWords, headline.Note.Length > 0 ? headline.Note : null);
-        GoingButton.Content = headline.CanResume ? "Resume all" : "Pause all";
-        ButtonIcon.SetGlyph(GoingButton, headline.CanResume ? Glyphs.Resume : Glyphs.Pause);
-        GoingButton.IsEnabled = headline.CanPause || headline.CanResume;
     }
-
-    private async void OnPauseOrResumeAll(object sender, RoutedEventArgs e) =>
-        await QueueActions.RunAsync(Root.XamlRoot, _app.Queue.Queue, queue => QueueHeadline.Of(_app, queue.Items).CanPause ? queue.PauseAllAsync() : queue.ResumeAllAsync());
 
     private void OnWhereCardClick(object sender, RoutedEventArgs e) => ShowWhere();
 

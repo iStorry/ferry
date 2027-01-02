@@ -303,6 +303,7 @@ public sealed partial class TabsPage : Page
     private void OnCardsSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
+        BackButton.Margin = PageEdges.Back(e.NewSize.Width);
         Cards.Padding = narrow ? new Thickness(8, 0, 12, 16) : new Thickness(20, 0, 28, 32);
         SizeCards();
     }

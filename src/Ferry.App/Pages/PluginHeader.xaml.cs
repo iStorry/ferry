@@ -5,16 +5,17 @@ using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Ferry.App.Pages;
 
-/// <summary>The top of a plugin's page. The page says what it is, what is on its switch and its facts; the way back and the card are kept here.</summary>
+/// <summary>The top of a plugin's page. The page says what it is, what is on its switch and its facts; going back and the card are kept here.</summary>
 public sealed partial class PluginHeader : UserControl
 {
     private Page? _page;
+    private Button? _back;
     private bool _on;
 
     public PluginHeader()
     {
         InitializeComponent();
-        Loaded += (_, _) => BackButton.Focus(FocusState.Programmatic); // or it goes to the first thing that can take it, the box at the top
+        Loaded += (_, _) => _back?.Focus(FocusState.Programmatic); // or it goes to the first thing that can take it, in the sidebar
         ActualThemeChanged += (_, _) => ShowOn(_on);
     }
 
@@ -49,8 +50,8 @@ public sealed partial class PluginHeader : UserControl
         remove => Toggle.Toggled -= value;
     }
 
-    /// <summary>The page it heads, whose frame it goes back in.</summary>
-    public void OpenedIn(Page page) => _page = page;
+    /// <summary>The page it heads, whose frame it goes back in, and the button there that does.</summary>
+    public void OpenedIn(Page page, Button back) => (_page, _back) = (page, back);
 
     /// <summary>A plugin that is on has its tile in the accent.</summary>
     public void ShowOn(bool on)
@@ -71,6 +72,4 @@ public sealed partial class PluginHeader : UserControl
     public void ShowProblem(string title, string message) => (Problem.Title, Problem.Message, Problem.IsOpen) = (title, message, true);
 
     public void GoBack() => _page?.Frame.GoBack(new DrillInNavigationTransitionInfo());
-
-    private void OnBack(object sender, RoutedEventArgs e) => GoBack();
 }

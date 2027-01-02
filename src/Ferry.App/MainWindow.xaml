@@ -15,50 +15,12 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- the title bar: the command box takes clicks (a passthrough region); the rest drags the window -->
-        <Grid x:Name="AppTitleBar" SizeChanged="OnTitleBarSizeChanged">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="TitleColumn" Width="248" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition x:Name="CaptionColumn" Width="138" />
-            </Grid.ColumnDefinitions>
+        <!-- the title bar: all of it drags the window -->
+        <Grid x:Name="AppTitleBar">
             <StackPanel Orientation="Horizontal" Spacing="12" Padding="24,0,0,0" VerticalAlignment="Center">
                 <Image Source="ms-appx:///Assets/AppIcon.png" Width="20" Height="20" VerticalAlignment="Center" />
                 <TextBlock x:Name="TitleText" Text="Ferry" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" />
             </StackPanel>
-            <!-- one box for everything typed or pasted, with the search icon before the text and the shortcut after it -->
-            <Grid x:Name="CommandArea" Grid.Column="1" MaxWidth="560" VerticalAlignment="Center" Margin="24,0" Visibility="Collapsed">
-                <AutoSuggestBox x:Name="CommandBox" PlaceholderText="Paste a link or run a command" UpdateTextOnSelect="False"
-                                CornerRadius="18" TextBoxStyle="{StaticResource CommandTextBoxStyle}"
-                                AutomationProperties.Name="Paste a link or run a command"
-                                TextChanged="OnCommandTextChanged" QuerySubmitted="OnCommandSubmitted"
-                                SizeChanged="OnTitleBarControlSizeChanged">
-                    <AutoSuggestBox.ItemTemplate>
-                        <DataTemplate x:DataType="services:CommandItem">
-                            <Grid ColumnSpacing="12" Padding="0,6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="28" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Border Width="28" Height="28" CornerRadius="14" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                    <FontIcon Glyph="{x:Bind Glyph}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                </Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" FontSize="14" />
-                                    <TextBlock Text="{x:Bind Detail}" Visibility="{x:Bind ShowDetail}" TextTrimming="CharacterEllipsis"
-                                               Style="{StaticResource CaptionFaintStyle}" />
-                                </StackPanel>
-                                <TextBlock Grid.Column="2" Text="{x:Bind Keys}" VerticalAlignment="Center" Style="{StaticResource CaptionFaintStyle}" />
-                            </Grid>
-                        </DataTemplate>
-                    </AutoSuggestBox.ItemTemplate>
-                </AutoSuggestBox>
-                <FontIcon Glyph="&#xE721;" FontSize="16" Margin="16,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
-                          Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                <TextBlock x:Name="CommandShortcut" Text="Ctrl K" Margin="0,0,16,0" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"
-                           IsHitTestVisible="False" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            </Grid>
         </Grid>
 
         <!-- shown as the session opens: until then nothing here could say anything true -->
@@ -75,16 +37,13 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <!-- with more Browser tabs than fit, their list gets shorter and scrolls; everything else stays where it is -->
-                <services:SidePanel x:Name="PlacesTop" Spacing="0">
+                <services:SidePanel x:Name="PlacesTop" Spacing="4">
                     <!-- how fast, on every page, when there is room; else it is at the top of the Downloads page -->
-                    <StackPanel x:Name="Going" Padding="12,8,12,20" Visibility="Collapsed">
+                    <StackPanel x:Name="Going" Padding="12,8,12,8" Visibility="Collapsed">
                         <TextBlock Style="{StaticResource FigureStyle}" FontSize="32" LineHeight="40" CharacterSpacing="-25" Margin="-1,0,0,0" TextTrimming="CharacterEllipsis"><Run x:Name="GoingFigure" /><Run x:Name="GoingUnit" FontSize="16" /></TextBlock>
                         <!-- as high with little to say as with much, so what is under it stays where it is -->
                         <TextBlock x:Name="GoingWords" FontSize="13" LineHeight="18" MinHeight="36" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" Typography.NumeralAlignment="Tabular" />
-                        <!-- soft: what a page is for is on the page -->
-                        <Button x:Name="GoingButton" Style="{StaticResource SoftPillStyle}" HorizontalAlignment="Stretch" Margin="0,12,0,0" Content="Pause all" services:ButtonIcon.Glyph="&#xE769;" IsEnabled="False"
-                                Click="OnPauseOrResumeAll" />
                     </StackPanel>
                     <RadioButton x:Name="DownloadsItem" Tag="Downloads" Style="{StaticResource PlaceItemStyle}" Checked="OnPlaceChecked" Click="OnPlaceClicked"
                                  AutomationProperties.Name="Downloads">
@@ -96,7 +55,8 @@
                             </Grid.ColumnDefinitions>
                             <Grid Width="20" Height="20">
                                 <!-- the queue's overall progress, around the icon while files download -->
-                                <ProgressRing x:Name="QueueRing" Width="28" Height="28" Margin="-4" IsIndeterminate="False" Maximum="1" Visibility="Collapsed" />
+                                <ProgressRing x:Name="QueueRing" Width="24" Height="24" Margin="-2" IsIndeterminate="False" Maximum="1" Visibility="Collapsed"
+                                              Background="{ThemeResource FerryLineStrongBrush}" />
                                 <FontIcon x:Name="DownloadsGlyph" Glyph="&#xE896;" FontSize="16" />
                                 <Ellipse x:Name="DownloadsDot" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0"
                                          Fill="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed" />
@@ -109,8 +69,8 @@
                     </RadioButton>
 
                     <!-- what plugins add, while they are on and in use -->
-                    <TextBlock x:Name="AddedLabel" Text="Added by plugins" Style="{StaticResource CaptionFaintStyle}" Margin="12,14,0,4" Visibility="Collapsed" />
-                    <Rectangle x:Name="AddedLine" Height="1" Margin="8,8" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" Visibility="Collapsed" />
+                    <TextBlock x:Name="AddedLabel" Text="Added by plugins" Style="{StaticResource CaptionFaintStyle}" Margin="12,10,0,0" Visibility="Collapsed" />
+                    <Rectangle x:Name="AddedLine" Height="1" Margin="8,4" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" Visibility="Collapsed" />
                     <RadioButton x:Name="BrowserItem" Tag="Browser" Style="{StaticResource PlaceItemStyle}" Checked="OnPlaceChecked" Click="OnPlaceClicked"
                                  AutomationProperties.Name="Browser" Visibility="Collapsed">
                         <Grid>
@@ -131,22 +91,22 @@
                     </RadioButton>
 
                     <!-- the session in the Browser and its tabs, on every page (MainWindow.Tabs.cs) -->
-                    <Button x:Name="SessionLine" Style="{StaticResource PillButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Height="32"
-                            Padding="12,0" CornerRadius="16" Foreground="{ThemeResource TextFillColorTertiaryBrush}" FontWeight="Normal" Click="OnSessionLine" Visibility="Collapsed">
+                    <Button x:Name="SessionLine" Style="{StaticResource PillButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Height="40"
+                            Padding="12,0" CornerRadius="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontWeight="Normal" Click="OnSessionLine" Visibility="Collapsed">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="18" />
+                                <ColumnDefinition Width="20" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <FontIcon x:Name="SessionGlyph" FontSize="12" />
-                            <TextBlock x:Name="SessionName" Grid.Column="1" FontSize="12" Margin="13,0,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                            <FontIcon x:Name="SessionGlyph" FontSize="16" />
+                            <TextBlock x:Name="SessionName" Grid.Column="1" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                             <TextBlock x:Name="SessionCount" Grid.Column="2" FontSize="12" Margin="6,0,0,0" Typography.NumeralAlignment="Tabular" />
                             <FontIcon x:Name="SessionChevron" Grid.Column="3" Glyph="&#xE70D;" FontSize="12" Margin="6,0,0,0" />
                         </Grid>
                     </Button>
-                    <ListView x:Name="TabList" Padding="0" SelectionMode="None" IsItemClickEnabled="True" ItemContainerStyle="{StaticResource SideTabStyle}"
+                    <ListView x:Name="TabList" Padding="0" Margin="0,0,0,-4" SelectionMode="None" IsItemClickEnabled="True" ItemContainerStyle="{StaticResource SideTabStyle}"
                               CanDragItems="True" CanReorderItems="True" AllowDrop="True" AutomationProperties.Name="Tabs" Visibility="Collapsed"
                               ItemClick="OnTabClick" ContextRequested="OnTabListMenu" KeyDown="OnTabListKey"
                               GotFocus="OnTabListGotFocus" LostFocus="OnTabListLostFocus"
@@ -155,7 +115,7 @@
                             <DataTemplate x:DataType="vm:BrowserTabViewModel">
                                 <Grid Background="Transparent" PointerEntered="OnTabEntered" PointerExited="OnTabExited" PointerPressed="OnTabPressed"
                                       ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}">
-                                    <Border CornerRadius="18" Background="{ThemeResource SubtleFillColorTertiaryBrush}" Visibility="{x:Bind ShowingTag, Mode=OneWay}" />
+                                    <Border CornerRadius="20" Background="{ThemeResource SubtleFillColorTertiaryBrush}" Visibility="{x:Bind ShowingTag, Mode=OneWay}" />
                                     <Grid Padding="{x:Bind RowPadding, Mode=OneWay}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="18" />
@@ -180,10 +140,10 @@
                                             <Ellipse Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0"
                                                      Fill="{ThemeResource AccentFillColorDefaultBrush}" Visibility="{x:Bind NewOnMark, Mode=OneWay}" />
                                         </Grid>
-                                        <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}" FontSize="13" FontWeight="{x:Bind Weight, Mode=OneWay}" Margin="13,0,0,0"
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}" FontWeight="{x:Bind Weight, Mode=OneWay}" Margin="13,0,0,0"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                    TextWrapping="NoWrap" Visibility="{x:Bind OtherName, Mode=OneWay}" />
-                                        <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}" FontSize="13" FontWeight="{x:Bind Weight, Mode=OneWay}" Margin="13,0,0,0"
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}" FontWeight="{x:Bind Weight, Mode=OneWay}" Margin="13,0,0,0"
                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                    TextWrapping="NoWrap" Visibility="{x:Bind ShowingName, Mode=OneWay}" />
                                         <Ellipse Grid.Column="2" Width="6" Height="6" Margin="8,0,0,0" VerticalAlignment="Center"
@@ -198,16 +158,16 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
-                    <Button x:Name="NewTabLine" Style="{StaticResource PillButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Height="36"
-                            Padding="12,0" Margin="0,0,0,6" CornerRadius="18" FontWeight="Normal" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Click="OnNewTab" Visibility="Collapsed"
+                    <Button x:Name="NewTabLine" Style="{StaticResource PillButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Height="40"
+                            Padding="12,0" Margin="0,0,0,4" CornerRadius="20" FontWeight="Normal" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Click="OnNewTab" Visibility="Collapsed"
                             ToolTipService.ToolTip="New tab (Ctrl+T)" AutomationProperties.Name="New tab">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="18" />
+                                <ColumnDefinition Width="20" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE710;" FontSize="12" />
-                            <TextBlock x:Name="NewTabText" Grid.Column="1" Text="New tab" FontSize="13" Margin="13,0,0,0" />
+                            <FontIcon Glyph="&#xE710;" FontSize="16" />
+                            <TextBlock x:Name="NewTabText" Grid.Column="1" Text="New tab" Margin="12,0,0,0" />
                         </Grid>
                     </Button>
                     <RadioButton x:Name="LibraryItem" Tag="Library" Style="{StaticResource PlaceItemStyle}" Checked="OnPlaceChecked" Click="OnPlaceClicked"
@@ -234,7 +194,7 @@
                     </RadioButton>
                 </services:SidePanel>
 
-                <StackPanel x:Name="PlacesBottom" Grid.Row="1">
+                <StackPanel x:Name="PlacesBottom" Grid.Row="1" Spacing="4">
                     <RadioButton x:Name="PluginsItem" Tag="Plugins" Style="{StaticResource PlaceItemStyle}" Checked="OnPlaceChecked" Click="OnPlaceClicked"
                                  AutomationProperties.Name="Plugins">
                         <Grid>
@@ -275,14 +235,14 @@
 
                     <!-- an update is ready: a quiet line, not a badge -->
                     <Button x:Name="UpdateLine" Style="{StaticResource PillButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Height="36" CornerRadius="18" Padding="19,0,12,0" Margin="0,4,0,0" FontWeight="Normal" Click="OnUpdateLine" Visibility="Collapsed">
+                            Height="40" CornerRadius="20" Padding="19,0,12,0" FontWeight="Normal" Click="OnUpdateLine" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal" Spacing="19">
                             <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
                             <TextBlock x:Name="UpdateText" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
-                    <Button x:Name="WhereCard" Style="{StaticResource CardButtonStyle}" Background="Transparent" BorderThickness="0" Padding="12,8" Click="OnWhereCardClick" Margin="0,8,0,0">
+                    <Button x:Name="WhereCard" Style="{StaticResource CardButtonStyle}" Background="Transparent" BorderThickness="0" Padding="12,8" Click="OnWhereCardClick" Margin="0,4,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -313,6 +273,49 @@
 
         <!-- the app lock's PIN, over the whole window, before anything else is loaded -->
         <Frame x:Name="LockFrame" Grid.Row="1" Visibility="Collapsed" />
+
+        <!-- links to add, things to do and places to go, in the middle of the window over the rest of it (Ctrl+K, MainWindow.Commands.cs) -->
+        <Grid x:Name="CommandLayer" Grid.RowSpan="2" Visibility="Collapsed" Background="{ThemeResource SmokeFillColorDefaultBrush}"
+              PointerPressed="OnCommandLayerPressed" PreviewKeyDown="OnCommandKey">
+            <Grid x:Name="CommandCard" MaxWidth="600" VerticalAlignment="Top" CornerRadius="28" BorderThickness="1" services:Motion.Arrives="True"
+                  Background="{ThemeResource FerryRaisedBrush}" BorderBrush="{ThemeResource ContentDialogBorderBrush}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="64" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <FontIcon Glyph="&#xE721;" FontSize="16" Width="20" Margin="24,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
+                          Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBox x:Name="CommandBox" Style="{StaticResource CommandTextBoxStyle}" VerticalAlignment="Center" Margin="56,0,20,0"
+                         TextChanged="OnCommandTextChanged" LostFocus="OnCommandLostFocus" />
+                <Rectangle x:Name="CommandLine" Height="1" VerticalAlignment="Bottom" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <ListView x:Name="CommandList" Grid.Row="1" Padding="8" SelectionMode="Single" IsItemClickEnabled="True" IsTabStop="False" TabFocusNavigation="Once"
+                          ItemContainerStyle="{StaticResource CommandItemStyle}" ItemClick="OnCommandClick" AutomationProperties.Name="What can be done">
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection />
+                    </ListView.ItemContainerTransitions>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="services:CommandItem">
+                            <Grid Padding="16,0" Background="Transparent" PointerMoved="OnCommandPointed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="20" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind Title}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                <!-- on the same line, so every row is as high as the next -->
+                                <TextBlock Grid.Column="2" Text="{x:Bind Detail}" Visibility="{x:Bind ShowDetail}" Margin="16,0,0,0" MaxWidth="260" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Style="{StaticResource CaptionFaintStyle}" />
+                                <TextBlock Grid.Column="3" Text="{x:Bind Keys}" Visibility="{x:Bind ShowKeys}" Margin="16,0,0,0" VerticalAlignment="Center" Style="{StaticResource CaptionFaintStyle}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <TextBlock x:Name="CommandNone" Grid.Row="1" Text="Nothing by that name. A pasted link can be added from here." Margin="24,20" TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
+            </Grid>
+        </Grid>
 
         <!-- closing: what Ferry is finishing before it goes (pausing), over everything -->
         <Grid x:Name="ClosingOverlay" Grid.Row="1" Visibility="Collapsed">

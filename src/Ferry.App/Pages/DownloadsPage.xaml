@@ -287,7 +287,12 @@
                     <!-- the page's name, what finds a file in it, and what goes for all of it -->
                     <services:PageTop Margin="0,0,0,8">
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Downloads" Style="{StaticResource HeadingStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock Text="Downloads" Style="{StaticResource HeadingStyle}" TextWrapping="NoWrap" />
+                                <!-- with no files yet, the page under it has a larger one -->
+                                <Button x:Name="AddButton" Style="{StaticResource SoftRowPillStyle}" VerticalAlignment="Center" Click="OnOpenCommands" Content="Add" services:ButtonIcon.Glyph="&#xE710;"
+                                        ToolTipService.ToolTip="Add links (Ctrl+K)" AutomationProperties.Name="Add links" Visibility="Collapsed" />
+                            </StackPanel>
                             <!-- how it is going: in a wide window the sidebar has this, on every page -->
                             <TextBlock x:Name="GoingLine" Style="{StaticResource CaptionMutedStyle}" FontSize="14" LineHeight="20" Typography.NumeralAlignment="Tabular" Visibility="Collapsed" />
                             <!-- the schedule holds what comes here, and the server carries on -->
@@ -320,10 +325,6 @@
                                 <FontIcon Glyph="&#xE838;" FontSize="16" />
                             </Button>
                         </StackPanel>
-                        <Grid x:Name="ForAll" VerticalAlignment="Center">
-                            <Button x:Name="PauseAllButton" Style="{StaticResource SoftPillStyle}" Click="OnPauseAll" Content="Pause all" services:ButtonIcon.Glyph="&#xE769;" />
-                            <Button x:Name="ResumeAllButton" Style="{StaticResource SoftPillStyle}" Click="OnResumeAll" Content="Resume all" services:ButtonIcon.Glyph="&#xE768;" />
-                        </Grid>
                     </services:PageTop>
 
                     <!-- connecting, reconnecting, disconnecting show in the sidebar's card, not here as well -->
@@ -392,7 +393,7 @@
                             <TextBlock x:Name="EmptyDetail" Style="{StaticResource LeadStyle}" MaxWidth="440"
                                        HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
                             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,20,0,0">
-                                <Button Style="{StaticResource InkPillStyle}" Click="OnFocusCommandBox" Content="Paste links" services:ButtonIcon.Glyph="&#xE77F;" />
+                                <Button Style="{StaticResource InkPillStyle}" Click="OnOpenCommands" Content="Paste links" services:ButtonIcon.Glyph="&#xE77F;" />
                                 <Button x:Name="OpenBrowserButton" Style="{StaticResource SoftPillStyle}" Click="OnOpenBrowser" Content="Open the Browser" services:ButtonIcon.Glyph="&#xE774;" />
                             </StackPanel>
                         </StackPanel>
@@ -426,48 +427,54 @@
         </Border>
 
         <!-- one file up close, in place of the list -->
-        <ScrollViewer x:Name="FileView" Grid.Row="1" Visibility="Collapsed" services:Motion.Arrives="True" PointerPressed="OnFilePointerPressed" KeyboardAcceleratorPlacementMode="Hidden">
-            <ScrollViewer.KeyboardAccelerators>
+        <Grid x:Name="FileView" Grid.Row="1" Background="Transparent" Visibility="Collapsed" services:Motion.Arrives="True" PointerPressed="OnFilePointerPressed" KeyboardAcceleratorPlacementMode="Hidden">
+            <Grid.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Escape" Invoked="OnCloseFileAccelerator" />
                 <KeyboardAccelerator Modifiers="Menu" Key="Left" Invoked="OnCloseFileAccelerator" />
-            </ScrollViewer.KeyboardAccelerators>
-            <StackPanel x:Name="FileBody" Padding="24,12,32,32">
-                <Button x:Name="FileBack" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,8" Click="OnCloseFile" Content="Downloads" services:ButtonIcon.Glyph="&#xE72B;"
-                        ToolTipService.ToolTip="Back to the list (Esc)" AutomationProperties.Name="Back to Downloads" />
-                <Grid x:Name="FileCard" CornerRadius="28" MinHeight="240" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}">
-                    <Border x:Name="FileServerFill" Opacity="0.4" Visibility="Collapsed" />
-                    <services:Level x:Name="FileFill" />
-                    <Grid Padding="31,23" RowSpacing="16">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <TextBlock x:Name="FileFigure" FontWeight="SemiBold" CharacterSpacing="-40" LineStackingStrategy="BlockLineHeight" Margin="-6,0,0,0" TextWrapping="Wrap"
-                                   Typography.NumeralAlignment="Tabular" />
-                        <StackPanel Grid.Row="1" Spacing="2">
-                            <TextBlock x:Name="FileName" FontSize="24" LineHeight="32" FontWeight="SemiBold" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                            <TextBlock x:Name="FileState" FontSize="16" LineHeight="24" TextWrapping="Wrap" IsTextSelectionEnabled="True" Typography.NumeralAlignment="Tabular" />
-                        </StackPanel>
+            </Grid.KeyboardAccelerators>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Button x:Name="FileBack" Style="{StaticResource BackButtonStyle}" Click="OnCloseFile" Content="Downloads" services:ButtonIcon.Glyph="&#xE72B;"
+                    ToolTipService.ToolTip="Back to the list (Esc)" AutomationProperties.Name="Back to Downloads" />
+            <ScrollViewer x:Name="FileScroller" Grid.Row="1">
+                <StackPanel x:Name="FileBody" Padding="24,4,32,32">
+                    <Grid x:Name="FileCard" CornerRadius="28" MinHeight="240" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}">
+                        <Border x:Name="FileServerFill" Opacity="0.4" Visibility="Collapsed" />
+                        <services:Level x:Name="FileFill" />
+                        <Grid Padding="31,23" RowSpacing="16">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Name="FileFigure" FontWeight="SemiBold" CharacterSpacing="-40" LineStackingStrategy="BlockLineHeight" Margin="-6,0,0,0" TextWrapping="Wrap"
+                                       Typography.NumeralAlignment="Tabular" />
+                            <StackPanel Grid.Row="1" Spacing="2">
+                                <TextBlock x:Name="FileName" FontSize="24" LineHeight="32" FontWeight="SemiBold" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                <TextBlock x:Name="FileState" FontSize="16" LineHeight="24" TextWrapping="Wrap" IsTextSelectionEnabled="True" Typography.NumeralAlignment="Tabular" />
+                            </StackPanel>
+                        </Grid>
                     </Grid>
-                </Grid>
-                <services:WrapRow Spacing="8" Margin="0,16,0,16">
-                    <Button x:Name="FilePause" Style="{StaticResource InkPillStyle}" MinWidth="112" Click="OnFilePause" />
-                    <Button x:Name="FileFolder" Style="{StaticResource SoftPillStyle}" Click="OnOpenFolder" Content="Open folder" services:ButtonIcon.Glyph="&#xE838;" />
-                    <Button x:Name="FileLimit" Style="{StaticResource PillButtonStyle}" Click="OnLimit" Content="Limit this file" services:ButtonIcon.Glyph="&#xEC4A;" />
-                    <Button x:Name="FileRename" Style="{StaticResource PillButtonStyle}" Click="OnRename" Content="Rename" services:ButtonIcon.Glyph="&#xE8AC;" />
-                    <Button Style="{StaticResource PillButtonStyle}" Click="OnCopyLink" Content="Copy link" services:ButtonIcon.Glyph="&#xE71B;" />
-                    <Button Style="{StaticResource PillButtonStyle}" Click="OnRemove" Content="Remove" services:ButtonIcon.Glyph="&#xE74D;" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-                    <Button Style="{StaticResource RoundButtonStyle}" Click="OnMore" ToolTipService.ToolTip="More" AutomationProperties.Name="More">
-                        <FontIcon Glyph="&#xE712;" FontSize="16" />
-                    </Button>
-                </services:WrapRow>
-                <Grid x:Name="FileFacts" RowSpacing="8" ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                </Grid>
-            </StackPanel>
-        </ScrollViewer>
+                    <services:WrapRow Spacing="8" Margin="0,16,0,16">
+                        <Button x:Name="FilePause" Style="{StaticResource InkPillStyle}" MinWidth="112" Click="OnFilePause" />
+                        <Button x:Name="FileFolder" Style="{StaticResource SoftPillStyle}" Click="OnOpenFolder" Content="Open folder" services:ButtonIcon.Glyph="&#xE838;" />
+                        <Button x:Name="FileLimit" Style="{StaticResource PillButtonStyle}" Click="OnLimit" Content="Limit this file" services:ButtonIcon.Glyph="&#xEC4A;" />
+                        <Button x:Name="FileRename" Style="{StaticResource PillButtonStyle}" Click="OnRename" Content="Rename" services:ButtonIcon.Glyph="&#xE8AC;" />
+                        <Button Style="{StaticResource PillButtonStyle}" Click="OnCopyLink" Content="Copy link" services:ButtonIcon.Glyph="&#xE71B;" />
+                        <Button Style="{StaticResource PillButtonStyle}" Click="OnRemove" Content="Remove" services:ButtonIcon.Glyph="&#xE74D;" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                        <Button Style="{StaticResource RoundButtonStyle}" Click="OnMore" ToolTipService.ToolTip="More" AutomationProperties.Name="More">
+                            <FontIcon Glyph="&#xE712;" FontSize="16" />
+                        </Button>
+                    </services:WrapRow>
+                    <Grid x:Name="FileFacts" RowSpacing="8" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </Page>

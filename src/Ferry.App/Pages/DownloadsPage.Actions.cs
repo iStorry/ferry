@@ -106,10 +106,6 @@ public sealed partial class DownloadsPage
         OpenFolder(null);
     }
 
-    private async void OnPauseAll(object sender, RoutedEventArgs e) => await RunAsync(q => q.PauseAllAsync());
-
-    private async void OnResumeAll(object sender, RoutedEventArgs e) => await RunAsync(q => q.ResumeAllAsync());
-
     private void OnMore(object sender, RoutedEventArgs e)
     {
         var row = Row(sender);

@@ -47,8 +47,16 @@
     </Page.Resources>
 
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <!-- with an album open -->
+        <Button x:Name="BackToAlbums" Style="{StaticResource BackButtonStyle}" Click="OnClosePage" Visibility="{x:Bind Result.Visibility, Mode=OneWay}"
+                AutomationProperties.Name="Back to the albums" Content="Albums" services:ButtonIcon.Glyph="&#xE72B;" />
         <GridView
             x:Name="List"
+            Grid.Row="1"
             ItemsSource="{x:Bind Files}"
             SelectionMode="Multiple"
             Padding="20,0,28,96"
@@ -121,9 +129,7 @@
                 <!-- the cards' margins are 4, so what is 4 in from the grid's padding lines up with them, as every page's edges do -->
                 <StackPanel x:Name="HeaderRoot" Padding="0,12,0,0" SizeChanged="OnHeaderSizeChanged">
                     <!-- a page open: its cover, name and actions on a card, with a line at its foot filled as far as its files are downloaded; it scrolls away above its tools -->
-                    <StackPanel x:Name="Result" Visibility="Collapsed" services:Motion.Arrives="True" Margin="4,0,4,0">
-                        <!-- its text on the page's edge: the button's own padding hangs outside it -->
-                        <Button Style="{StaticResource PillButtonStyle}" Click="OnClosePage" Padding="12,0,16,0" Margin="-12,0,0,8" AutomationProperties.Name="Back to the albums" Content="Albums" services:ButtonIcon.Glyph="&#xE72B;" />
+                    <StackPanel x:Name="Result" Visibility="Collapsed" services:Motion.Arrives="True" Margin="4,-8,4,0">
                         <Grid CornerRadius="28" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource FerryEdgeBrush}" BorderThickness="1">
                             <services:Level x:Name="Had" IsLine="True" Height="4" VerticalAlignment="Bottom" />
                             <Grid Padding="15,15,24,15" ColumnSpacing="28">
@@ -271,7 +277,7 @@
                             <ItemsRepeater x:Name="AlbumGrid" SizeChanged="OnAlbumGridSizeChanged">
                                 <!-- as many covers a row as fit: OnAlbumGridSizeChanged sizes them so each picture stays 10:9 -->
                                 <ItemsRepeater.Layout>
-                                    <UniformGridLayout x:Name="AlbumLayout" MinItemWidth="168" MinItemHeight="210" MinRowSpacing="8"
+                                    <UniformGridLayout x:Name="AlbumLayout" MinItemWidth="210" MinItemHeight="247" MinRowSpacing="8"
                                                        MinColumnSpacing="8" MaximumRowsOrColumns="6" ItemsStretch="None"
                                                        ItemsJustification="Start" />
                                 </ItemsRepeater.Layout>
@@ -469,7 +475,7 @@
 
         <!-- a page open: find, its kinds and the other filters. It lies over the list, and is moved to stay in view as the
              files scroll (PinTools); it stops short of the right edge so the list's scroll bar stays clear -->
-        <Border x:Name="Tools" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,0,16,0" Padding="24,8,16,8" Background="{ThemeResource FerryGroundBrush}"
+        <Border x:Name="Tools" Grid.Row="1" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,0,16,0" Padding="24,8,16,8" Background="{ThemeResource FerryGroundBrush}"
                 SizeChanged="OnToolsSizeChanged">
             <Border.RenderTransform>
                 <TranslateTransform x:Name="ToolsShift" />
@@ -563,7 +569,7 @@
         </Border>
 
         <!-- what is selected on the page open, and what to do with it, over the page's bottom edge, with a soft shadow -->
-        <Border x:Name="SelectionBar" Visibility="Collapsed" services:Motion.Arrives="True" services:Motion.Leaves="True" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,16"
+        <Border x:Name="SelectionBar" Grid.Row="1" Visibility="Collapsed" services:Motion.Arrives="True" services:Motion.Leaves="True" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,16"
                 Padding="24,8,8,8" CornerRadius="29" BorderThickness="1" MaxWidth="720" Translation="0,0,32"
                 Background="{ThemeResource FerryRaisedBrush}" BorderBrush="{ThemeResource FerryLineStrongBrush}">
             <Border.Shadow>

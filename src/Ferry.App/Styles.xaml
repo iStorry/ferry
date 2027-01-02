@@ -7,10 +7,10 @@
     icon and words, and what waits an amber icon, on a card like any other. Everything else stays in ink
   - at most one ink button on a screen, the one main action (InkPillStyle); what is chosen is ink too. Any other button in a card or a row
     is soft (SoftRowPillStyle, SoftRowButtonStyle), never only words: the accent is not for buttons
-  - every page starts with its name (HeadingStyle); what finds something on it is beside that. Things that belong together are rows of one card
+  - every page starts with its name (HeadingStyle); what finds something on it is beside that. A way back is over them, and stays as the page scrolls. Things that belong together are rows of one card
   - corners: 20 cards and rows, 28 or 32 the one big card of a page, 12 boxes to type in; buttons and chips are half their height
   - type: Figure 64, Heading 32, Subheading 20, Lead 16, Card title 15, Body 14, Caption 13, Small 12, in Segoe UI Variable, with numbers tabular where they change
-  - spacing: steps of 4 (2 within a tight stack of text); controls are 40 high, 36 inside a row, 48 for the one step forward of a setup
+  - spacing: steps of 4 (2 within a tight stack of text), and never none between two things that can be pointed at; controls are 40 high, 36 inside a row, 48 for the one step forward of a setup
   - icons: 16, or 12 for a small mark; before the words of a button that does something (ButtonIcon), and on a tile of 40 where a row starts (IconTile)
   - edges: a tile in a card starts 16 in, and so does a heading over cards; text with no tile before it starts 24 in
   - motion: what changes colour fades, what is pressed gives way, what comes rises (Motion); what goes leaves the same way; nothing moves by itself but progress
@@ -502,6 +502,12 @@
         <Setter Property="CornerRadius" Value="20" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <!-- the way back, over what scrolls so it is always there (PageEdges.Under). Its icon is on the page's edge: its own padding hangs outside that -->
+    <Style x:Key="BackButtonStyle" TargetType="Button" BasedOn="{StaticResource PillButtonStyle}">
+        <Setter Property="Padding" Value="12,0,16,0" />
+        <Setter Property="Margin" Value="12,12,0,4" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
     <Style x:Key="SoftPillStyle" TargetType="Button" BasedOn="{StaticResource PillButtonStyle}">
         <Setter Property="Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
     </Style>
@@ -597,10 +603,77 @@
         <Setter Property="CornerRadius" Value="20" />
     </Style>
 
-    <!-- the box in the title bar: its text starts after the search icon, and stops before the shortcut -->
-    <Style x:Key="CommandTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource AutoSuggestBoxTextBoxStyle}">
-        <Setter Property="MinHeight" Value="36" />
-        <Setter Property="Padding" Value="44,8,64,7" />
+    <!-- the box that Ctrl+K opens: the card it is at the top of is its edge, so it has none of its own in any state -->
+    <Style x:Key="CommandTextBoxStyle" TargetType="TextBox">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="SelectionHighlightColor" Value="{ThemeResource TextControlSelectionHighlightColor}" />
+        <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Auto" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver" />
+                                <VisualState x:Name="Focused" />
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ScrollViewer x:Name="ContentElement" VerticalAlignment="Center" IsTabStop="False" ZoomMode="Disabled"
+                                      HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                                      HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                      VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" />
+                        <TextBlock x:Name="PlaceholderTextContentPresenter" Text="{TemplateBinding PlaceholderText}" FontSize="{TemplateBinding FontSize}" VerticalAlignment="Center"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Foreground="{ThemeResource TextControlPlaceholderForeground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- a line under it: the one Enter runs has the fill, and the pointer takes that with it, so there is never a second one marked -->
+    <Style x:Key="CommandItemStyle" TargetType="ListViewItem">
+        <Setter Property="Height" Value="44" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListViewItem">
+                    <Grid x:Name="RootGrid" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver" />
+                                <VisualState x:Name="Pressed" />
+                                <VisualState x:Name="Selected">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOverSelected">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PressedSelected">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- one of a few, as a chip: the one chosen has the fill (its BorderBrush, as it has no border) -->
@@ -844,13 +917,13 @@
 
     <!-- a Browser tab in the sidebar: a quiet fill under the pointer. That of the one showing is the row's own -->
     <Style x:Key="SideTabStyle" TargetType="ListViewItem">
-        <Setter Property="Height" Value="36" />
+        <Setter Property="Height" Value="40" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="Margin" Value="0,0,0,2" />
+        <Setter Property="Margin" Value="0,0,0,4" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
-        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="CornerRadius" Value="20" />
         <Setter Property="IsTabStop" Value="True" />
         <Setter Property="AllowDrop" Value="True" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />

@@ -8,7 +8,7 @@ namespace Ferry.App.Services;
 public sealed partial class SidePanel : Panel
 {
     // about two rows: shorter than that, a list is no use
-    private const double ShortestList = 66;
+    private const double ShortestList = 84;
 
     public double Spacing { get; set; }
 

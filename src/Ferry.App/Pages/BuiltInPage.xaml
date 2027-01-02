@@ -7,22 +7,29 @@
     xmlns:services="using:Ferry.App.Services"
     SizeChanged="OnSizeChanged">
     <!-- what is part of Ferry, on one page with no switch: what each reads, the few options between them, and what to expect -->
-    <ScrollViewer>
-        <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="8">
-            <pages:PluginHeader x:Name="Header" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Button x:Name="Back" Style="{StaticResource BackButtonStyle}" Click="{x:Bind Header.GoBack}" AutomationProperties.Name="Back to Plugins" Content="Plugins" services:ButtonIcon.Glyph="&#xE72B;" />
+        <ScrollViewer Grid.Row="1">
+            <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="8">
+                <pages:PluginHeader x:Name="Header" />
 
-            <TextBlock Text="What Ferry reads by itself" Style="{StaticResource SectionHeaderStyle}" />
-            <services:CardGroup x:Name="Readers" />
+                <TextBlock Text="What Ferry reads by itself" Style="{StaticResource SectionHeaderStyle}" />
+                <services:CardGroup x:Name="Readers" />
 
-            <StackPanel x:Name="OptionsGroup" Spacing="8">
-                <TextBlock Text="Options" Style="{StaticResource SectionHeaderStyle}" />
-                <services:CardGroup x:Name="Rows" />
+                <StackPanel x:Name="OptionsGroup" Spacing="8">
+                    <TextBlock Text="Options" Style="{StaticResource SectionHeaderStyle}" />
+                    <services:CardGroup x:Name="Rows" />
+                </StackPanel>
+
+                <StackPanel x:Name="LimitsGroup" Spacing="8">
+                    <TextBlock Text="Good to know" Style="{StaticResource SectionHeaderStyle}" />
+                    <Border Style="{StaticResource CardStyle}" Padding="23,15"><StackPanel x:Name="Limits" Spacing="6" /></Border>
+                </StackPanel>
             </StackPanel>
-
-            <StackPanel x:Name="LimitsGroup" Spacing="8">
-                <TextBlock Text="Good to know" Style="{StaticResource SectionHeaderStyle}" />
-                <Border Style="{StaticResource CardStyle}" Padding="23,15"><StackPanel x:Name="Limits" Spacing="6" /></Border>
-            </StackPanel>
-        </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Grid>
 </Page>

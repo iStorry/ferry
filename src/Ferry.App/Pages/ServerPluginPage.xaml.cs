@@ -36,7 +36,7 @@ public sealed partial class ServerPluginPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        Header.OpenedIn(this);
+        Header.OpenedIn(this, Back);
     }
 
     private FerrySettings Settings => _app.Settings;
@@ -283,5 +283,5 @@ public sealed partial class ServerPluginPage : Page
             Build(); // the switch as the plugin is, also when the dialog was cancelled
     }
 
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => PageLayout.Padding = PageEdges.For(e.NewSize.Width);
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => PageEdges.Under(Back, PageLayout, e.NewSize.Width);
 }

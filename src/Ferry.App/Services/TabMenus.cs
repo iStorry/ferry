@@ -1,5 +1,6 @@
 using Ferry.App.ViewModels;
 using Ferry.Core.Browse;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 
@@ -11,6 +12,7 @@ public static class TabMenus
     public const string SessionGlyph = "\uE7C4";
     public const string KeptGlyph = "\uE841";
     private const string AddGlyph = "\uE710";
+    private const string UsedGlyph = "\uE73E";
 
     public static string GlyphOf(TabSession session) => session.IsKept ? KeptGlyph : SessionGlyph;
 
@@ -46,16 +48,11 @@ public static class TabMenus
         var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
         foreach (var session in sessions.Sessions)
         {
-            var item = new RadioMenuFlyoutItem
-            {
-                Text = session.Name,
-                GroupName = "TabSessions",
-                IsChecked = session == sessions.Current,
-                KeyboardAcceleratorTextOverride = BrowserTabViewModel.Count(session.Tabs.Count, "tab"),
-            };
-            if (session.IsKept)
-                item.Icon = new FontIcon { Glyph = KeptGlyph };
-            item.Click += (_, _) => window.UseSession(session);
+            // a tick in the icon's place: a radio item's dot has a column of its own, which leaves every other line starting far in
+            var used = session == sessions.Current;
+            var tabs = BrowserTabViewModel.Count(session.Tabs.Count, "tab");
+            var item = Item(session.Name, used ? UsedGlyph : GlyphOf(session), () => window.UseSession(session), tabs);
+            AutomationProperties.SetName(item, used ? $"{session.Name}, {tabs}, in use" : $"{session.Name}, {tabs}");
             menu.Items.Add(item);
         }
         menu.Items.Add(new MenuFlyoutSeparator());

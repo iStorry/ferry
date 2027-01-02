@@ -57,8 +57,8 @@ then Run anyway).
 
 ## Use
 
-Paste links in the box at the top (Ctrl+K), or drop them on the window. An Add dialog shows each link's name and size
-first. Settings holds the download folder, connections, speed limit, sort by type, the schedule and the rest. Plugins
+Paste links on Downloads (Ctrl+V), or drop them on the window. Ctrl+K opens a box for links,
+commands and search. An Add dialog shows each link's name and size first. Settings holds the download folder, connections, speed limit, sort by type, the schedule and the rest. Plugins
 turns each plugin on or off and holds its settings; what is built in is there as one entry, with nothing to turn on.
 
 Files download in the order they were added. To change it, use a waiting file's menu (Download next, Move up, Move down,

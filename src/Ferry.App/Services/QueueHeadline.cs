@@ -18,8 +18,6 @@ public sealed class QueueHeadline
         _app = app;
         var states = items.CountBy(item => item.State).ToDictionary();
         bool Has(QueueState state) => states.ContainsKey(state);
-        CanPause = Has(QueueState.Waiting) || Has(QueueState.Resolving) || Has(QueueState.Downloading) || Has(QueueState.OnServer) || Has(QueueState.Transferring);
-        CanResume = !CanPause && Has(QueueState.Paused);
         // the schedule holds what runs on this PC: the downloads here, or in server mode the transfers from the server
         var schedule = app.Settings.Schedule;
         var held = app.Queue.Where != DownloadPlace.RemoteQueue && schedule is { } hours && !hours.IsOpen(TimeOnly.FromDateTime(DateTime.Now)) ? schedule : null;
@@ -32,13 +30,9 @@ public sealed class QueueHeadline
             : items.Count > 0 ? "All done"
             : "Quiet";
         Rest = items.Count > 0 ? until + RestOf(items, states) : "Nothing to carry";
-        Note = OnServer && CanPause && held is not null ? $"The server keeps downloading. Files come here from {held.Start:HH:mm}." : "";
+        var unfinished = moving || Has(QueueState.Waiting) || Has(QueueState.OnServer);
+        Note = OnServer && unfinished && held is not null ? $"The server keeps downloading. Files come here from {held.Start:HH:mm}." : "";
     }
-
-    /// <summary>There is something to pause; or else, something to resume.</summary>
-    public bool CanPause { get; }
-
-    public bool CanResume { get; }
 
     /// <summary>What is left of it and for how long, or how many wait or are done.</summary>
     public string Rest { get; }

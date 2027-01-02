@@ -224,11 +224,10 @@ public sealed partial class DownloadsPage
     {
         if (result.Rejected.Count > 0)
         {
-            // what wasn't added goes back to the command box, to fix
-            App.Window?.SetCommandText(string.Join(" ", result.Rejected.Select(r => r.Text)));
+            App.Window?.KeepToFix(string.Join(" ", result.Rejected.Select(r => r.Text)));
             var given = result.Added.Count + result.Duplicates.Count + result.Rejected.Count;
             Show(InfoBarSeverity.Warning, $"{result.Rejected.Count} of {given} link{(given == 1 ? "" : "s")} {(result.Rejected.Count == 1 ? "wasn't" : "weren't")} added",
-                 string.Join(" ", result.Rejected.Select(r => r.Reason).Distinct()));
+                 $"{string.Join(" ", result.Rejected.Select(r => r.Reason).Distinct())} Press Ctrl+K to fix {(result.Rejected.Count == 1 ? "it" : "them")}.");
         }
         else if (result.Duplicates.Count > 0)
         {

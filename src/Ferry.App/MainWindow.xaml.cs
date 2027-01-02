@@ -15,7 +15,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 namespace Ferry.App;
 
 /// <summary>
-/// The one window: the title bar with the command box, the sidebar with where downloads happen in its foot, the first-run
+/// The one window: the title bar, what Ctrl+K opens, the sidebar with where downloads happen in its foot, the first-run
 /// Welcome page, and the PIN asked for before any of it when the app lock is on.
 /// </summary>
 public sealed partial class MainWindow : Window
@@ -66,17 +66,12 @@ public sealed partial class MainWindow : Window
         ThemeBrushes.FollowHighContrast(AppWindow.Id);
         ThemeBrushes.ContrastChanged += Repaint;
         var locked = _app.Lock.Status != LockStatus.Off;
-        // the caption buttons' width and the clickable parts of the title bar follow the window's scale
         Root.Loaded += (_, _) =>
         {
-            Root.XamlRoot.Changed += (_, _) => UpdateTitleBar();
-            UpdateTitleBar();
             if (!locked)
                 _ = OpenSessionAsync();
         };
         AppWindow.Closing += OnClosing;
-        // the box's own text field marks the press as handled
-        CommandBox.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnCommandPressed), handledEventsToo: true);
 
         if (locked)
             ShowLock();
@@ -377,48 +372,11 @@ public sealed partial class MainWindow : Window
         WelcomeFrame.Navigate(typeof(WelcomePage));
     }
 
-    /// <summary>The window's own parts: the sidebar, the pages and the command box, hidden while the first run shows.</summary>
-    private void ShowShell(bool show)
-    {
-        var visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        (Body.Visibility, CommandArea.Visibility) = (visibility, visibility);
-        UpdateTitleBar();
-    }
+    /// <summary>The window's own parts: the sidebar and the pages, hidden while the first run shows.</summary>
+    private void ShowShell(bool show) => Body.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>To the box at the top, as Ctrl+K goes.</summary>
-    public void FocusCommandBox() => CommandBox.Focus(FocusState.Keyboard);
-
-    /// <summary>Text to fix and submit again (links Downloads couldn't add), in the command box.</summary>
-    public void SetCommandText(string text) => CommandBox.Text = text;
-
-    private void OnTitleBarSizeChanged(object sender, SizeChangedEventArgs e) => UpdateTitleBar();
-
-    private void OnTitleBarControlSizeChanged(object sender, SizeChangedEventArgs e) => UpdateTitleBar();
-
-    /// <summary>
-    /// The title bar at the window's scale: room for the caption buttons, and the command box as the part that takes clicks
-    /// (the rest of it drags the window).
-    /// </summary>
-    private void UpdateTitleBar()
-    {
-        if (AppTitleBar.XamlRoot is not { } root)
-            return;
-        var scale = root.RasterizationScale;
-        CaptionColumn.Width = new GridLength(AppWindow.TitleBar.RightInset / scale);
-        var clickable = new FrameworkElement[] { CommandArea }
-            .Where(element => element.Visibility == Visibility.Visible && element.ActualWidth > 0)
-            .Select(element => PixelRect(element, scale))
-            .ToArray();
-        InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough, clickable);
-    }
-
-    /// <summary>Where an element is in the window, in physical pixels.</summary>
-    private static Windows.Graphics.RectInt32 PixelRect(FrameworkElement element, double scale)
-    {
-        var box = element.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, element.ActualWidth, element.ActualHeight));
-        return new Windows.Graphics.RectInt32((int)Math.Round(box.X * scale), (int)Math.Round(box.Y * scale),
-                             (int)Math.Round(box.Width * scale), (int)Math.Round(box.Height * scale));
-    }
+    /// <summary>Links Downloads couldn't add, to fix and add again: there when Ctrl+K is next pressed.</summary>
+    public void KeepToFix(string text) => _toFix = text;
 
     private void ApplyTheme()
     {

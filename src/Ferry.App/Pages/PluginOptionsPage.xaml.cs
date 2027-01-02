@@ -32,7 +32,7 @@ public sealed partial class PluginOptionsPage : Page
     {
         base.OnNavigatedTo(e);
         _plugin = e.Parameter as SitePlugin;
-        Header.OpenedIn(this);
+        Header.OpenedIn(this, Back);
         Build();
     }
 
@@ -181,5 +181,5 @@ public sealed partial class PluginOptionsPage : Page
             "In Chrome or Edge: open the extensions page, turn on developer mode, choose Load unpacked, and pick this folder. Then right-click a link.", open);
     }
 
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => PageLayout.Padding = PageEdges.For(e.NewSize.Width);
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => PageEdges.Under(Back, PageLayout, e.NewSize.Width);
 }

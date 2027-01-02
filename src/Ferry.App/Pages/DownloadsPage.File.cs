@@ -71,7 +71,7 @@ public sealed partial class DownloadsPage
         ShowFile(row);
         List.Visibility = Visibility.Collapsed; // it keeps how far it is scrolled
         FileView.Visibility = Visibility.Visible;
-        FileView.ChangeView(null, 0, null, disableAnimation: true);
+        FileScroller.ChangeView(null, 0, null, disableAnimation: true);
         ShowSelection();
         FileView.UpdateLayout(); // the button can take the focus only once it is laid out
         FileBack.Focus(FocusState.Programmatic);
@@ -148,7 +148,7 @@ public sealed partial class DownloadsPage
     private void FitFile(bool compact)
     {
         _compactFile = compact;
-        FileBody.Padding = PageEdges.For(ActualWidth);
+        PageEdges.Under(FileBack, FileBody, ActualWidth);
         SizeFigure();
         PlaceFacts();
     }

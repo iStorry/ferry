@@ -7,27 +7,34 @@
     xmlns:services="using:Ferry.App.Services"
     SizeChanged="OnSizeChanged">
     <!-- every plugin's page has the same parts: its keys, its options, what it reads and what it can't do yet -->
-    <ScrollViewer>
-        <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="8">
-            <pages:PluginHeader x:Name="Header" Toggled="OnToggled" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Button x:Name="Back" Style="{StaticResource BackButtonStyle}" Click="{x:Bind Header.GoBack}" AutomationProperties.Name="Back to Plugins" Content="Plugins" services:ButtonIcon.Glyph="&#xE72B;" />
+        <ScrollViewer Grid.Row="1">
+            <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="8">
+                <pages:PluginHeader x:Name="Header" Toggled="OnToggled" />
 
-            <StackPanel x:Name="KeysGroup" Spacing="8">
-                <TextBlock Text="Keys and logins" Style="{StaticResource SectionHeaderStyle}" />
-                <services:CardGroup x:Name="KeyRows" />
+                <StackPanel x:Name="KeysGroup" Spacing="8">
+                    <TextBlock Text="Keys and logins" Style="{StaticResource SectionHeaderStyle}" />
+                    <services:CardGroup x:Name="KeyRows" />
+                </StackPanel>
+
+                <StackPanel x:Name="OptionsGroup" Spacing="8">
+                    <TextBlock Text="Options" Style="{StaticResource SectionHeaderStyle}" />
+                    <services:CardGroup x:Name="Rows" />
+                </StackPanel>
+
+                <!-- what it works with, and what to expect of it (Build) -->
+                <services:TileGrid x:Name="Notes" LeastWidth="320" Margin="0,8,0,0" />
+
+                <StackPanel x:Name="InstalledGroup" Spacing="8">
+                    <TextBlock Text="Installed" Style="{StaticResource SectionHeaderStyle}" />
+                    <services:CardGroup x:Name="InstalledRows" />
+                </StackPanel>
             </StackPanel>
-
-            <StackPanel x:Name="OptionsGroup" Spacing="8">
-                <TextBlock Text="Options" Style="{StaticResource SectionHeaderStyle}" />
-                <services:CardGroup x:Name="Rows" />
-            </StackPanel>
-
-            <!-- what it works with, and what to expect of it (Build) -->
-            <services:TileGrid x:Name="Notes" LeastWidth="320" Margin="0,8,0,0" />
-
-            <StackPanel x:Name="InstalledGroup" Spacing="8">
-                <TextBlock Text="Installed" Style="{StaticResource SectionHeaderStyle}" />
-                <services:CardGroup x:Name="InstalledRows" />
-            </StackPanel>
-        </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Grid>
 </Page>

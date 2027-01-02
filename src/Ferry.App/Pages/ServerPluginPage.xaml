@@ -7,22 +7,29 @@
     xmlns:services="using:Ferry.App.Services"
     SizeChanged="OnSizeChanged">
     <!-- Server Support: where downloads happen, your server, and bringing files here -->
-    <ScrollViewer>
-        <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="8">
-            <pages:PluginHeader x:Name="Header" Title="Server Support" Toggled="OnToggled" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Button x:Name="Back" Style="{StaticResource BackButtonStyle}" Click="{x:Bind Header.GoBack}" AutomationProperties.Name="Back to Plugins" Content="Plugins" services:ButtonIcon.Glyph="&#xE72B;" />
+        <ScrollViewer Grid.Row="1">
+            <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="8">
+                <pages:PluginHeader x:Name="Header" Title="Server Support" Toggled="OnToggled" />
 
-            <StackPanel x:Name="WhereGroup" Spacing="8">
-                <TextBlock Text="Where downloads happen" Style="{StaticResource SectionHeaderStyle}" />
-                <services:CardGroup x:Name="WhereRow" />
+                <StackPanel x:Name="WhereGroup" Spacing="8">
+                    <TextBlock Text="Where downloads happen" Style="{StaticResource SectionHeaderStyle}" />
+                    <services:CardGroup x:Name="WhereRow" />
+                </StackPanel>
+
+                <TextBlock Text="Your server" Style="{StaticResource SectionHeaderStyle}" />
+                <services:CardGroup x:Name="ServerSection" />
+
+                <StackPanel x:Name="AdvancedGroup" Spacing="8">
+                    <TextBlock Text="SSH and the agent" Style="{StaticResource SectionHeaderStyle}" />
+                    <services:CardGroup x:Name="AdvancedRows" />
+                </StackPanel>
             </StackPanel>
-
-            <TextBlock Text="Your server" Style="{StaticResource SectionHeaderStyle}" />
-            <services:CardGroup x:Name="ServerSection" />
-
-            <StackPanel x:Name="AdvancedGroup" Spacing="8">
-                <TextBlock Text="SSH and the agent" Style="{StaticResource SectionHeaderStyle}" />
-                <services:CardGroup x:Name="AdvancedRows" />
-            </StackPanel>
-        </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Grid>
 </Page>

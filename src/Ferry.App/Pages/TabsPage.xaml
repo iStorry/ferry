@@ -11,8 +11,18 @@
         <KeyboardAccelerator x:Name="BackKeys" Modifiers="Menu" Key="Left" />
     </Page.KeyboardAccelerators>
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Button x:Name="BackButton" Style="{StaticResource BackButtonStyle}" Click="OnBack" ToolTipService.ToolTip="Back (Escape)">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon Glyph="&#xE72B;" FontSize="16" />
+                <TextBlock x:Name="BackText" MaxWidth="320" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            </StackPanel>
+        </Button>
         <!-- a card's cell has a margin of 4, so what is 4 in from the padding lines up with the cards -->
-        <GridView x:Name="Cards" Padding="20,0,28,32" SelectionMode="None" IsItemClickEnabled="True"
+        <GridView x:Name="Cards" Grid.Row="1" Padding="20,0,28,32" SelectionMode="None" IsItemClickEnabled="True"
                   CanDragItems="True" CanReorderItems="True" AllowDrop="True" AutomationProperties.Name="Tabs"
                   ItemClick="OnCardClick" ContextRequested="OnCardMenu" SizeChanged="OnCardsSizeChanged"
                   DragItemsStarting="OnCardsDragged" DragItemsCompleted="OnCardsDropped">
@@ -42,14 +52,7 @@
             </GridView.ItemContainerStyle>
 
             <GridView.Header>
-                <StackPanel Padding="4,12,4,8">
-                    <!-- its text on the page's edge: the button's own padding hangs outside it -->
-                    <Button x:Name="BackButton" Style="{StaticResource PillButtonStyle}" Click="OnBack" Padding="12,0,16,0" Margin="-12,0,0,4" ToolTipService.ToolTip="Back (Escape)">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE72B;" FontSize="16" />
-                            <TextBlock x:Name="BackText" MaxWidth="320" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                        </StackPanel>
-                    </Button>
+                <StackPanel Padding="4,0,4,8">
                     <services:WrapRow Spacing="4">
                         <!-- the sessions (ShowSessions); a card can be dropped on one -->
                         <services:WrapRow x:Name="SessionItems" Spacing="4" />

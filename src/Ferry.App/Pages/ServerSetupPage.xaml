@@ -5,110 +5,115 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:services="using:Ferry.App.Services"
     SizeChanged="OnSizeChanged">
-    <ScrollViewer>
-        <StackPanel x:Name="Body" Padding="{StaticResource PagePadding}" Spacing="8">
-            <!-- its text on the page's edge: the button's own padding hangs outside it. The first run has its own way back -->
-            <Button x:Name="BackToPlugin" Click="OnBack" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,0" AutomationProperties.Name="Back to Server Support" Content="Server Support" services:ButtonIcon.Glyph="&#xE72B;" />
-
-            <!-- the step, and how far the setup has come (Show) -->
-            <StackPanel Margin="0,0,0,16">
-                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
-                    <TextBlock x:Name="StepCount" Style="{StaticResource CaptionMutedStyle}" />
-                    <services:Meter x:Name="Come" Width="120" VerticalAlignment="Center" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <!-- the first run has its own way back -->
+        <Button x:Name="BackToPlugin" Click="OnBack" Style="{StaticResource BackButtonStyle}" AutomationProperties.Name="Back to Server Support" Content="Server Support" services:ButtonIcon.Glyph="&#xE72B;" />
+        <ScrollViewer Grid.Row="1">
+            <StackPanel x:Name="Body" Padding="{StaticResource PagePadding}" Spacing="8">
+                <!-- the step, and how far the setup has come (Show) -->
+                <StackPanel Margin="0,0,0,16">
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
+                        <TextBlock x:Name="StepCount" Style="{StaticResource CaptionMutedStyle}" />
+                        <services:Meter x:Name="Come" Width="120" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock x:Name="StepTitle" Style="{StaticResource HeadingStyle}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="StepSays" Style="{StaticResource LeadStyle}" MaxWidth="720" HorizontalAlignment="Left" Margin="0,4,0,0" />
                 </StackPanel>
-                <TextBlock x:Name="StepTitle" Style="{StaticResource HeadingStyle}" TextWrapping="Wrap" />
-                <TextBlock x:Name="StepSays" Style="{StaticResource LeadStyle}" MaxWidth="720" HorizontalAlignment="Left" Margin="0,4,0,0" />
-            </StackPanel>
 
-            <!-- the login -->
-            <StackPanel x:Name="ServerPanel" services:Motion.Arrives="True" Spacing="8">
-                <InfoBar x:Name="SshProblem" Visibility="{x:Bind SshProblem.IsOpen, Mode=OneWay}" Severity="Error" IsClosable="False" IsOpen="False" Title="OpenSSH isn't ready" />
-                <Border Style="{StaticResource CardStyle}" Padding="23">
-                    <StackPanel Spacing="16">
-                        <!-- a narrow window puts the user and the port under the server (OnSizeChanged) -->
-                        <Grid x:Name="Login" ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition x:Name="HostColumn" Width="2*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="110" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBox x:Name="HostBox" Header="Server" PlaceholderText="host name or address" />
-                            <TextBox x:Name="UserBox" Grid.Column="1" Header="User" />
-                            <NumberBox x:Name="PortBox" Loaded="OnPortLoaded" Grid.Column="2" Header="Port" Value="22" Minimum="1" Maximum="65535" />
-                        </Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="2">
-                            <RadioButton GroupName="LoginWith" Style="{StaticResource OptionItemStyle}" IsChecked="True" AutomationProperties.Name="Log in with a password" Content="Password" />
-                            <RadioButton x:Name="LoginKey" GroupName="LoginWith" Style="{StaticResource OptionItemStyle}" AutomationProperties.Name="Log in with a key file"
-                                         Checked="OnLoginChoice" Unchecked="OnLoginChoice" Content="Key file" />
+                <!-- the login -->
+                <StackPanel x:Name="ServerPanel" services:Motion.Arrives="True" Spacing="8">
+                    <InfoBar x:Name="SshProblem" Visibility="{x:Bind SshProblem.IsOpen, Mode=OneWay}" Severity="Error" IsClosable="False" IsOpen="False" Title="OpenSSH isn't ready" />
+                    <Border Style="{StaticResource CardStyle}" Padding="23">
+                        <StackPanel Spacing="16">
+                            <!-- a narrow window puts the user and the port under the server (OnSizeChanged) -->
+                            <Grid x:Name="Login" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition x:Name="HostColumn" Width="2*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="110" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBox x:Name="HostBox" Header="Server" PlaceholderText="host name or address" />
+                                <TextBox x:Name="UserBox" Grid.Column="1" Header="User" />
+                                <NumberBox x:Name="PortBox" Loaded="OnPortLoaded" Grid.Column="2" Header="Port" Value="22" Minimum="1" Maximum="65535" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <RadioButton GroupName="LoginWith" Style="{StaticResource OptionItemStyle}" IsChecked="True" AutomationProperties.Name="Log in with a password" Content="Password" />
+                                <RadioButton x:Name="LoginKey" GroupName="LoginWith" Style="{StaticResource OptionItemStyle}" AutomationProperties.Name="Log in with a key file"
+                                             Checked="OnLoginChoice" Unchecked="OnLoginChoice" Content="Key file" />
+                            </StackPanel>
+                            <PasswordBox x:Name="PasswordBox" PlaceholderText="Password, used once and not saved" AutomationProperties.Name="Password" />
+                            <Grid x:Name="KeyPanel" ColumnSpacing="8" Visibility="Collapsed" RowSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBox x:Name="KeyFileBox" PlaceholderText="C:\Users\you\.ssh\id_ed25519" AutomationProperties.Name="Key file" />
+                                <Button Grid.Column="1" Content="Browse…" Click="OnBrowseKey" />
+                                <PasswordBox x:Name="PassphraseBox" Grid.Row="1" Grid.ColumnSpan="2" PlaceholderText="Passphrase, if the key has one" AutomationProperties.Name="Key passphrase" />
+                                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CaptionMutedStyle}" Text="OpenSSH format, used where it is." />
+                            </Grid>
                         </StackPanel>
-                        <PasswordBox x:Name="PasswordBox" PlaceholderText="Password, used once and not saved" AutomationProperties.Name="Password" />
-                        <Grid x:Name="KeyPanel" ColumnSpacing="8" Visibility="Collapsed" RowSpacing="8">
+                    </Border>
+                    <InfoBar x:Name="FormError" Visibility="{x:Bind FormError.IsOpen, Mode=OneWay}" Severity="Error" IsClosable="True" IsOpen="False" />
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
+                        <Button Content="Connect" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Click="OnConnect" />
+                        <Button x:Name="ServerBack" Content="Back" Style="{StaticResource PillButtonStyle}" Height="48" CornerRadius="24" Click="OnBack" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- the host key -->
+                <StackPanel x:Name="HostKeyPanel" services:Motion.Arrives="True" Visibility="Collapsed" Spacing="8">
+                    <Border Style="{StaticResource CardStyle}" Padding="23,19">
+                        <StackPanel>
+                            <TextBlock Text="Key fingerprint" Style="{StaticResource CaptionMutedStyle}" />
+                            <TextBlock x:Name="Fingerprint" FontFamily="Cascadia Mono, Consolas" FontSize="16" LineHeight="28" FontWeight="SemiBold" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource CaptionMutedStyle}" Margin="0,8,0,0" Text="To see it on the server, run ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
+                        <Button x:Name="TrustButton" Content="Trust and continue" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Click="OnTrust" />
+                        <Button Content="Cancel" Style="{StaticResource PillButtonStyle}" Height="48" CornerRadius="24" Click="OnDistrust" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- setting up, failed -->
+                <StackPanel x:Name="WorkingPanel" services:Motion.Arrives="True" Visibility="Collapsed" Spacing="8">
+                    <InfoBar x:Name="SetupError" Visibility="{x:Bind SetupError.IsOpen, Mode=OneWay}" Severity="Error" IsClosable="False" IsOpen="False" />
+                    <StackPanel x:Name="FailedButtons" Orientation="Horizontal" Spacing="4" Margin="0,0,0,8" Visibility="Collapsed">
+                        <Button x:Name="TryAgainButton" Content="Try again" services:ButtonIcon.Glyph="&#xE72C;" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Click="OnTryAgain" />
+                        <Button Content="Back" Style="{StaticResource PillButtonStyle}" Height="48" CornerRadius="24" Click="OnBack" />
+                    </StackPanel>
+                    <!-- what it has done so far, a row each (Step) -->
+                    <services:CardGroup x:Name="Tasks" />
+                    <Button x:Name="CancelSetup" Content="Cancel" Style="{StaticResource SoftPillStyle}" Height="48" CornerRadius="24" Padding="24,0" Margin="0,8,0,0" Click="OnCancelSetup" Visibility="Collapsed" />
+                </StackPanel>
+
+                <!-- done -->
+                <StackPanel x:Name="DonePanel" services:Motion.Arrives="True" Visibility="Collapsed" Spacing="8">
+                    <Border Style="{StaticResource CardStyle}" Padding="23,15">
+                        <Grid x:Name="Summary" ColumnSpacing="24" RowSpacing="8">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBox x:Name="KeyFileBox" PlaceholderText="C:\Users\you\.ssh\id_ed25519" AutomationProperties.Name="Key file" />
-                            <Button Grid.Column="1" Content="Browse…" Click="OnBrowseKey" />
-                            <PasswordBox x:Name="PassphraseBox" Grid.Row="1" Grid.ColumnSpan="2" PlaceholderText="Passphrase, if the key has one" AutomationProperties.Name="Key passphrase" />
-                            <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CaptionMutedStyle}" Text="OpenSSH format, used where it is." />
                         </Grid>
-                    </StackPanel>
-                </Border>
-                <InfoBar x:Name="FormError" Visibility="{x:Bind FormError.IsOpen, Mode=OneWay}" Severity="Error" IsClosable="True" IsOpen="False" />
-                <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
-                    <Button Content="Connect" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Click="OnConnect" />
-                    <Button x:Name="ServerBack" Content="Back" Style="{StaticResource PillButtonStyle}" Height="48" CornerRadius="24" Click="OnBack" />
+                    </Border>
+                    <Button x:Name="FinishButton" Content="Start downloading" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Margin="0,8,0,0" Click="OnFinish" />
                 </StackPanel>
             </StackPanel>
-
-            <!-- the host key -->
-            <StackPanel x:Name="HostKeyPanel" services:Motion.Arrives="True" Visibility="Collapsed" Spacing="8">
-                <Border Style="{StaticResource CardStyle}" Padding="23,19">
-                    <StackPanel>
-                        <TextBlock Text="Key fingerprint" Style="{StaticResource CaptionMutedStyle}" />
-                        <TextBlock x:Name="Fingerprint" FontFamily="Cascadia Mono, Consolas" FontSize="16" LineHeight="28" FontWeight="SemiBold" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                        <TextBlock Style="{StaticResource CaptionMutedStyle}" Margin="0,8,0,0" Text="To see it on the server, run ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" />
-                    </StackPanel>
-                </Border>
-                <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
-                    <Button x:Name="TrustButton" Content="Trust and continue" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Click="OnTrust" />
-                    <Button Content="Cancel" Style="{StaticResource PillButtonStyle}" Height="48" CornerRadius="24" Click="OnDistrust" />
-                </StackPanel>
-            </StackPanel>
-
-            <!-- setting up, failed -->
-            <StackPanel x:Name="WorkingPanel" services:Motion.Arrives="True" Visibility="Collapsed" Spacing="8">
-                <InfoBar x:Name="SetupError" Visibility="{x:Bind SetupError.IsOpen, Mode=OneWay}" Severity="Error" IsClosable="False" IsOpen="False" />
-                <StackPanel x:Name="FailedButtons" Orientation="Horizontal" Spacing="4" Margin="0,0,0,8" Visibility="Collapsed">
-                    <Button x:Name="TryAgainButton" Content="Try again" services:ButtonIcon.Glyph="&#xE72C;" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Click="OnTryAgain" />
-                    <Button Content="Back" Style="{StaticResource PillButtonStyle}" Height="48" CornerRadius="24" Click="OnBack" />
-                </StackPanel>
-                <!-- what it has done so far, a row each (Step) -->
-                <services:CardGroup x:Name="Tasks" />
-                <Button x:Name="CancelSetup" Content="Cancel" Style="{StaticResource SoftPillStyle}" Height="48" CornerRadius="24" Padding="24,0" Margin="0,8,0,0" Click="OnCancelSetup" Visibility="Collapsed" />
-            </StackPanel>
-
-            <!-- done -->
-            <StackPanel x:Name="DonePanel" services:Motion.Arrives="True" Visibility="Collapsed" Spacing="8">
-                <Border Style="{StaticResource CardStyle}" Padding="23,15">
-                    <Grid x:Name="Summary" ColumnSpacing="24" RowSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                    </Grid>
-                </Border>
-                <Button x:Name="FinishButton" Content="Start downloading" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Margin="0,8,0,0" Click="OnFinish" />
-            </StackPanel>
-        </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Grid>
 </Page>

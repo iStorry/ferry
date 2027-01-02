@@ -386,7 +386,11 @@ public sealed partial class BrowserPage : Page, ITabView
 
     private void ShowHad() => Had.Share = _page is { Files.Count: > 0 } page ? (double)_downloaded.Count / page.Files.Count : 0;
 
-    private void OnClosePage(object sender, RoutedEventArgs e) => CloseToHome();
+    private void OnClosePage(object sender, RoutedEventArgs e)
+    {
+        Focus(FocusState.Programmatic); // the button goes with the album, and the focus would go to the sidebar
+        CloseToHome();
+    }
 
     /// <summary>Close the page open, back to the albums where they were.</summary>
     private void CloseToHome()

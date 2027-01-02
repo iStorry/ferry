@@ -291,6 +291,7 @@ public sealed partial class MainWindow
         if (run is null)
             return;
         e.Handled = true;
+        CloseCommands();
         if (!e.KeyStatus.WasKeyDown || e.Key == VirtualKey.Tab)
             run();
 

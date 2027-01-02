@@ -6,7 +6,7 @@ namespace Ferry.App.ViewModels;
 public static class AlbumCovers
 {
     /// <summary>How wide a card's picture is decoded.</summary>
-    public const int ThumbnailPixels = 400;
+    public const int ThumbnailPixels = 500;
 
     // pairs to blend from top left to bottom right, light text on each in both themes
     private static readonly (uint From, uint To)[] Blends =

@@ -192,13 +192,13 @@ public sealed partial class BrowserPage
     /// <summary>
     /// Left or Right: the album before or after the open one (StepAlbum), before the control with the focus sees the key,
     /// so it does the same with a file clicked or selected. It is the whole window's key while this page shows: the focus
-    /// may be in the sidebar or the box at the top. A box with text in it keeps it, and so does the file grid with Shift or
+    /// may be in the sidebar, but not in what Ctrl+K opens. A box with text in it keeps it, and so does the file grid with Shift or
     /// Ctrl, or when the album wasn't opened from a card. A key held down goes one album only, so the site isn't asked for
     /// every album passed.
     /// </summary>
     private void OnWindowPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Handled || !IsOpen || e.Key is not (VirtualKey.Left or VirtualKey.Right) || e.OriginalSource is TextBox { Text.Length: > 0 }
+        if (e.Handled || !IsOpen || App.Window?.IsChoosing == true || e.Key is not (VirtualKey.Left or VirtualKey.Right) || e.OriginalSource is TextBox { Text.Length: > 0 }
             || IsDown(VirtualKey.Menu) || IsDown(VirtualKey.Control) || IsDown(VirtualKey.Shift))
             return;
         e.Handled = e.KeyStatus.WasKeyDown ? CanStepAlbum : StepAlbum(e.Key == VirtualKey.Right ? 1 : -1);
@@ -363,6 +363,7 @@ public sealed partial class BrowserPage
     {
         var narrow = width < PageEdges.NarrowWidth;
         var oneLine = width >= ToolsOneLineWidth;
+        BackToAlbums.Margin = PageEdges.Back(width);
         List.Padding = narrow ? NarrowGridPadding : WideGridPadding;
         HeroCover.Width = HeroCover.Height = narrow ? NarrowCover : WideCover;
         PageTitle.FontSize = narrow ? 24 : 32;

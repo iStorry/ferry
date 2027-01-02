@@ -21,7 +21,7 @@ public sealed partial class BrowserPage
     private const int DetailsAtOnce = 3;
 
     // as many covers a row as fit at this width or wider
-    private const double MinCardWidth = 168;
+    private const double MinCardWidth = 210;
     private const double CardSpacing = 8;
 
     // its picture, and under it a line of name and one of facts

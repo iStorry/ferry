@@ -358,7 +358,9 @@ public sealed partial class ServerSetupPage : Page
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
-        Body.Padding = _firstRun is not null ? new Thickness(0, 12, PageEdges.For(e.NewSize.Width).Right, 32) : PageEdges.For(e.NewSize.Width); // the first run keeps the left edge
+        PageEdges.Under(BackToPlugin, Body, e.NewSize.Width);
+        if (_firstRun is not null)
+            Body.Padding = new Thickness(0, 12, Body.Padding.Right, 32); // it keeps the left edge
         Login.RowSpacing = narrow ? 16 : 0; // its second row is empty otherwise
         Grid.SetColumnSpan(HostBox, narrow ? 3 : 1);
         Grid.SetRow(UserBox, narrow ? 1 : 0);

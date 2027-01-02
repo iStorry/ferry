@@ -60,13 +60,13 @@ public sealed partial class DownloadsPage
                 : OnServer && Queue is null
                 ? ("Getting your queue", "It shows here once the server answers; the server keeps downloading meanwhile.")
                 : _app.Browse.IsOffered
-                    ? ("Nothing to carry", "Paste links in the box at the top (Ctrl+K), drop links or a .txt of them here, or find albums in the Browser.")
-                    : ("Nothing to carry", "Paste links in the box at the top (Ctrl+K), or drop links or a .txt of them here.");
+                    ? ("Nothing to carry", "Paste links here (Ctrl+V), drop links or a .txt of them, or find albums in the Browser.")
+                    : ("Nothing to carry", "Paste links here (Ctrl+V), or drop links or a .txt of them.");
         }
         var offline = _app.Queue.Status == ModeStatus.Offline;
         EmptyState.Visibility = items.Count == 0 && !offline ? Visibility.Visible : Visibility.Collapsed;
         // with the server away there is nothing to say of how it goes, or to do to all of it: only to find a file
-        Find.Visibility = Tools.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        Find.Visibility = Tools.Visibility = AddButton.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         LimitButton.Visibility = WhenDoneButton.Visibility = offline ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -95,14 +95,12 @@ public sealed partial class DownloadsPage
 
     private void OnSpeedSampled() => ShowGoing();
 
-    /// <summary>How fast or what the queue is doing instead, and the button for all of it: here when the sidebar has no room for them.</summary>
+    /// <summary>How fast or what the queue is doing instead: here when the sidebar has no room for it.</summary>
     private void ShowGoing()
     {
         var shows = App.Window?.SaysGoing != true && _app.Queue.Status != ModeStatus.Offline;
-        GoingLine.Visibility = ForAll.Visibility = shows && _byId.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        GoingLine.Visibility = shows && _byId.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         GoingNote.Visibility = shows && _headline?.Note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        PauseAllButton.Visibility = _headline?.CanPause == true ? Visibility.Visible : Visibility.Collapsed;
-        ResumeAllButton.Visibility = _headline?.CanResume == true ? Visibility.Visible : Visibility.Collapsed;
         if (!shows || _headline is null)
             return;
         var (figure, unit, words) = _headline.Say();
@@ -134,5 +132,5 @@ public sealed partial class DownloadsPage
 
     private void OnOpenBrowser(object sender, RoutedEventArgs e) => App.Window?.ShowBrowser();
 
-    private void OnFocusCommandBox(object sender, RoutedEventArgs e) => App.Window?.FocusCommandBox();
+    private void OnOpenCommands(object sender, RoutedEventArgs e) => App.Window?.OpenCommands();
 }

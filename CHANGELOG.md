@@ -13,17 +13,21 @@ choose what is downloaded next. Every page and window has a new, simpler look.
 - Buttons, boxes and spacing are on one scale on every page. Progress glides, a button gives way as it is pressed, and
   what is chosen fades in. An album's picture grows into its page, and pictures fade in as they are read. None of it
   moves with Windows' animation effects off.
-- How fast and how much is left is in large type at the top of the sidebar, with Pause all or Resume all under it, on
-  every page; in a small window it is at the top of Downloads. The tabs over the list of downloads, the graph of the
-  last minute and the free space bar are gone.
+- How fast and how much is left is in large type at the top of the sidebar, on every page; in a small window it is at the
+  top of Downloads. Pause all and Resume all are under Ctrl+K and in the tray icon's menu. The tabs over the list of
+  downloads, the graph of the last minute and the free space bar are gone.
+- Ctrl+K opens the box for links, commands and search in the middle of the window, in place of the one in the title bar.
+  Add, beside Downloads, opens it too.
 - Plugins are on tiles with their switch, and a plugin opens in place of the list. Finding a setting lists the matches
   on the page, and numbers have a button for less and for more.
 - The window that plays videos and shows pictures has its controls under the picture, and over it only in full screen.
   It has a Download button (D). The arrows at the picture's sides are gone: the buttons under it do the same.
 - The first start, the server's setup, the lock screen and the dialogs follow the same look. A link that can't be read
   says what to do about it, and an error no longer shows the source of a site's page.
+- The albums' cards in the Browser are a quarter larger.
 - Click a file's name, or press Enter on it, to open it on a page of its own, in place of the panel at the side. Esc,
-  Alt+Left or the mouse's back button goes back. Ctrl or Shift with a click selects several, as before.
+  Alt+Left or the mouse's back button goes back. On every page that has one, the button back stays as the
+  page scrolls. Ctrl or Shift with a click selects several, as before.
 - The Browser has tabs, listed under it in the sidebar on every page. Ctrl+click, a middle click or Open in new tab on an
   album opens it in a tab behind the one you are in, and each tab keeps its place, filters and selection. Ctrl+T opens a
   tab, Ctrl+W closes one, Ctrl+Shift+T brings it back, Ctrl+Tab and Ctrl+1 to Ctrl+9 go from one to another.
