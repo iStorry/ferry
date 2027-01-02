@@ -43,12 +43,11 @@ Paste a link and it downloads over several connections, pausing and resuming whe
 </tr>
 </table>
 
-Ferry is at 0.0.7. Most plugins have been tried against fake servers only, not yet the real sites.
+Ferry is at 0.1.0. Most plugins have been tried against fake servers only, not yet the real sites.
 
 ## Install
 
-From [Releases](https://github.com/iStorry/ferry/releases). 0.0.7 is a pre-release, so it is listed there but not marked
-as the latest:
+From the [latest release](https://github.com/iStorry/ferry/releases/latest):
 
 - `Ferry-{version}-setup.exe` installs for your user (no admin). The installed app updates itself.
 - `Ferry-{version}-win-x64-portable.zip` is the same app to run from a folder.
@@ -60,8 +59,9 @@ then Run anyway).
 ## Use
 
 Paste links on Downloads (Ctrl+V), or drop them on the window. Ctrl+K opens a box for links,
-commands and search. An Add dialog shows each link's name and size first. Settings holds the download folder, connections, speed limit, sort by type, the schedule and the rest. Plugins
-turns each plugin on or off and holds its settings; what is built in is there as one entry, with nothing to turn on.
+commands and search. An Add dialog shows each link's name and size first. Settings holds the download folder, connections,
+speed limit, sort by type, the schedule and the rest. Plugins turns each plugin on or off and holds its settings; what is
+built in is there as one entry, with nothing to turn on.
 
 Files download in the order they were added. To change it, use a waiting file's menu (Download next, Move up, Move down,
 Move to the end), or Alt with Home, Up, Down and End.

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.8 (pre-release)
+## 0.1.0
 
 Search, which was the Browser, has tabs and sessions. Ferry can start with Windows, keeps the PC awake while it downloads, and lets you
 choose what is downloaded next. Every page and window has a new, simpler look.
@@ -24,7 +24,7 @@ choose what is downloaded next. Every page and window has a new, simpler look.
   It has a Download button (D). The arrows at the picture's sides are gone: the buttons under it do the same.
 - The first start, the server's setup, the lock screen and the dialogs follow the same look. A link that can't be read
   says what to do about it, and an error no longer shows the source of a site's page.
-- The albums' cards in the Browser are a quarter larger, and so are the files in an album. How many albums are hidden for
+- The albums' cards on Search are a quarter larger, and so are the files in an album. How many albums are hidden for
   their size is at the end of the line over them.
 - Click a file's name, or press Enter on it, to open it on a page of its own, in place of the panel at the side. Esc,
   Alt+Left or the mouse's back button goes back. On every page that has one, the button back stays as the
@@ -69,9 +69,15 @@ choose what is downloaded next. Every page and window has a new, simpler look.
   them. They are decrypted as they come over, and open from Server files too, in their original quality. It is off unless
   you turn it on. Key backup there saves the key to a file under a password, and restores it on this PC or another:
   without one, losing this PC means losing the files still on the server.
-- Who runs a pre-release now hears of newer pre-releases too. Versions before this one only hear of full releases, so
-  this one has to be installed from its page.
+- Ferry's first full release, so the versions before it, which only hear of full ones, offer it too. Who runs a
+  pre-release from now on hears of newer pre-releases as well.
 - The bar for selected files no longer says "All finished" about files whose size isn't known yet.
+- A connection that goes quiet in the middle of a video stream, or while an FTP server is asked something, is given up
+  after a minute and tried again, in place of waiting for ever.
+- Watched albums are still checked after a site took too long to answer once; before, checking stopped until the agent
+  started again.
+- An installed plugin that fails as it starts no longer keeps the server's agent from starting.
+- The Library's spinner no longer stays on when a check is replaced by another.
 
 ## 0.0.7 (pre-release)
 
