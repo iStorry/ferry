@@ -171,7 +171,7 @@ public sealed partial class LibraryPage : Page
             if (cancel.IsCancellationRequested)
                 return;
             _checkLine = $"Checking {done} of {games.Count} on your server…";
-            CheckLine.Text = _checkLine;
+            SayHowMany();
             if (done % 10 == 0)
                 ShowGames(); // what is known so far, without drawing the list for every game
         }
@@ -191,7 +191,7 @@ public sealed partial class LibraryPage : Page
         var words = new List<string> { $"Checked: {updated} updated", $"{outdated} outdated" };
         if (failed > 0)
             words.Add($"{failed} couldn't be checked ({why})");
-        _checkLine = string.Join(" · ", words);
+        _checkLine = string.Join(", ", words) + ".";
         ShowGames();
     }
 
@@ -203,19 +203,27 @@ public sealed partial class LibraryPage : Page
         FindBox.IsEnabled = RefreshButton.IsEnabled = on && hasFolder;
         var words = FindBox.Text.Trim();
         var shown = listing ? _games.Select(game => Matching(game, words)).OfType<LibraryEntry>().ToList() : [];
-        Count.Text = !listing || _games.Count == 0 ? ""
-            : shown.Count == _games.Count ? $"{_games.Count} title{(_games.Count == 1 ? "" : "s")}"
-            : $"{shown.Count} of {_games.Count} titles";
+        FolderText.Text = hasFolder ? Folders.Shorten(Folder) : "Choose the folder";
+        _count = !listing || _games.Count == 0 ? ""
+            : shown.Count == _games.Count ? $"{_games.Count} title{(_games.Count == 1 ? "" : "s")}. "
+            : $"{shown.Count} of {_games.Count} titles. ";
 
         GameRows.Children.Clear();
-        foreach (var game in shown)
+        var groups = shown.ToLookup(StateOf);
+        foreach (var (state, title) in new (TitleState?, string)[] { (TitleState.Outdated, "Outdated"), (TitleState.UpToDate, "Up to date"), (null, "Not checked") })
         {
-            GameRows.Children.Add(GameCard(game));
-            foreach (var part in game.Parts)
-                GameRows.Children.Add(PartCard(part));
+            if (!groups[state].Any())
+                continue;
+            if (_updates.Count > 0) // before anything is known, one list
+                GameRows.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.Resources["SectionHeaderStyle"] });
+            foreach (var game in groups[state])
+            {
+                GameRows.Children.Add(GameCard(game));
+                foreach (var part in game.Parts)
+                    GameRows.Children.Add(Card(part, part.Version, indent: true));
+            }
         }
-        SettingRows.MarkLines(GameRows);
-        GamesCard.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        GameRows.Margin = new Thickness(0, _updates.Count > 0 ? 0 : 12, 0, 0);
 
         Empty.Text = !on ? "The plugin that checks your library is off."
             : !hasFolder ? "Choose the folder your library is in: each title in a folder or archive of its own, named with its version, as in \"Name (v1.2)\"."
@@ -226,8 +234,24 @@ public sealed partial class LibraryPage : Page
             : "";
         SettingsLink.Visibility = !on || !hasFolder || _problem is not null ? Visibility.Visible : Visibility.Collapsed;
         EmptyPanel.Visibility = Empty.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        CheckLine.Text = listing && _games.Count > 0 ? _checkLine : "";
-        CheckLine.Visibility = CheckLine.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!listing)
+            _count = "";
+        SayHowMany();
+    }
+
+    private string _count = ""; // how many titles there are, or the words find
+
+    private void SayHowMany()
+    {
+        CheckLine.Text = _count.Length > 0 ? _count + _checkLine : "";
+        Summary.Visibility = CheckLine.Text.Length > 0 || Reading.IsActive ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>How a game stands: outdated when anything of it is, and null when nothing of it could be checked.</summary>
+    private TitleState? StateOf(LibraryEntry game)
+    {
+        var known = game.Parts.Prepend(game).Select(it => _updates.GetValueOrDefault(it.Path)).ToList();
+        return known.Contains(TitleState.Outdated) ? TitleState.Outdated : known.Contains(TitleState.UpToDate) ? TitleState.UpToDate : null;
     }
 
     /// <summary>
@@ -243,46 +267,42 @@ public sealed partial class LibraryPage : Page
         return parts.Count > 0 ? game with { Parts = parts } : null;
     }
 
-    /// <summary>A game: its name, its version or how many parts it has, what it is and when it changed, and a way to it in Explorer.</summary>
+    /// <summary>A game: its name, what it is and when it changed, its version or how many parts it has, and a way to it in Explorer.</summary>
     private Border GameCard(LibraryEntry game)
     {
-        var pill = game.Parts.Count > 0 && game.Version is null
-            ? Pill.Make(_games.FirstOrDefault(all => all.Path == game.Path)?.Parts.Count is { } count && count != game.Parts.Count
-                ? $"{game.Parts.Count} of {count} parts" : $"{game.Parts.Count} part{(game.Parts.Count == 1 ? "" : "s")}", ActualTheme)
-            : null;
-        return Card(game, pill, Microsoft.UI.Text.FontWeights.SemiBold, indent: false);
+        if (game.Parts.Count == 0 || game.Version is not null)
+            return Card(game, game.Version, indent: false);
+        var all = _games.FirstOrDefault(it => it.Path == game.Path)?.Parts.Count ?? game.Parts.Count;
+        return Card(game, all != game.Parts.Count ? $"{game.Parts.Count} of {all} parts" : $"{all} part{(all == 1 ? "" : "s")}", indent: false);
     }
 
-    /// <summary>A part of a game, such as "Season 1 (v1.0)", set in under it.</summary>
-    private Border PartCard(LibraryEntry part) => Card(part, null, Microsoft.UI.Text.FontWeights.Normal, indent: true);
-
-    private Border Card(LibraryEntry game, Border? pill, Windows.UI.Text.FontWeight weight, bool indent)
+    /// <param name="says">its version, or how many parts it has</param>
+    /// <param name="indent">it is a part of a game, such as "Season 1 (v1.0)", set in under it</param>
+    private Border Card(LibraryEntry game, string? says, bool indent)
     {
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        if (indent)
-            title.Children.Add(new FontIcon { Glyph = "", FontSize = 10, Foreground = ThemeBrushes.Get(ThemeBrushes.Secondary, ActualTheme), VerticalAlignment = VerticalAlignment.Center });
-        var name = new TextBlock { Text = game.Name, FontWeight = weight, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        ToolTipService.SetToolTip(name, game.Path);
-        title.Children.Add(name);
-        title.Children.Add(pill ?? (game.Version is { } version
-            ? Pill.Make(version, ActualTheme, ThemeBrushes.Accent)
-            : Pill.Make("No version", ActualTheme)));
-        switch (_updates.GetValueOrDefault(game.Path))
-        {
-            case TitleState.Outdated:
-                title.Children.Add(Pill.Make("Outdated", ActualTheme, ThemeBrushes.Caution));
-                break;
-            case TitleState.UpToDate:
-                title.Children.Add(Pill.Make("Updated", ActualTheme, ThemeBrushes.Success));
-                break;
-        }
-        var show = new Button { Content = "Show", Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+        var resources = Application.Current.Resources;
+        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        if (says is not null)
+            end.Children.Add(new TextBlock { Text = says, Style = (Style)resources["SubheadingStyle"], VerticalAlignment = VerticalAlignment.Center });
+        var show = new Button { Content = "Show", Style = (Style)resources["PillButtonStyle"] };
         show.Click += (_, _) => Show(game.Path, game.IsFolder);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(show, $"Show {game.Name} in Explorer");
+        end.Children.Add(show);
         var what = game.IsFolder ? "Folder" : $"{Path.GetExtension(game.Path).TrimStart('.').ToUpperInvariant()} archive";
-        var card = SettingRows.Card(title, $"{what} · changed {game.Changed:d MMM yyyy}", show);
+        var facts = new List<string> { what, $"changed {game.Changed:d MMM yyyy}" };
+        if (says is null)
+            facts.Add("no version in its name");
+        var state = _updates.GetValueOrDefault(game.Path);
+        if (state == TitleState.Outdated)
+            facts.Add("outdated");
+        else if (state == TitleState.UpToDate)
+            facts.Add("up to date");
+        var card = SettingRows.Card(game.Name, string.Join(", ", facts), end);
+        ToolTipService.SetToolTip(card, game.Path);
+        if (state == TitleState.Outdated)
+            card.Background = ThemeBrushes.Get(ThemeBrushes.HoldWash, ActualTheme);
         if (indent)
-            card.Padding = new Thickness(36, 8, 16, 8);
+            card.Margin = new Thickness(28, 0, 0, 0);
         return card;
     }
 

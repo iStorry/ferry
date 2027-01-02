@@ -19,7 +19,12 @@ public sealed partial class DownloadsPage
         var selected = List.SelectedItems.OfType<ItemViewModel>().ToList();
         if (selected.Count == 0 || e.OriginalSource is not ListViewItem)
             return; // typing in the link box, or a button in the header
-        if (e.Key == VirtualKey.Delete)
+        if (e.Key == VirtualKey.Enter && selected.Count == 1)
+        {
+            e.Handled = true;
+            OpenFile(selected[0]);
+        }
+        else if (e.Key == VirtualKey.Delete)
         {
             e.Handled = true;
             await RemoveAsync(selected);
@@ -60,8 +65,6 @@ public sealed partial class DownloadsPage
     private async void OnPause(object sender, RoutedEventArgs e) => await RunAsync(q => q.PauseAsync(Row(sender).Id));
 
     private async void OnResume(object sender, RoutedEventArgs e) => await RunAsync(q => q.ResumeAsync(Row(sender).Id));
-
-    private async void OnCancel(object sender, RoutedEventArgs e) => await RunAsync(q => q.CancelAsync(Row(sender).Id));
 
     private async void OnRetry(object sender, RoutedEventArgs e) => await RunAsync(q => q.RetryAsync(Row(sender).Id));
 
@@ -134,9 +137,7 @@ public sealed partial class DownloadsPage
             menu.Items.Add(new MenuFlyoutSeparator());
         }
         Add("Rename…", "\uE70F", row.CanRename, () => RenameAsync(row));
-        // the limit is the download's: there is none once the file is downloaded (on the server, coming here, done)
-        Add("Speed limit for this file…", "\uEC4A",
-            row.Item.State is not (QueueState.Done or QueueState.Skipped or QueueState.OnServer or QueueState.Transferring), () => LimitAsync(row));
+        Add("Speed limit for this file…", "\uEC4A", row.CanLimit, () => LimitAsync(row));
         menu.Items.Add(new MenuFlyoutSeparator());
         Add("Open folder", "\uE838", _context.Where != DownloadPlace.RemoteQueue, () => { OpenFolder(HerePath(row)); return Task.CompletedTask; });
         Add("Copy link", "\uE71B", true, () => { CopyLink(row); return Task.CompletedTask; });
@@ -145,19 +146,7 @@ public sealed partial class DownloadsPage
         menu.ShowAt((FrameworkElement)sender);
     }
 
-    private async Task RunAsync(Func<IDownloadQueue, Task> action)
-    {
-        if (Queue is not { } queue)
-            return;
-        try
-        {
-            await action(queue);
-        }
-        catch (Exception ex) when (ex is StageException or InvalidOperationException or IOException or UnauthorizedAccessException)
-        {
-            await Dialogs.ShowErrorAsync(XamlRoot, "That didn't work", ex.Message);
-        }
-    }
+    private Task RunAsync(Func<IDownloadQueue, Task> action) => QueueActions.RunAsync(XamlRoot, Queue, action);
 
     private async Task RenameAsync(ItemViewModel row)
     {
@@ -232,6 +221,14 @@ public sealed partial class DownloadsPage
             await Dialogs.ShowErrorAsync(XamlRoot, failed.Count == 1 ? "That didn't work" : $"That didn't work for {failed.Count} files",
                                          string.Join("\n", failed.Take(MostToName)) + (failed.Count > MostToName ? $"\n… and {failed.Count - MostToName} more" : ""));
     }
+
+    private async void OnRename(object sender, RoutedEventArgs e) => await RenameAsync(Row(sender));
+
+    private async void OnLimit(object sender, RoutedEventArgs e) => await LimitAsync(Row(sender));
+
+    private async void OnRemove(object sender, RoutedEventArgs e) => await RemoveAsync([Row(sender)]);
+
+    private void OnCopyLink(object sender, RoutedEventArgs e) => CopyLink(Row(sender));
 
     private void CopyLink(ItemViewModel row)
     {

@@ -8,8 +8,8 @@ using Windows.Storage.Pickers;
 namespace Ferry.App.Services;
 
 /// <summary>
-/// A setting as a row, with the control its type calls for, saved as it changes: what Settings and a plugin's page both draw.
-/// Rows go in one card with lines between (<see cref="Group"/>). A value set in the environment is shown read-only.
+/// A setting as a card, with the control its type calls for, saved as it changes: what Settings and a plugin's page both draw.
+/// A value set in the environment is shown read-only.
 /// </summary>
 /// <param name="report">told what wasn't saved and why: a title and a message</param>
 /// <param name="rebuild">a change needs the page drawn again</param>
@@ -17,10 +17,10 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
 {
     private static readonly Dictionary<string, string> ChoiceLabels = new()
     {
-        ["conservative"] = "Conservative · 2 connections",
-        ["balanced"] = "Balanced · 4 connections",
-        ["aggressive"] = "Aggressive · 8 connections",
-        ["rename"] = "Keep both: name (1).ext",
+        ["conservative"] = "Conservative, 2",
+        ["balanced"] = "Balanced, 4",
+        ["aggressive"] = "Aggressive, 8",
+        ["rename"] = "Keep both",
         ["skip"] = "Skip it",
         ["overwrite"] = "Replace it",
         ["System"] = "As Windows",
@@ -31,105 +31,97 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
     /// <summary>The page is drawing its controls: what they say as they are set isn't a change.</summary>
     public bool Building { get; set; }
 
-    /// <summary>One thing with its words and its control, as a row of a <see cref="Group"/>.</summary>
+    /// <summary>One thing with its words and its control, as a card.</summary>
     public static Border Card(object title, string description, FrameworkElement? control = null)
     {
-        var grid = new Grid { ColumnSpacing = 16 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var resources = Application.Current.Resources;
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(title as FrameworkElement ?? new TextBlock { Text = (string)title, TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(title as FrameworkElement ?? new TextBlock { Text = (string)title, TextWrapping = TextWrapping.Wrap, Style = (Style)resources["CardTitleStyle"] });
         if (description.Length > 0)
-            text.Children.Add(new TextBlock { Text = description, Style = (Style)Application.Current.Resources["CaptionMutedStyle"] });
-        grid.Children.Add(text);
+            text.Children.Add(new TextBlock { Text = description, Style = (Style)resources["CaptionMutedStyle"] });
+        var row = new CardRow();
+        row.Children.Add(text);
         if (control is not null)
         {
             control.VerticalAlignment = VerticalAlignment.Center;
-            control.HorizontalAlignment = HorizontalAlignment.Right;
             // what a button says is its name already; an input has only the card's title to go by
-            if (title is string name && control is not Button && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(control).Length == 0)
+            if (title is string name && control is not (Button or Panel) && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(control).Length == 0)
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, name); // what a screen reader says for it
-            Grid.SetColumn(control, 1);
-            grid.Children.Add(control);
+            row.Children.Add(control);
         }
-        return new Border { Style = (Style)Application.Current.Resources["SetRowStyle"], Child = grid };
-    }
-
-    /// <summary>These rows in one card, with lines between. <paramref name="rows"/> stays theirs, so a row can still be replaced in it.</summary>
-    public static Border Group(StackPanel rows)
-    {
-        MarkLines(rows);
-        return new Border { Style = (Style)Application.Current.Resources["SetCardStyle"], Child = rows };
-    }
-
-    /// <summary>Each row but the first has a line above; also after rows have changed.</summary>
-    public static void MarkLines(Panel rows)
-    {
-        foreach (var (row, at) in rows.Children.OfType<Border>().Select((row, at) => (row, at)))
-            row.BorderThickness = at == 0 ? new Thickness(0) : new Thickness(0, 1, 0, 0);
-    }
-
-    /// <summary>This PC or your server, as a segmented control.</summary>
-    /// <param name="chosen">told whether the server was chosen</param>
-    public static Border ModeChoice(bool server, bool locked, Action<bool> chosen)
-    {
-        var group = $"Mode{Guid.NewGuid():N}";
-        var style = (Style)Application.Current.Resources["SegmentItemStyle"];
-        RadioButton Item(string glyph, string text, bool isServer)
+        var card = new Border { Style = (Style)resources["CardStyle"] };
+        if (StepperIn(control) is not { Share: { } share } stepper)
         {
-            var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-            words.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14 });
-            words.Children.Add(new TextBlock { Text = text });
-            var item = new RadioButton { Style = style, GroupName = group, Content = words, IsChecked = server == isServer, IsEnabled = !locked };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, text);
-            item.Click += (_, _) => chosen(isServer);
-            return item;
+            card.Child = row;
         }
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        row.Children.Add(Item(Glyphs.Pc, "This PC", false));
-        row.Children.Add(Item(Glyphs.Server, "Your server", true));
-        return new Border { Style = (Style)Application.Current.Resources["SegmentsStyle"], Child = row, VerticalAlignment = VerticalAlignment.Center };
+        else
+        {
+            // filled as far as the number goes, behind the words and out to the card's edges
+            var level = new Level { Share = share };
+            stepper.Changed += _ => level.Share = stepper.Share ?? 0;
+            row.Margin = card.Padding;
+            card.Padding = default;
+            card.Child = new Grid { Children = { level, row } };
+        }
+        return card;
     }
+
+    private static Stepper? StepperIn(FrameworkElement? control) =>
+        control as Stepper ?? (control as Panel)?.Children.OfType<Stepper>().FirstOrDefault();
+
+    /// <summary>One of a few, each as a pill, with the one chosen in ink.</summary>
+    /// <param name="chosen">told the value of the one the user picks</param>
+    /// <param name="name">what it is a choice of, for a screen reader</param>
+    public static WrapRow Options<T>(IReadOnlyList<(string Words, T Value)> options, T current, bool locked, string name, Action<T> chosen)
+    {
+        var group = $"Options{Guid.NewGuid():N}";
+        var row = new WrapRow { Spacing = 2 };
+        foreach (var (words, value) in options)
+        {
+            var item = new RadioButton
+            {
+                Style = (Style)Application.Current.Resources["OptionItemStyle"],
+                GroupName = group,
+                Content = words,
+                IsChecked = EqualityComparer<T>.Default.Equals(value, current),
+                IsEnabled = !locked,
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, $"{name}: {words}");
+            item.Click += (_, _) => chosen(value);
+            row.Children.Add(item);
+        }
+        return row;
+    }
+
+    /// <summary>This PC or your server.</summary>
+    /// <param name="chosen">told whether the server was chosen</param>
+    public static WrapRow ModeChoice(bool server, bool locked, Action<bool> chosen) =>
+        Options([("This PC", false), ("Your server", true)], server, locked, "Where downloads run", chosen);
 
     public Border AdvancedRow(SettingKey key)
     {
-        var grid = new Grid { ColumnSpacing = 12, MinHeight = 36 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = key.Title, TextWrapping = TextWrapping.Wrap });
-        text.Children.Add(new TextBlock
-        {
-            Text = app.Settings[key].Source == SettingSource.Environment ? $"{key.Name} · set in the environment" : key.Name,
-            Style = (Style)Application.Current.Resources["CaptionMutedStyle"],
-            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
-            FontSize = 11,
-        });
-        ToolTipService.SetToolTip(text, key.Help);
-        grid.Children.Add(text);
         var control = Control(key);
         control.VerticalAlignment = VerticalAlignment.Center;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, key.Title);
+        if (control is not Panel)
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, key.Title);
         if (control is TextBox box)
-            box.Width = 240;
-        Grid.SetColumn(control, 1);
-        grid.Children.Add(control);
-        var reset = new Button
+            box.Width = 200;
+        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        end.Children.Add(control);
+        if (app.Settings[key].Source == SettingSource.File)
         {
-            Content = "Reset",
-            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
-            VerticalAlignment = VerticalAlignment.Center,
-            IsEnabled = app.Settings[key].Source == SettingSource.File,
-        };
-        reset.Click += (_, _) =>
-        {
-            Unset(key);
-            rebuild();
-        };
-        Grid.SetColumn(reset, 2);
-        grid.Children.Add(reset);
-        return new Border { Child = grid, Style = (Style)Application.Current.Resources["SetRowStyle"] };
+            var reset = new Button { Content = "Reset", Style = (Style)Application.Current.Resources["PillButtonStyle"], VerticalAlignment = VerticalAlignment.Center };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(reset, $"Reset {key.Title}");
+            reset.Click += (_, _) =>
+            {
+                Unset(key);
+                rebuild();
+            };
+            end.Children.Add(reset);
+        }
+        var card = Card(key.Title, app.Settings[key].Source == SettingSource.Environment ? $"{key.Name}, set in the environment" : key.Name, end);
+        ToolTipService.SetToolTip(card, key.Help);
+        return card;
     }
 
     public FrameworkElement Control(SettingKey key)
@@ -138,10 +130,10 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
         var locked = value.Source == SettingSource.Environment;
         FrameworkElement control = key.Type switch
         {
-            SettingType.Choice => Choice(key, value.Text),
+            SettingType.Choice => Choice(key, value.Text, locked),
             SettingType.Boolean => Toggle(key, value.Text),
             SettingType.WholeNumber when key == SettingKey.DownloadThreads => Threads(value.Text),
-            SettingType.WholeNumber => Number(key, value.Text),
+            SettingType.WholeNumber => Number(key, value.Text, locked),
             SettingType.Folder => Folder(key),
             _ => Text(key, value.Text),
         };
@@ -150,24 +142,13 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
         return control;
     }
 
-    private ComboBox Choice(SettingKey key, string current)
-    {
-        var box = new ComboBox { MinWidth = 220 };
-        foreach (var choice in key.Choices)
-            box.Items.Add(new ComboBoxItem { Content = ChoiceLabels.GetValueOrDefault(choice, choice), Tag = choice });
-        box.SelectedIndex = key.Choices.ToList().IndexOf(current);
-        box.SelectionChanged += (_, _) =>
-        {
-            if (!Building && box.SelectedItem is ComboBoxItem { Tag: string choice })
-                Set(key, choice);
-        };
-        return box;
-    }
+    private WrapRow Choice(SettingKey key, string current, bool locked) =>
+        Options([.. key.Choices.Select(choice => (ChoiceLabels.GetValueOrDefault(choice, choice), choice))], current, locked, key.Title, choice => Set(key, choice));
 
     private ComboBox Threads(string current)
     {
         var profile = DownloadOptions(app.Settings.Profile);
-        var box = new ComboBox { MinWidth = 220 };
+        var box = new ComboBox { MinWidth = 200 };
         int[] values = [0, 1, 2, 4, 6, 8, 12, 16];
         foreach (var n in values)
             box.Items.Add(new ComboBoxItem { Content = n == 0 ? $"From the profile ({profile})" : n.ToString(CultureInfo.InvariantCulture), Tag = n });
@@ -194,21 +175,13 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
         return toggle;
     }
 
-    private NumberBox Number(SettingKey key, string current)
+    private Stepper Number(SettingKey key, string current, bool locked)
     {
-        var box = new NumberBox
+        var box = new Stepper(key.Title, (long)double.Parse(current, CultureInfo.InvariantCulture), key.Min, Math.Min(key.Max, int.MaxValue)) { IsEnabled = !locked };
+        box.Changed += value =>
         {
-            Value = double.Parse(current, CultureInfo.InvariantCulture),
-            Minimum = key.Min,
-            Maximum = Math.Min(key.Max, int.MaxValue),
-            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
-            SmallChange = 1,
-            MinWidth = 120,
-        };
-        box.ValueChanged += (_, args) =>
-        {
-            if (!Building && !double.IsNaN(args.NewValue))
-                Set(key, ((long)args.NewValue).ToString(CultureInfo.InvariantCulture));
+            if (!Building)
+                Set(key, value.ToString(CultureInfo.InvariantCulture));
         };
         return box;
     }

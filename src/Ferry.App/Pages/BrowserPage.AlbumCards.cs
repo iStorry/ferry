@@ -20,12 +20,12 @@ public sealed partial class BrowserPage
     private const int DetailsAtOnce = 3;
 
     // as many covers a row as fit at this width or wider
-    private const double MinCardWidth = 164;
-    private const double CardSpacing = 14;
+    private const double MinCardWidth = 168;
+    private const double CardSpacing = 10;
 
-    // a card is this much taller than wide, so the picture is square: the gap (9), two lines of name (36) and a line of
-    // facts (16) under it
-    private const double CardTextHeight = 61;
+    // its picture, and under it a line of name and one of facts
+    private const double PictureShape = 0.9;
+    private const double CardTextHeight = 58;
 
     // what opens a page, on its menus
     private const string OpenGlyph = "\uE8A7";
@@ -84,7 +84,7 @@ public sealed partial class BrowserPage
         var width = Math.Floor((e.NewSize.Width - CardSpacing * (columns - 1)) / columns);
         AlbumLayout.MaximumRowsOrColumns = columns;
         AlbumLayout.MinItemWidth = width;
-        AlbumLayout.MinItemHeight = width + CardTextHeight;
+        AlbumLayout.MinItemHeight = Math.Round(width * PictureShape) + CardTextHeight;
     }
 
     /// <summary>Each card's details, then its picture if it is shown; without a size to hide by, both at once.</summary>

@@ -9,9 +9,9 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <!-- WinUI's own controls read these from here: controls 8, what floats 12 -->
-            <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
-            <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+            <!-- WinUI's own controls read these from here: controls 12, what floats 20 -->
+            <CornerRadius x:Key="ControlCornerRadius">12</CornerRadius>
+            <CornerRadius x:Key="OverlayCornerRadius">20</CornerRadius>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

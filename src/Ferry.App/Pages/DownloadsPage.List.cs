@@ -13,37 +13,28 @@ namespace Ferry.App.Pages;
 /// <summary>The rows: kept up with the queue, at most four times a second, however fast the news comes.</summary>
 public sealed partial class DownloadsPage
 {
-    // the list's width: below these, the bar's column goes, then the figures
-    private const double FullWidth = 760;
+    // narrower than this, the margins are less
     private const double CompactWidth = 560;
 
-    // the words on the card's buttons go when there is no room, and the filter takes less
-    private const double WideFilter = 168;
-    private const double NarrowFilter = 96;
-
-    private static readonly Thickness WideListPadding = new(32, 0, 32, 24);
-    private static readonly Thickness NarrowListPadding = new(16, 0, 16, 16);
-    private static readonly Thickness WideHeroPadding = new(20, 14, 20, 0);
-    private static readonly Thickness NarrowHeroPadding = new(16, 12, 16, 0);
+    private static readonly Thickness WideListPadding = new(24, 0, 32, 24);
+    private static readonly Thickness NarrowListPadding = new(12, 0, 16, 16);
 
     private readonly Dictionary<Guid, ItemViewModel> _byId = [];
     private readonly List<QueueGroup> _groups = [.. Enum.GetValues<QueueSection>().Select(section => new QueueGroup(section))];
     private readonly ObservableCollection<QueueGroup> _shown = []; // the sections with files, in order: an empty one takes no room
-    private readonly List<(QueueSection? Section, RadioButton Tab)> _tabs = [];
     private readonly OrderedDictionary<Guid, QueueEvent> _news = []; // the latest about each file, until it is shown
     private readonly DispatcherQueueTimer _newsTimer;
     private bool _newsAsked; // shown as soon as the UI is done with what is ahead of it
     private bool _orderMoved; // since the news was last shown, files moved in the line
     private bool _statesMoved; // among the news since it was last shown, a file came, went or changed state
     private IDownloadQueue? _rowsOf; // the queue the rows were made for
-    private RowWidth _rowWidth;
     private RowContext _context;
-    private QueueSection? _tab; // null for all of them
 
     /// <summary>Another queue took over: no row is left of the last one.</summary>
     private void Rebuild()
     {
         _rowsOf = Queue;
+        CloseFile();
         _news.Clear();
         foreach (var group in _groups)
             group.Clear();
@@ -143,6 +134,8 @@ public sealed partial class DownloadsPage
     private void Forget(ItemViewModel row)
     {
         _byId.Remove(row.Id);
+        if (ReferenceEquals(row, _opened))
+            CloseFile();
         GroupOf(row).Leave(row);
     }
 
@@ -219,13 +212,13 @@ public sealed partial class DownloadsPage
 
     private QueueGroup GroupOf(ItemViewModel row) => _groups[(int)row.Section];
 
-    /// <summary>The sections with files, as the tab chosen asks. Nothing can be retried until the server answers, so what needs you waits until then.</summary>
+    /// <summary>The sections with files. Nothing can be retried until the server answers, so what needs you waits until then.</summary>
     private void ShowSections()
     {
         var offline = _app.Queue.Status == ModeStatus.Offline;
         foreach (var group in _groups)
         {
-            var wanted = group.Count > 0 && (_tab is null || _tab == group.Section) && !(offline && group.Section == QueueSection.NeedsYou);
+            var wanted = group.Count > 0 && !(offline && group.Section == QueueSection.NeedsYou);
             if (!wanted)
                 _shown.Remove(group);
             else if (!_shown.Contains(group))
@@ -264,51 +257,7 @@ public sealed partial class DownloadsPage
         var folder = settings.DownloadFolder;
         return new RowContext(queue.Where, queue.WhereDisplay, OnServer && queue.Status == ModeStatus.Offline, folder,
                               OnServer ? settings.Text(ServerKeys.ServerFolder) : folder, settings.Schedule,
-                              ThemeBrushes.Get(ThemeBrushes.Accent, ActualTheme), ActualTheme, _rowWidth);
-    }
-
-    /// <summary>A tab for all of it and for each section, each with its count.</summary>
-    private void BuildTabs()
-    {
-        var style = (Style)Application.Current.Resources["SegmentItemStyle"];
-        foreach (var (section, words) in new (QueueSection?, string)[]
-        {
-            (null, "All"), (QueueSection.Now, "Now"), (QueueSection.NeedsYou, "Needs you"), (QueueSection.UpNext, "Up next"), (QueueSection.Stopped, "Paused"), (QueueSection.Done, "Done"),
-        })
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            row.Children.Add(new TextBlock { Text = words });
-            row.Children.Add(new TextBlock { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
-            var tab = new RadioButton { Style = style, GroupName = "QueueTabs", Content = row, IsChecked = section is null };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tab, words);
-            tab.Click += (_, _) => ChooseTab(section);
-            _tabs.Add((section, tab));
-            Tabs.Children.Add(tab);
-        }
-    }
-
-    private void ChooseTab(QueueSection? section)
-    {
-        _tab = section;
-        _tabs.First(entry => entry.Section == section).Tab.IsChecked = true;
-        ShowSections();
-    }
-
-    /// <summary>Each tab's count; one that needs you stands out.</summary>
-    private void ShowTabCounts()
-    {
-        var total = _groups.Sum(group => group.Rows.Count);
-        foreach (var (section, tab) in _tabs)
-        {
-            var count = section is { } one ? _groups[(int)one].Rows.Count : total;
-            var number = (TextBlock)((StackPanel)tab.Content).Children[1];
-            number.Text = count.ToString(System.Globalization.CultureInfo.CurrentCulture);
-            var alert = section == QueueSection.NeedsYou && count > 0;
-            number.Foreground = ThemeBrushes.Get(alert ? ThemeBrushes.Critical : ThemeBrushes.Tertiary, ActualTheme);
-            number.FontWeight = alert ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-            // a tab with nothing in it stays only while it is the one chosen, so the row doesn't jump as files move on
-            tab.Visibility = section is null || count > 0 || _tab == section ? Visibility.Visible : Visibility.Collapsed;
-        }
+                              ThemeBrushes.Get(ThemeBrushes.Wash, ActualTheme), ActualTheme);
     }
 
     private void OnFilterChanged(object sender, TextChangedEventArgs e)
@@ -330,30 +279,11 @@ public sealed partial class DownloadsPage
             row.Hovered = hovered;
     }
 
+    /// <summary>The page, as it has room.</summary>
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        ShowSelection(); // which fits the rows too
-    }
-
-    /// <summary>The rows, as the list has room, with a file's panel beside it or not.</summary>
-    private void FitRows()
-    {
-        var listWidth = ActualWidth - PanelColumn.Width.Value;
-        if (listWidth <= 0)
-            return;
-        var width = listWidth >= FullWidth ? RowWidth.Full : listWidth >= CompactWidth ? RowWidth.NoBarColumn : RowWidth.Compact;
-        var tight = width != RowWidth.Full;
-        List.Padding = width == RowWidth.Compact ? NarrowListPadding : WideListPadding;
-        HeroBody.Padding = width == RowWidth.Compact ? NarrowHeroPadding : WideHeroPadding;
-        // the words on the card's buttons go when there is no room, as their icons and tips say it too
-        var words = tight ? Visibility.Collapsed : Visibility.Visible;
-        WhenDoneText.Visibility = LimitText.Visibility = PauseAllText.Visibility = ResumeAllText.Visibility = words;
-        FilterBox.Width = width == RowWidth.Compact ? NarrowFilter : WideFilter;
-        if (width != _rowWidth)
-        {
-            _rowWidth = width;
-            SayRowsAgain();
-            UpdateTotals();
-        }
+        var compact = ActualWidth < CompactWidth;
+        List.Padding = compact ? NarrowListPadding : WideListPadding;
+        FitFile(compact);
     }
 }

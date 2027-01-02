@@ -24,7 +24,7 @@ public sealed partial class SettingsPage
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         if (on)
         {
-            var change = new Button { Content = "Change PIN…" };
+            var change = new Button { Content = "Change PIN…", Style = (Microsoft.UI.Xaml.Style)Microsoft.UI.Xaml.Application.Current.Resources["PillButtonStyle"] };
             change.Click += async (_, _) => await ChangePinAsync();
             controls.Children.Add(change);
         }
@@ -37,16 +37,10 @@ public sealed partial class SettingsPage
                 DecoyChoice()));
     }
 
-    private ComboBox DecoyChoice()
-    {
-        var box = new ComboBox { MinWidth = 220 };
-        foreach (var n in AppLock.DecoyChoices)
-            box.Items.Add(new ComboBoxItem { Content = n == AppLock.DecoyOff ? "Never" : $"{n.ToString(CultureInfo.InvariantCulture)} in a row", Tag = n });
-        box.SelectedIndex = AppLock.DecoyChoices.ToList().IndexOf(_app.Lock.DecoyAfter);
-        box.SelectionChanged += (_, _) =>
+    private WrapRow DecoyChoice() => SettingRows.Options(
+        [.. AppLock.DecoyChoices.Select(n => (n == AppLock.DecoyOff ? "Never" : n.ToString(CultureInfo.InvariantCulture), n))],
+        _app.Lock.DecoyAfter, locked: false, "After wrong PINs", n =>
         {
-            if (_rows.Building || box.SelectedItem is not ComboBoxItem { Tag: int n })
-                return;
             try
             {
                 _app.Lock.SetDecoyAfter(n);
@@ -55,9 +49,7 @@ public sealed partial class SettingsPage
             {
                 (Problem.Title, Problem.Message, Problem.IsOpen) = ("The choice wasn't saved", e.Message, true);
             }
-        };
-        return box;
-    }
+        });
 
     private Task<bool> TurnLockOnAsync() =>
         Dialogs.AskPinsAsync(XamlRoot, "Lock Ferry with a PIN",

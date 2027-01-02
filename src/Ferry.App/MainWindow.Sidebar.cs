@@ -10,16 +10,28 @@ using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Ferry.App;
 
-/// <summary>The sidebar: what goes on in each place, and in its foot the card with where downloads run.</summary>
+/// <summary>The sidebar: how the queue is going, what goes on in each place, and in its foot where downloads run.</summary>
 public sealed partial class MainWindow
 {
     // narrower than this, the sidebar is icons only
-    private const double SidebarWidth = 860;
-    private const double WideSidebar = 208;
-    private const double CompactSidebar = 60;
+    private const double SidebarWidth = 900;
+    private const double WideSidebar = 248;
+    private const double CompactSidebar = 64;
+    // lower than this, how the queue is going would leave no room for the places
+    private const double GoingHeight = 660;
+    // the same, with the Browser and its tabs among them
+    private const double GoingHeightWithTabs = 760;
+    // the sidebar's big line, as a speed and as words
+    private const double SpeedSize = 60;
+    private const double SaidSize = 40;
 
     private readonly DriveRoom _room = new();
     private bool _compact;
+
+    /// <summary>The sidebar says how the queue is going, so the Downloads page needn't.</summary>
+    public bool SaysGoing { get; private set; }
+
+    public event Action? SaysGoingChanged;
 
     /// <summary>What plugins add to the window is there while they offer it: the Browser while one has a site to browse, the Library while one looks titles up.</summary>
     private void UpdatePlugins()
@@ -40,6 +52,7 @@ public sealed partial class MainWindow
         UpdateWatchBadge();
         UpdateAddedLabel();
         UpdateTabs();
+        FitGoing(new Windows.Foundation.Size(Root.ActualWidth, Root.ActualHeight)); // before the first layout that is nothing, and OnRootSizeChanged follows
     }
 
     private void UpdateWatchBadge()
@@ -72,9 +85,22 @@ public sealed partial class MainWindow
     /// <summary>Whether what belongs in the wide sidebar shows: when it has something to say, and there is room.</summary>
     private Visibility Wide(bool show) => show && !_compact ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>How the queue is going, in the sidebar while every place still fits under it.</summary>
+    private void FitGoing(Windows.Foundation.Size size)
+    {
+        var says = size.Width >= SidebarWidth && size.Height >= (BrowserItem.Visibility == Visibility.Visible ? GoingHeightWithTabs : GoingHeight);
+        if (says == SaysGoing)
+            return;
+        SaysGoing = says;
+        Going.Visibility = says ? Visibility.Visible : Visibility.Collapsed;
+        ShowGoing();
+        SaysGoingChanged?.Invoke();
+    }
+
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var compact = e.NewSize.Width < SidebarWidth;
+        FitGoing(e.NewSize);
         if (compact == _compact)
             return;
         _compact = compact;
@@ -85,18 +111,16 @@ public sealed partial class MainWindow
         {
             // with its word beside it, it needs no tooltip to say it again
             ToolTipService.SetToolTip(place, compact ? place.Tag : null);
+            place.Padding = new Thickness(compact ? 10 : 12, 0, compact ? 10 : 12, 0);
             if (place.Content is not Grid row)
                 continue;
-            row.ColumnSpacing = compact ? 0 : 12;
-            foreach (var word in row.Children.OfType<TextBlock>().Where(block => Grid.GetColumn(block) == 1))
-                word.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            foreach (var part in row.Children.OfType<FrameworkElement>().Where(part => Grid.GetColumn(part) < 2))
+                part.Visibility = compact == (Grid.GetColumn(part) == 0) ? Visibility.Visible : Visibility.Collapsed;
         }
         PluginsCount.Visibility = Wide(true);
-        WhereCard.Padding = compact ? new Thickness(0, 12, 0, 12) : new Thickness(12, 10, 12, 10);
-        WhereTop.ColumnSpacing = compact ? 0 : 8;
-        WhereTop.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
-        ModeTitle.Visibility = Wide(true);
-        ModeDetail.Visibility = Wide(true);
+        WhereCard.Padding = compact ? new Thickness(0, 12, 0, 12) : new Thickness(12, 8, 12, 8);
+        WhereIcon.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        WhereLines.Visibility = Wide(true);
         UpdateProgress();
         UpdateWatchBadge();
         UpdateAddedLabel();
@@ -120,6 +144,7 @@ public sealed partial class MainWindow
             Taskbar.Show(Taskbar.State.Paused, fraction);
         else
             Taskbar.Show(Taskbar.State.None);
+        ShowGoing();
         KeepAwake.Follow(_app.Settings.Boolean(SettingKey.KeepAwake) && _app.Queue.ComesHere(items));
         QueueRing.Value = fraction;
         QueueRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -134,6 +159,28 @@ public sealed partial class MainWindow
         var parts = new[] { active > 0 ? $"{active} active" : null, failed > 0 ? $"{failed} failed" : null }.OfType<string>();
         AutomationProperties.SetName(DownloadsItem, string.Join(", ", parts.Prepend("Downloads")));
     }
+
+    /// <summary>How fast, or what the queue is doing instead, and what is left: with the button that goes for all of it.</summary>
+    private void ShowGoing()
+    {
+        if (!SaysGoing || !_sessionStarted)
+            return;
+        if (_app.Queue.Status == ModeStatus.Offline)
+        {
+            (GoingFigure.FontSize, GoingFigure.Text, GoingWords.Text) = (SaidSize, "No word", $"from {_app.Queue.WhereDisplay}, which keeps downloading");
+            GoingButton.IsEnabled = false;
+            return;
+        }
+        var headline = QueueHeadline.Of(_app, _app.Queue.Queue?.Items ?? []);
+        var (figure, isSpeed, words) = headline.Say();
+        (GoingFigure.FontSize, GoingFigure.Text, GoingWords.Text) = (isSpeed ? SpeedSize : SaidSize, figure, words);
+        ToolTipService.SetToolTip(GoingWords, headline.Note.Length > 0 ? headline.Note : null);
+        GoingButton.Content = headline.CanResume ? "Resume all" : "Pause all";
+        GoingButton.IsEnabled = headline.CanPause || headline.CanResume;
+    }
+
+    private async void OnPauseOrResumeAll(object sender, RoutedEventArgs e) =>
+        await QueueActions.RunAsync(Root.XamlRoot, _app.Queue.Queue, queue => QueueHeadline.Of(_app, queue.Items).CanPause ? queue.PauseAllAsync() : queue.ResumeAllAsync());
 
     private void OnWhereCardClick(object sender, RoutedEventArgs e) => ShowWhere();
 
@@ -151,8 +198,8 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// The card in the sidebar's foot: where downloads happen, how that is, and the room left there. Its icon says where,
-    /// also in a narrow window, with a dot on its corner in the colour of how it is; while that is changing a spinner takes the icon's place.
+    /// The sidebar's foot: where downloads happen, how that is, and the room left there, with a dot in the colour of how it is or a
+    /// spinner while that is changing. In a narrow window an icon says where.
     /// </summary>
     private void UpdateModeLine()
     {
@@ -170,9 +217,10 @@ public sealed partial class MainWindow
         ModeTitle.Text = title;
         ModeDetail.Text = detail;
         ModeIcon.Glyph = Glyphs.For(queue.Where);
-        ModeDot.Fill = ThemeBrushes.Get(tone, Root.ActualTheme);
-        ModeDot.Visibility = !busy && tone != ThemeBrushes.Tertiary ? Visibility.Visible : Visibility.Collapsed;
-        (ModeSpinner.Visibility, ModeSpinner.IsActive) = (busy ? Visibility.Visible : Visibility.Collapsed, busy);
+        ModeDot.Fill = IconDot.Fill = ThemeBrushes.Get(tone, Root.ActualTheme);
+        ModeDot.Visibility = IconDot.Visibility = !busy && tone != ThemeBrushes.Tertiary ? Visibility.Visible : Visibility.Collapsed;
+        ModeSpinner.Visibility = IconSpinner.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        ModeSpinner.IsActive = IconSpinner.IsActive = busy;
         ModeIcon.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
         ToolTipService.SetToolTip(WhereCard, WhereTip(queue, title, detail));
         // in a narrow window the detail is hidden: a screen reader still hears it
@@ -212,22 +260,19 @@ public sealed partial class MainWindow
             : where;
     }
 
-    /// <summary>The room left where downloads land: this PC's drive as a bar, or as the server says it. A remote queue's isn't known.</summary>
+    /// <summary>The room left where downloads land, here or as the server says it. A remote queue's isn't known.</summary>
     private void ShowRoom(QueueHost queue)
     {
         long? free = null;
-        double? used = null;
         if (queue.Status == ModeStatus.Local && queue.Where == DownloadPlace.ThisPc)
         {
             _room.Refresh(_app.Settings.DownloadFolder);
-            (free, used) = (_room.Free, _room.Used);
+            free = _room.Free;
         }
         else if (queue.Status == ModeStatus.Connected)
         {
             free = queue.ServerFreeBytes;
         }
-        ModeSpace.Visibility = Wide(used is not null);
-        ModeSpace.Value = used ?? 0;
         ModeFree.Visibility = Wide(free is not null);
         ModeFree.Text = free is { } room ? $"{Core.Text.Units.Size(room)} free" : "";
     }

@@ -142,8 +142,9 @@ public sealed partial class MainWindow : Window
         ApplyTheme();
         _app.SettingsChanged += ApplyTheme;
         _app.SettingsChanged += UpdatePlugins;
-        _app.SettingsChanged += UpdateProgress; // whether this PC is kept awake is a setting
+        _app.SettingsChanged += UpdateProgress; // whether this PC is kept awake is a setting, and so are the hours it downloads in
         _app.Queue.StatusChanged += UpdateModeLine;
+        _app.Queue.StatusChanged += ShowGoing;
         _app.Queue.StatusChanged += OnStatusChanged;
         _app.Queue.Changed += OnQueueChanged;
         _app.Queue.QueueReplaced += OnQueueReplaced;
@@ -154,6 +155,7 @@ public sealed partial class MainWindow : Window
 
         var queue = _app.Queue.StartAsync();
         _app.Speed.Start();
+        _app.Speed.Sampled += ShowGoing;
         UpdateModeLine();
         UpdatePlugins();
         var place = _app.IsDecoy ? Visibility.Collapsed : Visibility.Visible;

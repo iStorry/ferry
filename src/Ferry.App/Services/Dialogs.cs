@@ -1,5 +1,6 @@
 using Ferry.Core.AppLocking;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 
@@ -20,13 +21,13 @@ public enum DialogTone
 }
 
 /// <summary>
-/// Content dialogs (docs/mocks/dialogs.html): an icon for what they're about beside their words, and the safe
+/// Content dialogs: their words, with an icon beside them where something can be lost or went wrong, and the safe
 /// choice as the default button. One shows at a time (WinUI allows no more): a second waits for the first to close. A
 /// page that is no longer shown (no XamlRoot) uses the window's.
 /// </summary>
 public static class Dialogs
 {
-    private const double IconTile = 36;
+    private const double IconTile = 44;
     private static readonly SemaphoreSlim OneAtATime = new(1, 1);
 
     /// <summary>Ask a question with two answers; true for <paramref name="primary"/>, false if it can't be asked.</summary>
@@ -140,14 +141,28 @@ public static class Dialogs
         root ??= App.Window?.Content?.XamlRoot;
         if (root is null)
             return null; // the window is gone
-        return new ContentDialog
+        var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = title,
+            Title = new TextBlock { Text = title, Style = Application.Current.Resources["HeadingStyle"] as Style, FontSize = 28, LineHeight = 36, TextWrapping = TextWrapping.Wrap },
             Content = content,
             Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
             RequestedTheme = (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default,
         };
+        AutomationProperties.SetName(dialog, title); // a title that isn't text by itself isn't read out
+        dialog.CornerRadius = new CornerRadius(28);
+        dialog.Loaded += (_, _) => ShapeButtons(dialog);
+        return dialog;
+    }
+
+    /// <summary>The buttons as pills. The dialog's template gives its default one a style of its own, so their shape is set on each.</summary>
+    private static void ShapeButtons(ContentDialog dialog)
+    {
+        foreach (var button in VisualTree.Descendants<Button>(dialog).Where(button => button.Name is "PrimaryButton" or "SecondaryButton" or "CloseButton"))
+        {
+            (button.Height, button.CornerRadius) = (44, new CornerRadius(22));
+            button.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        }
     }
 
     /// <summary>Show a dialog from <see cref="Form"/>, after any that is open.</summary>
@@ -219,14 +234,7 @@ public static class Dialogs
             return null; // the window is gone
         var theme = (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default;
         var words = content is string text ? new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } : content;
-        return new ContentDialog
-        {
-            XamlRoot = root,
-            Title = title,
-            Content = WithIcon(tone, words, theme),
-            Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
-            RequestedTheme = theme,
-        };
+        return Form(root, title, tone == DialogTone.Question ? words as UIElement ?? new ContentPresenter { Content = words } : WithIcon(tone, words, theme));
     }
 
     /// <summary>The dialog's words with its icon beside them, on a tile, in the tone's colour.</summary>
@@ -237,16 +245,16 @@ public static class Dialogs
             DialogTone.Caution => ("\uE7BA", ThemeBrushes.Caution),
             DialogTone.Danger => ("\uE7BA", ThemeBrushes.Critical),
             DialogTone.Error => ("\uEA39", ThemeBrushes.Critical),
-            _ => ("\uE897", ThemeBrushes.Secondary), // a question is in ink: nothing about it is moving or wrong
+            _ => ("\uE897", ThemeBrushes.Secondary),
         };
         var tint = ThemeBrushes.Get(colour, theme);
         var icon = new Border
         {
             Width = IconTile,
             Height = IconTile,
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(IconTile / 2),
             VerticalAlignment = VerticalAlignment.Top,
-            Background = tone == DialogTone.Question ? ThemeBrushes.Get(ThemeBrushes.Subtle, theme) : Pill.Wash(tint),
+            Background = Pill.Wash(tint),
             Child = new FontIcon { Glyph = glyph, FontSize = 18, Foreground = tint },
         };
         var words = new ContentPresenter { Content = content, VerticalAlignment = VerticalAlignment.Center };

@@ -66,6 +66,9 @@ public sealed class BrowsedFileViewModel(BrowsedFile file, bool isNew, bool inDo
 
     public double HoverOpacity => IsPointerOver ? 1 : 0;
 
+    /// <summary>A video's play button is always there, as that is what its picture doesn't say.</summary>
+    public double ViewOpacity => IsPointerOver || MediaSource.KindOf(File.Name) == Ferry.Core.Files.FileKind.Video ? 1 : 0;
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public void SetPointerOver(bool over)
@@ -73,7 +76,7 @@ public sealed class BrowsedFileViewModel(BrowsedFile file, bool isNew, bool inDo
         if (over == IsPointerOver)
             return;
         IsPointerOver = over;
-        foreach (var name in new[] { nameof(IsPointerOver), nameof(HoverOpacity) })
+        foreach (var name in new[] { nameof(IsPointerOver), nameof(HoverOpacity), nameof(ViewOpacity) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 

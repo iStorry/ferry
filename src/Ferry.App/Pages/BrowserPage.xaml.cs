@@ -28,8 +28,7 @@ public sealed partial class BrowserPage : Page, ITabView
     private const string ReadFailed = "Couldn't read the page";
 
     // the banner's cover as shown, twice over for a sharp screen; and behind the banner, so small that scaled up it is soft
-    private const int CoverPixels = 264;
-    private const int BackdropPixels = 48;
+    private const int CoverPixels = 392;
 
     private readonly Throttle _refreshInDownloads;
     private CancellationTokenSource? _reading;
@@ -262,7 +261,7 @@ public sealed partial class BrowserPage : Page, ITabView
         Tab.Set(TabState.Failed);
         MediaViewer.AlbumNotRead(this, title, why);
         _notRead = true;
-        HeroCover.Background = Backdrop.Background = AlbumCovers.Placeholder(slug);
+        HeroCover.Background = AlbumCovers.Placeholder(slug);
         HeroInitial.Text = AlbumCovers.Initial(title);
         HeroPicture.Background = _openCard?.Thumbnail is { } picture ? new ImageBrush { ImageSource = picture, Stretch = Stretch.UniformToFill } : null;
         KindText.Text = address;
@@ -270,7 +269,6 @@ public sealed partial class BrowserPage : Page, ITabView
         ShowFacts();
         HeroActions.Visibility = Visibility.Collapsed;
         Result.Visibility = Visibility.Visible;
-        Heading.Visibility = Visibility.Collapsed;
         ShowProblem(ReadFailed, why);
         var again = new Button { Content = "Read again" };
         again.Click += (_, _) => ReadAgain();
@@ -327,7 +325,6 @@ public sealed partial class BrowserPage : Page, ITabView
         Result.Visibility = Visibility.Visible;
         Tools.Visibility = Visibility.Visible;
         ToolsSlot.Visibility = Visibility.Visible;
-        Heading.Visibility = Visibility.Collapsed;
         SelectionBar.Visibility = Visibility.Visible;
         DownloadAllText.Text = page.Files.Count == 1 ? "Download" : $"Download all {page.Files.Count:N0}";
         DownloadAllButton.IsEnabled = page.Files.Count > 0;
@@ -337,23 +334,21 @@ public sealed partial class BrowserPage : Page, ITabView
     }
 
     /// <summary>
-    /// The cover, on the banner and dimmed behind it; until it is read, or without one, the album's colour shows there.
+    /// The cover; until it is read, or without one, the album's colour shows there.
     /// In server mode the server reads it, as it does every picture.
     /// </summary>
     private async Task ShowCoverAsync(BrowsedPage page, Uri? cover, CancellationToken cancel)
     {
         HeroPicture.Background = null;
-        Backdrop.Background = AlbumCovers.Placeholder(page.Link.Slug);
         if (cover is null)
             return;
         var sharp = new BitmapImage { DecodePixelWidth = CoverPixels };
-        var soft = new BitmapImage { DecodePixelWidth = BackdropPixels };
         var read = false;
         try
         {
             await InSlotAsync(PictureSlots, async () =>
             {
-                read = await SetPictureAsync(cover, sharp, cancel) && await SetPictureAsync(cover, soft, cancel);
+                read = await SetPictureAsync(cover, sharp, cancel);
             }, cancel);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
@@ -363,28 +358,28 @@ public sealed partial class BrowserPage : Page, ITabView
         if (!read || !ReferenceEquals(_page, page))
             return;
         HeroPicture.Background = new ImageBrush { ImageSource = sharp, Stretch = Stretch.UniformToFill };
-        Backdrop.Background = new ImageBrush { ImageSource = soft, Stretch = Stretch.UniformToFill };
     }
 
-    /// <summary>What the open page holds, as pills, with only what is new in the accent.</summary>
+    /// <summary>What the open page holds, in a line, and how much of it is downloaded, as how far its card is filled.</summary>
     private void ShowFacts()
     {
-        PageFacts.Children.Clear();
         if (_page is not { } page)
-            return;
-        PageFacts.Children.Add(Pill.Make(page.Files.Count switch
         {
-            0 => "No files on this page",
-            1 => "1 file",
-            var count => $"{count:N0} files",
-        }, ActualTheme));
-        if (page.TotalSize is { } total)
-            PageFacts.Children.Add(Pill.Make(Units.Size(total), ActualTheme));
-        if (_newSlugs.Count > 0)
-            PageFacts.Children.Add(Pill.Make($"{_newSlugs.Count:N0} new", ActualTheme, ThemeBrushes.Accent));
-        if (ServerMode)
-            PageFacts.Children.Add(Pill.Make("Read by your server", ActualTheme, glyph: Glyphs.Server));
+            PageFacts.Text = "";
+            Had.Share = 0;
+            return;
+        }
+        PageFacts.Text = string.Join(", ", new[]
+        {
+            page.Files.Count switch { 0 => "No files on this page", 1 => "1 file", var count => $"{count:N0} files" },
+            page.TotalSize is { } total ? Units.Size(total) : null,
+            _newSlugs.Count > 0 ? $"{_newSlugs.Count:N0} new" : null,
+            ServerMode ? "read by your server" : null,
+        }.OfType<string>());
+        ShowHad();
     }
+
+    private void ShowHad() => Had.Share = _page is { Files.Count: > 0 } page ? (double)_downloaded.Count / page.Files.Count : 0;
 
     private void OnClosePage(object sender, RoutedEventArgs e) => CloseToHome();
 
@@ -414,7 +409,6 @@ public sealed partial class BrowserPage : Page, ITabView
         Tools.Visibility = Visibility.Collapsed;
         ToolsSlot.Visibility = Visibility.Collapsed;
         NoMatch.Visibility = Visibility.Collapsed;
-        Heading.Visibility = Visibility.Visible;
         SelectionBar.Visibility = Visibility.Collapsed;
     }
 

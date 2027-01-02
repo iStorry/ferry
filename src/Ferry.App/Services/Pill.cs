@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Ferry.App.Services;
 
-/// <summary>A short fact as a pill (docs/mocks/ferry.css, .pill), half its height at the corners.</summary>
+/// <summary>A short fact as a pill, half its height at the corners.</summary>
 public static class Pill
 {
     private const byte WashAlpha = 0x24;

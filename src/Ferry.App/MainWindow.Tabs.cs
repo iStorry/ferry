@@ -67,10 +67,10 @@ public sealed partial class MainWindow
     /// <summary>In a narrow window only the icons of the session, its tabs and New tab are left.</summary>
     private void LayOutTabs()
     {
-        var left = _compact ? 0 : 10;
+        var left = _compact ? 0 : 12;
         SessionLine.Margin = TabList.Margin = new Thickness(left, 0, 0, 0);
         NewTabLine.Margin = new Thickness(left, 0, 0, 6);
-        SessionLine.Padding = NewTabLine.Padding = new Thickness(_compact ? 11 : 10, 0, _compact ? 11 : 10, 0);
+        SessionLine.Padding = NewTabLine.Padding = new Thickness(_compact ? 11 : 12, 0, _compact ? 11 : 12, 0);
         var words = Wide(true);
         (SessionName.Visibility, SessionCount.Visibility, SessionChevron.Visibility, NewTabText.Visibility) = (words, words, words, words);
         UpdateTabs();

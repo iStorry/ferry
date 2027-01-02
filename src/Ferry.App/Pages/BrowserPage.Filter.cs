@@ -17,22 +17,20 @@ namespace Ferry.App.Pages;
 /// <summary>The open page's files: search, filters, sorting, and which are selected to add to Downloads.</summary>
 public sealed partial class BrowserPage
 {
-    private const double WideCover = 132;
-    private const double NarrowCover = 76;
+    private const double WideCover = 196;
+    private const double NarrowCover = 112;
 
     // wide enough for the tools on one line, also with the longest size chosen
-    private const double ToolsOneLineWidth = 1100;
-    private const double FindWidth = 180;
+    private const double ToolsOneLineWidth = 1300;
+    private const double FindWidth = 220;
 
-    // the grid's padding is 6 short of the page's edge: its cells' margins make up the rest
-    private static readonly Thickness WideGridPadding = new(26, 0, 26, 96);
-    private static readonly Thickness NarrowGridPadding = new(10, 0, 10, 96);
-    private static readonly Thickness WideBannerPadding = new(32, 20, 32, 22);
-    private static readonly Thickness NarrowBannerPadding = new(16, 14, 16, 18);
+    // the grid's padding is 5 short of the page's edge: its cells' margins make up the rest
+    private static readonly Thickness WideGridPadding = new(19, 0, 27, 96);
+    private static readonly Thickness NarrowGridPadding = new(7, 0, 11, 96);
 
     // the tools stop 16 short of the right edge (for the scroll bar), so their own padding has the rest of the page's edge
-    private static readonly Thickness WideToolsPadding = new(32, 10, 16, 10);
-    private static readonly Thickness NarrowToolsPadding = new(16, 8, 0, 8);
+    private static readonly Thickness WideToolsPadding = new(24, 8, 16, 8);
+    private static readonly Thickness NarrowToolsPadding = new(12, 8, 0, 8);
 
     private static readonly (string Label, SizeRange Range)[] Sizes =
     [
@@ -267,6 +265,7 @@ public sealed partial class BrowserPage
             : [];
         foreach (var (slug, row) in _fileRows)
             row.SetHad(_inDownloads.Contains(slug), _downloaded.Contains(slug));
+        ShowHad();
         if (HideInDownloadsBox.IsChecked == true)
             Rebuild();
     }
@@ -357,30 +356,23 @@ public sealed partial class BrowserPage
     }
 
     /// <summary>
-    /// A narrow window: the page's edges come in, the album's actions go under its cover and name, across, and the cover
-    /// and name are smaller. The tools take one line where they fit, else two, and in a narrow window three.
+    /// A narrow window: the page's edges come in, and an album's cover and name are smaller. The tools take one line where
+    /// they fit, else two, and in a narrow window three.
     /// </summary>
     private void LayoutForWidth(double width)
     {
-        // the page's edges come in, an album's actions go under its cover and name, and the cover shrinks
         var narrow = width < PageEdges.NarrowWidth;
         var oneLine = width >= ToolsOneLineWidth;
         List.Padding = narrow ? NarrowGridPadding : WideGridPadding;
-        Result.Margin = new Thickness(-List.Padding.Left, 0, -List.Padding.Right, 0);
-        BannerBody.Padding = narrow ? NarrowBannerPadding : WideBannerPadding;
-        Grid.SetRow(HeroActions, narrow ? 1 : 0);
-        Grid.SetColumn(HeroActions, narrow ? 0 : 2);
-        Grid.SetColumnSpan(HeroActions, narrow ? 3 : 1);
         HeroCover.Width = HeroCover.Height = narrow ? NarrowCover : WideCover;
-        PageTitle.FontSize = narrow ? 22 : 32;
-        PageTitle.LineHeight = narrow ? 28 : 40;
+        PageTitle.FontSize = narrow ? 24 : 40;
+        PageTitle.LineHeight = narrow ? 30 : 46;
         Tools.Padding = narrow ? NarrowToolsPadding : WideToolsPadding;
         SearchHost.Width = narrow ? double.NaN : FindWidth;
         SetCell(SearchHost, 0, 0, narrow ? 3 : 1);
         SetCell(KindsHost, narrow ? 1 : 0, narrow ? 0 : 1, narrow ? 3 : 1);
         SetCell(ToolsTail, narrow ? 2 : oneLine ? 0 : 1, oneLine ? 2 : 0, oneLine ? 1 : 3);
         ToolsTail.HorizontalAlignment = oneLine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        AlbumsCaption.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static void SetCell(FrameworkElement element, int row, int column, int columnSpan)
@@ -391,14 +383,15 @@ public sealed partial class BrowserPage
     }
 
     /// <summary>
-    /// As many cells a row as fit, as wide as fills it. A tile is its cell less its margin (6 a side), and is this much
-    /// taller than its picture for its name and details under it, so the picture is 4:3.
+    /// As many cells a row as fit, as wide as fills it. A card is its cell less its margin (5 a side); its picture is 3:2 inside
+    /// its edge (4 a side), and under that is the room for its name and details.
     /// </summary>
     private void SizeFileGrid()
     {
-        const double MinTile = 156;
-        const double Margins = 12;
-        const double TextHeight = 44;
+        const double MinTile = 168;
+        const double Margins = 10;
+        const double Edge = 4;
+        const double TextHeight = 52;
         if (List.ItemsPanelRoot is not ItemsWrapGrid grid)
             return;
         var width = List.ActualWidth - List.Padding.Left - List.Padding.Right;
@@ -406,7 +399,7 @@ public sealed partial class BrowserPage
         if (cell <= 0 || cell == grid.ItemWidth)
             return;
         grid.ItemWidth = cell;
-        grid.ItemHeight = Math.Ceiling((cell - Margins) * 3 / 4) + TextHeight + Margins;
+        grid.ItemHeight = Math.Ceiling((cell - Margins - 2 * Edge) * 2 / 3) + Edge + TextHeight + Margins;
     }
 
     private void OnToolsSizeChanged(object sender, SizeChangedEventArgs e) => ToolsSlot.Height = e.NewSize.Height;
@@ -467,8 +460,11 @@ public sealed partial class BrowserPage
     private void View(BrowsedFileViewModel row)
     {
         var viewable = Viewable();
-        MediaViewer.Show(_app, viewable, viewable.IndexOf(row.File), _pageName ?? _page?.Title, StepAlbumForViewer, this);
+        MediaViewer.Show(_app, viewable, viewable.IndexOf(row.File), _pageName ?? _page?.Title, StepAlbumForViewer, DownloadViewedAsync, this);
     }
+
+    private async Task<bool> DownloadViewedAsync(BrowsedFile file) =>
+        await AddToDownloadsAsync([file.Link.Original.ToString()], OpenAlbumFolder) is { } result && result.Added.Count + result.Duplicates.Count > 0;
 
     private List<BrowsedFile> Viewable() => [.. Files.Where(file => file.IsViewable).Select(file => file.File)];
 

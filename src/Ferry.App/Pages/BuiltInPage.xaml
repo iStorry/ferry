@@ -7,29 +7,20 @@
     SizeChanged="OnSizeChanged">
     <!-- what is part of Ferry, on one page with no switch: what each reads, the few options between them, and what to expect -->
     <ScrollViewer>
-        <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="4">
+        <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="8">
             <pages:PluginHeader x:Name="Header" />
 
             <TextBlock Text="What Ferry reads by itself" Style="{StaticResource SectionHeaderStyle}" />
-            <Border Style="{StaticResource SetCardStyle}"><StackPanel x:Name="Readers" /></Border>
+            <StackPanel x:Name="Readers" Spacing="8" />
 
-            <StackPanel x:Name="OptionsGroup" Spacing="4">
+            <StackPanel x:Name="OptionsGroup" Spacing="8">
                 <TextBlock Text="Options" Style="{StaticResource SectionHeaderStyle}" />
-                <Border Style="{StaticResource SetCardStyle}"><StackPanel x:Name="Rows" /></Border>
+                <StackPanel x:Name="Rows" Spacing="8" />
             </StackPanel>
 
-            <StackPanel x:Name="LimitsGroup" Spacing="4">
+            <StackPanel x:Name="LimitsGroup" Spacing="8">
                 <TextBlock Text="Good to know" Style="{StaticResource SectionHeaderStyle}" />
-                <Border CornerRadius="12" Padding="14,12" BorderThickness="1" Background="{ThemeResource FerrySunkBrush}" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
-                    <Grid ColumnSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xE946;" FontSize="14" VerticalAlignment="Top" Margin="0,3,0,0" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                        <StackPanel x:Name="Limits" Grid.Column="1" Spacing="6" />
-                    </Grid>
-                </Border>
+                <Border Style="{StaticResource CardStyle}" Padding="23,15"><StackPanel x:Name="Limits" Spacing="6" /></Border>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

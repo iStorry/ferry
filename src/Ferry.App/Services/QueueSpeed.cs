@@ -6,7 +6,7 @@ using Windows.Foundation;
 namespace Ferry.App.Services;
 
 /// <summary>
-/// The queue's speed, measured once a second while Ferry runs, for the Downloads page's graph: how fast files
+/// The queue's speed, measured once a second while Ferry runs, for the Downloads page and the Server page's graph: how fast files
 /// download (here, or on the server in server mode) and, in server mode, how fast they come here.
 /// </summary>
 public sealed class QueueSpeed

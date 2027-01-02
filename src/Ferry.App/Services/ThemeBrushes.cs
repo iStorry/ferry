@@ -17,7 +17,6 @@ namespace Ferry.App.Services;
 public static class ThemeBrushes
 {
     public const string Accent = "AccentTextFillColorPrimaryBrush";
-    public const string Success = "SystemFillColorSuccessBrush";
     public const string Caution = "SystemFillColorCautionBrush";
     public const string Critical = "SystemFillColorCriticalBrush";
     public const string Primary = "TextFillColorPrimaryBrush";
@@ -26,20 +25,24 @@ public static class ThemeBrushes
     public const string Subtle = "SubtleFillColorSecondaryBrush";
     public const string Card = "CardBackgroundFillColorDefaultBrush";
     public const string CardStroke = "DividerStrokeColorDefaultBrush";
-    public const string Sunk = "FerrySunkBrush";
+
+    /// <summary>What fills a row: as far as its file has come, one that is paused, and one that needs the user.</summary>
+    public const string Wash = "FerryWashBrush";
+    public const string HoldWash = "FerryHoldWashBrush";
+    public const string BadWash = "FerryBadWashBrush";
 
     private static readonly Dictionary<string, (Color Light, Color Dark)> Colors = new()
     {
-        [Success] = (Color.FromArgb(0xFF, 0x1F, 0x7A, 0x4D), Color.FromArgb(0xFF, 0x72, 0xCF, 0x9B)),
-        [Caution] = (Color.FromArgb(0xFF, 0xA1, 0x5F, 0x05), Color.FromArgb(0xFF, 0xE8, 0xB5, 0x4F)),
-        [Critical] = (Color.FromArgb(0xFF, 0xC9, 0x36, 0x2A), Color.FromArgb(0xFF, 0xFF, 0x8A, 0x80)),
-        [Primary] = (Color.FromArgb(0xFF, 0x12, 0x16, 0x1B), Color.FromArgb(0xFF, 0xF3, 0xF5, 0xF7)),
-        [Secondary] = (Color.FromArgb(0xFF, 0x57, 0x60, 0x6B), Color.FromArgb(0xFF, 0xA9, 0xB2, 0xBD)),
-        [Tertiary] = (Color.FromArgb(0xFF, 0x6B, 0x74, 0x80), Color.FromArgb(0xFF, 0x80, 0x8A, 0x96)),
-        [Subtle] = (Color.FromArgb(0x0B, 0x10, 0x14, 0x1A), Color.FromArgb(0x0E, 0xFF, 0xFF, 0xFF)),
-        [Card] = (Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF), Color.FromArgb(0xFF, 0x1A, 0x1F, 0x25)),
-        [CardStroke] = (Color.FromArgb(0x16, 0x10, 0x14, 0x1A), Color.FromArgb(0x13, 0xFF, 0xFF, 0xFF)),
-        [Sunk] = (Color.FromArgb(0x09, 0x10, 0x14, 0x1A), Color.FromArgb(0x33, 0x00, 0x00, 0x00)),
+        [Caution] = (Color.FromArgb(0xFF, 0x7A, 0x4B, 0x04), Color.FromArgb(0xFF, 0xEB, 0xC0, 0x6A)),
+        [Critical] = (Color.FromArgb(0xFF, 0xA8, 0x28, 0x1C), Color.FromArgb(0xFF, 0xFF, 0xB0, 0xA6)),
+        [Primary] = (Color.FromArgb(0xFF, 0x10, 0x19, 0x1D), Color.FromArgb(0xFF, 0xF0, 0xF5, 0xF6)),
+        [Secondary] = (Color.FromArgb(0xFF, 0x4D, 0x5A, 0x61), Color.FromArgb(0xFF, 0xB9, 0xC6, 0xCB)),
+        [Tertiary] = (Color.FromArgb(0xFF, 0x5F, 0x6E, 0x75), Color.FromArgb(0xFF, 0x8E, 0x9C, 0xA2)),
+        [Subtle] = (Color.FromArgb(0x0E, 0x10, 0x19, 0x1D), Color.FromArgb(0x0E, 0xF0, 0xF5, 0xF6)),
+        [Card] = (Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF), Color.FromArgb(0xFF, 0x1B, 0x22, 0x25)),
+        [CardStroke] = (Color.FromArgb(0x1A, 0x10, 0x19, 0x1D), Color.FromArgb(0x1A, 0xF0, 0xF5, 0xF6)),
+        [HoldWash] = (Color.FromArgb(0xFF, 0xF4, 0xDD, 0xB0), Color.FromArgb(0xFF, 0x57, 0x42, 0x18)),
+        [BadWash] = (Color.FromArgb(0xFF, 0xF9, 0xD5, 0xCE), Color.FromArgb(0xFF, 0x5C, 0x26, 0x20)),
     };
 
     private static readonly Dictionary<(string, bool), SolidColorBrush> Cache = [];
@@ -58,17 +61,32 @@ public static class ThemeBrushes
         var dark = theme == ElementTheme.Dark;
         if (Cache.TryGetValue((key, dark), out var cached))
             return cached;
-        var color = key == Accent
-            ? Services.Accent.Current(dark)
-            : Colors.TryGetValue(key, out var pair) ? (dark ? pair.Dark : pair.Light) : Microsoft.UI.Colors.Gray;
-        return Cache[(key, dark)] = new SolidColorBrush(color);
+        return Cache[(key, dark)] = new SolidColorBrush(ColorOf(key, dark));
+    }
+
+    /// <summary>A colour of the design's, in a theme.</summary>
+    public static Color ColorOf(string key, bool dark) => key switch
+    {
+        Accent => Services.Accent.Current(dark),
+        Wash => Services.Accent.Wash(dark, ColorOf(Card, dark)),
+        _ => Colors.TryGetValue(key, out var pair) ? (dark ? pair.Dark : pair.Light) : Microsoft.UI.Colors.Gray,
+    };
+
+    /// <summary><paramref name="under"/>, this much of the way to <paramref name="over"/>.</summary>
+    public static Color Mix(Color under, Color over, double amount)
+    {
+        byte Part(byte from, byte to) => (byte)(from + (to - from) * amount);
+        return Color.FromArgb(0xFF, Part(under.R, over.R), Part(under.G, over.G), Part(under.B, over.B));
     }
 
     /// <summary>The accent setting changed: what was handed out before is the old colour.</summary>
     public static void AccentChanged()
     {
-        Cache.Remove((Accent, false));
-        Cache.Remove((Accent, true));
+        foreach (var key in new[] { Accent, Wash })
+        {
+            Cache.Remove((key, false));
+            Cache.Remove((key, true));
+        }
     }
 
     /// <summary>

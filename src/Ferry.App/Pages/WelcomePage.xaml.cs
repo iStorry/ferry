@@ -1,5 +1,4 @@
 using Ferry.App.Services;
-using Ferry.App.ViewModels;
 using Ferry.Core.Settings;
 using Ferry.Plugins.Server;
 using Microsoft.UI.Xaml;
@@ -8,17 +7,19 @@ using Windows.Storage.Pickers;
 
 namespace Ferry.App.Pages;
 
-/// <summary>The first run: this PC or a server, where files go, and which plugins to add (docs/mocks/welcome.html).</summary>
+/// <summary>The first run: this PC or a server, where files go, and which plugins to add.</summary>
 public sealed partial class WelcomePage : Page
 {
-    private static readonly string[] LocalSteps = ["Where to download", "Folder and plugins", "Ready"];
-    private static readonly string[] ServerSteps = ["Where to download", "Folder and plugins", "Your server", "Confirm it is yours", "Set it up", "Ready"];
-
-    // narrower than this, there is no room for the panel beside the page
+    // narrower than this, there is no room for the card beside the page
     private const double BrandWidth = 860;
 
-    // narrower than this, the two choices go one over the other
-    private const double ChoicesWidth = 640;
+    // how many steps there are before the server's own
+    private const int StepsHere = 2;
+
+    // as wide as this, its headline is at its largest
+    private const double WideWidth = 1160;
+
+    private const double HighestWater = 0.9;
 
     private readonly AppServices _app = App.Services;
     private ServerSetupPage? _setup;
@@ -27,33 +28,34 @@ public sealed partial class WelcomePage : Page
     public WelcomePage()
     {
         InitializeComponent();
-        Choices.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Choices.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Show(ChoosePanel);
-        ActualThemeChanged += (_, _) => ShowPluginTiles();
         SizeChanged += (_, e) =>
         {
-            Brand.Visibility = e.NewSize.Width < BrandWidth ? Visibility.Collapsed : Visibility.Visible;
-            _setup?.ShowOwnSteps(e.NewSize.Width < BrandWidth);
-            var room = e.NewSize.Width - (Brand.Visibility == Visibility.Visible ? Brand.Width : 0);
-            var narrow = room < ChoicesWidth;
-            Grid.SetColumn(ServerChoice, narrow ? 0 : 1);
-            Grid.SetRow(ServerChoice, narrow ? 1 : 0);
-            Choices.ColumnDefinitions[1].Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            var alone = e.NewSize.Width < BrandWidth;
+            Brand.Visibility = alone ? Visibility.Collapsed : Visibility.Visible;
+            BrandColumn.Width = new GridLength(alone ? 0 : 1, GridUnitType.Star);
+            Halves.ColumnSpacing = alone ? 0 : 40;
+            Halves.Padding = new Thickness(alone ? 0 : 24, 12, 0, 24);
+            Choose.Padding = alone ? PageEdges.For(e.NewSize.Width) : new Thickness(0, 12, 40, 12);
+            SetupFrame.Margin = new Thickness(alone ? PageEdges.For(e.NewSize.Width).Left : 0, 0, 0, 0);
+            (Headline.FontSize, Headline.LineHeight) = e.NewSize.Width < WideWidth ? (52, 54) : (72, 72);
         };
     }
-
-    /// <summary>A step's name beside the panel: the one you are at reads stronger.</summary>
-    public static Windows.UI.Text.FontWeight StepWeight(bool current) =>
-        current ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
 
     private void Show(FrameworkElement panel)
     {
         ChoosePanel.Visibility = panel == ChoosePanel ? Visibility.Visible : Visibility.Collapsed;
         PlanPanel.Visibility = panel == PlanPanel ? Visibility.Visible : Visibility.Collapsed;
-        var at = panel == PlanPanel ? 1 : 0;
-        BrandSteps.ItemsSource = (_toServer && at == 1 ? ServerSteps : LocalSteps)
-            .Select((name, i) => new SetupStep(i + 1, name, Done: i < at, Current: i == at)).ToList();
+        Rise(panel == PlanPanel ? 0.5 : 0.25);
+    }
+
+    /// <summary>The water beside the page, as high as the steps have come.</summary>
+    private void Rise(double share)
+    {
+        // never quite to the top, where the words are
+        var level = share * HighestWater;
+        Water.Height = new GridLength(level, GridUnitType.Star);
+        Above.Height = new GridLength(1 - level, GridUnitType.Star);
     }
 
     private void OnChooseNext(object sender, RoutedEventArgs e) => ShowPlan(toServer: ServerChoice.IsChecked == true);
@@ -73,16 +75,11 @@ public sealed partial class WelcomePage : Page
         ServerWhat.Text = toServer
             ? "Added when your server is set up. Needed for downloading on it."
             : "Download on your own Linux server, even while this PC is off.";
-        ShowPluginTiles();
         Show(PlanPanel);
     }
 
-    private void OnPluginChosen(object sender, RoutedEventArgs e) => ShowPluginTiles();
-
-    private void ShowPluginTiles()
-    {
-        PluginTile.Show(ServerTile, ServerIcon, ServerAdd.IsOn, ActualTheme);
-    }
+    /// <summary>What is added is filled.</summary>
+    private void OnPluginChosen(object sender, RoutedEventArgs e) => ServerAdded.Share = ServerAdd.IsOn ? 1 : 0;
 
     private void OnBackToChoose(object sender, RoutedEventArgs e)
     {
@@ -121,8 +118,7 @@ public sealed partial class WelcomePage : Page
         {
             SetupFrame.Navigate(typeof(ServerSetupPage));
             _setup = (ServerSetupPage)SetupFrame.Content;
-            _setup.ShowOwnSteps(ActualWidth < BrandWidth);
-            _setup.Attach(new FirstRunSetup(OnSetupBack, OnSetupDone, () => App.Window?.FinishWelcome(), ShowSetupSteps, new Thickness(48, 40, 48, 32)));
+            _setup.Attach(new FirstRunSetup(StepsHere, OnSetupBack, OnSetupDone, () => App.Window?.FinishWelcome(), Rise));
         }
         else
         {
@@ -150,10 +146,6 @@ public sealed partial class WelcomePage : Page
             CrashLog.Write("saving that the welcome is done", e); // shown again next time; nothing else is lost
         }
     }
-
-    private void ShowSetupSteps(IReadOnlyList<SetupStep> steps) =>
-        BrandSteps.ItemsSource = ServerSteps.Take(2).Select((name, i) => new SetupStep(i + 1, name, Done: true, Current: false))
-            .Concat(steps.Select(step => step with { Number = step.Number + 2 })).ToList();
 
     private async void OnChangeFolder(object sender, RoutedEventArgs e)
     {

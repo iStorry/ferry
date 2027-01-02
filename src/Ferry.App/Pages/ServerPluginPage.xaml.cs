@@ -3,7 +3,6 @@ using Ferry.Core;
 using Ferry.Core.Settings;
 using Ferry.Core.Text;
 using Ferry.Plugins.Server;
-using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -37,7 +36,7 @@ public sealed partial class ServerPluginPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        Header.OpenedIn(this, beside: e.Parameter is true);
+        Header.OpenedIn(this);
     }
 
     private FerrySettings Settings => _app.Settings;
@@ -46,7 +45,7 @@ public sealed partial class ServerPluginPage : Page
     {
         _rows.Building = true;
         Header.Toggle.IsOn = Settings.ServerSupportIsOn;
-        Header.ShowTile(Header.Toggle.IsOn);
+        Header.ShowOn(Header.Toggle.IsOn);
         Header.Toggle.IsEnabled = Settings[ServerKeys.Enabled].Source != SettingSource.Environment;
         var set = ServerProfile.From(Settings).IsSet;
         ShowFacts(set);
@@ -56,7 +55,6 @@ public sealed partial class ServerPluginPage : Page
         AdvancedRows.Children.Clear();
         foreach (var key in ServerKeys.Advanced)
             AdvancedRows.Children.Add(_rows.AdvancedRow(key));
-        SettingRows.MarkLines(AdvancedRows);
         _rows.Building = false;
     }
 
@@ -66,8 +64,8 @@ public sealed partial class ServerPluginPage : Page
         Header.Facts.Children.Clear();
         Header.What = PluginCatalog.Find(PluginCatalog.ServerSupport)?.What ?? "";
         if (!Settings.ServerSupportIsOn)
-            Header.Facts.Children.Add(Pill.Make("Off", ActualTheme));
-        else if (!set)
+            return;
+        if (!set)
             Header.Facts.Children.Add(Pill.Make("Not set up", ActualTheme));
         else if (_app.Queue.Status is ModeStatus.Connected or ModeStatus.Offline)
             Header.Facts.Children.Add(Pill.For(_app.Queue.Status, ActualTheme));
@@ -78,14 +76,15 @@ public sealed partial class ServerPluginPage : Page
     {
         var server = Settings.Mode == DownloadMode.Server;
         var locked = Settings[ServerKeys.Mode].Source == SettingSource.Environment;
-        ModeChoiceHost.Child = SettingRows.ModeChoice(server, locked, OnModeChosen);
         var folder = Folders.Shorten(Settings.DownloadFolder);
-        (ModeTitle.Text, ModeDetail.Text) = server
+        var (title, detail) = server
             ? ($"On {ServerProfile.From(Settings).Display}, then here",
                $"Your server downloads, even while this PC is off; finished files come to {folder} over SSH, checked with SHA-256.")
             : ("On this PC", $"Files download straight into {folder}.");
         if (locked)
-            ModeDetail.Text += $" Set by {ServerKeys.Mode.Name} in the environment, so it can't be changed here.";
+            detail += $" Set by {ServerKeys.Mode.Name} in the environment, so it can't be changed here.";
+        WhereRow.Children.Clear();
+        WhereRow.Children.Add(SettingRows.Card(title, detail, SettingRows.ModeChoice(server, locked, OnModeChosen)));
     }
 
     private void OnModeChosen(bool server)
@@ -113,7 +112,6 @@ public sealed partial class ServerPluginPage : Page
         }
         _statusCard = StatusCard(profile);
         ServerSection.Children[at] = _statusCard;
-        SettingRows.MarkLines(ServerSection);
         ShowFacts(set: true);
     }
 
@@ -124,11 +122,10 @@ public sealed partial class ServerPluginPage : Page
         var profile = ServerProfile.From(Settings);
         if (!profile.IsSet)
         {
-            var setup = new Button { Content = "Set up a server…", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            var setup = new Button { Content = "Set up a server…", Style = (Style)Application.Current.Resources["InkPillStyle"] };
             setup.Click += (_, _) => App.Window?.ShowServerSetup();
             ServerSection.Children.Add(SettingRows.Card("No server set up",
                 "Needs a Linux server you can log in to with SSH. Ferry puts a small agent on it.", setup));
-            SettingRows.MarkLines(ServerSection);
             return;
         }
 
@@ -142,7 +139,7 @@ public sealed partial class ServerPluginPage : Page
         ServerSection.Children.Add(SettingRows.Card("Files on the server", "Removed once they're here and the SHA-256 matches", keep));
         ServerSection.Children.Add(SettingRows.Card("Speed limit for bringing files here", "Such as 10M, or 0 for none. The server's own downloads follow the limit in Settings.", _rows.Control(ServerKeys.TransferLimit)));
 
-        var forget = new Button { Content = "Forget…", Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, ActualTheme) };
+        var forget = new Button { Content = "Forget…", Style = (Style)Application.Current.Resources["PillButtonStyle"], Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, ActualTheme) };
         forget.Click += async (_, _) =>
         {
             forget.IsEnabled = false; // removing the agent connects first: one click is enough
@@ -157,7 +154,6 @@ public sealed partial class ServerPluginPage : Page
         };
         ServerSection.Children.Add(SettingRows.Card("Forget this server",
             "Removes the login from this PC and goes back to downloading here; optionally removes the agent from the server too.", forget));
-        SettingRows.MarkLines(ServerSection);
     }
 
     /// <summary>The server, its state, and the buttons to test it or set it up again.</summary>
@@ -165,7 +161,7 @@ public sealed partial class ServerPluginPage : Page
     {
         var status = _app.Queue.Status;
         var title = new StackPanel { Spacing = 4 };
-        title.Children.Add(new TextBlock { Text = profile.Display, FontWeight = FontWeights.SemiBold });
+        title.Children.Add(new TextBlock { Text = profile.Display, Style = (Style)Application.Current.Resources["CardTitleStyle"] });
         var state = Pill.For(status, ActualTheme);
         state.HorizontalAlignment = HorizontalAlignment.Left;
         title.Children.Add(state);
@@ -187,7 +183,7 @@ public sealed partial class ServerPluginPage : Page
                 : _app.Queue.Status is ModeStatus.Connecting or ModeStatus.Reconnecting ? "reconnecting" : "didn't answer";
             OnStatusChanged(); // the card again, with the answer
         };
-        var again = new Button { Content = "Set up again…" };
+        var again = new Button { Content = "Set up again…", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
         again.Click += (_, _) => App.Window?.ShowServerSetup();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         buttons.Children.Add(test);
@@ -202,17 +198,17 @@ public sealed partial class ServerPluginPage : Page
     private Border SshCard()
     {
         var title = new StackPanel();
-        title.Children.Add(new TextBlock { Text = "OpenSSH client", TextWrapping = TextWrapping.Wrap });
+        title.Children.Add(new TextBlock { Text = "OpenSSH client", Style = (Style)Application.Current.Resources["CardTitleStyle"] });
         var state = new TextBlock
         {
             Text = "Checking…",
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true,
             Foreground = ThemeBrushes.Get(ThemeBrushes.Tertiary, ActualTheme),
-            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Style = (Style)Application.Current.Resources["CaptionMutedStyle"],
         };
         title.Children.Add(state);
-        var check = new Button { Content = "Check again" };
+        var check = new Button { Content = "Check again", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(check, "Check the OpenSSH client again");
         async Task ShowAsync(bool again)
         {
@@ -225,7 +221,7 @@ public sealed partial class ServerPluginPage : Page
         check.Click += async (_, _) => await ShowAsync(again: true);
         _ = ShowAsync(again: false);
         var key = Settings.Text(ServerKeys.ServerKey) is { Length: > 0 } file ? $"Logs in with {file}" : "Logs in with the key set up before";
-        return SettingRows.Card(title, $"{key}. To use another client, set {ServerKeys.SshPath.Name} under Advanced.", check);
+        return SettingRows.Card(title, $"{key}. To use another client, set {ServerKeys.SshPath.Name} under SSH and the agent.", check);
     }
 
     /// <summary>Whether there is a client, asked once per page: again only when asked to, or for another path. It starts ssh to find out.</summary>
@@ -279,7 +275,7 @@ public sealed partial class ServerPluginPage : Page
         if (_rows.Building)
             return;
         var on = Header.Toggle.IsOn;
-        if (await ServerSwitch.ToggleAsync(XamlRoot, _app, on) && !on && !Header.Beside)
+        if (await ServerSwitch.ToggleAsync(XamlRoot, _app, on) && !on)
             Header.GoBack(); // nothing here applies while it is off; the list says how to turn it on
         else
             Build(); // the switch as the plugin is, also when the dialog was cancelled

@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:services="using:Ferry.App.Services"
     SizeChanged="OnSizeChanged">
-    <!-- docs/mocks/server.html: the crossing, the server right now, the last minute, and its agent's log as a console -->
+    <!-- the crossing, the server right now, the last minute, and its agent's log as a console -->
     <Page.Resources>
         <Style x:Key="LegFigureStyle" TargetType="TextBlock" BasedOn="{StaticResource FigureStyle}">
             <Setter Property="FontSize" Value="20" />
@@ -14,21 +14,11 @@
             <Setter Property="TextWrapping" Value="NoWrap" />
         </Style>
         <Style x:Key="GaugeFigureStyle" TargetType="TextBlock" BasedOn="{StaticResource FigureStyle}">
-            <Setter Property="FontSize" Value="24" />
-            <Setter Property="LineHeight" Value="30" />
+            <Setter Property="FontSize" Value="28" />
+            <Setter Property="LineHeight" Value="34" />
             <Setter Property="CharacterSpacing" Value="-15" />
             <Setter Property="TextWrapping" Value="NoWrap" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        </Style>
-        <!-- what a figure's thin bar fills -->
-        <Style x:Key="GaugeTrackStyle" TargetType="Grid">
-            <Setter Property="Height" Value="3" />
-            <Setter Property="CornerRadius" Value="1.5" />
-            <Setter Property="Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
-        </Style>
-        <Style x:Key="PanelTitleStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style x:Key="FactNameStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13" />
@@ -53,44 +43,12 @@
     </Page.Resources>
 
     <ScrollViewer>
-        <StackPanel x:Name="Body" Padding="{StaticResource PagePadding}" Spacing="4">
+        <StackPanel x:Name="Body" Padding="{StaticResource PagePadding}" Spacing="8">
 
-            <!-- the crossing: from the sites, to the server, to this PC -->
-            <Border Style="{StaticResource SetCardStyle}" Padding="20,18,20,20">
-                <StackPanel Spacing="20">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="6">
-                            <TextBlock x:Name="ServerName" Style="{StaticResource SubheadingStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                            <services:WrapRow x:Name="Pills" Spacing="6" />
-                            <TextBlock x:Name="Problem" Style="{StaticResource CaptionMutedStyle}" Visibility="Collapsed" IsTextSelectionEnabled="True" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
-                            <Button x:Name="CheckButton" Style="{StaticResource SubtleButtonStyle}" Click="OnCheck" ToolTipService.ToolTip="Ask the server now">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE72C;" FontSize="13" />
-                                    <TextBlock Text="Check" FontSize="12" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="TryNowButton" Style="{StaticResource AccentButtonStyle}" Click="OnCheck" Visibility="Collapsed">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE72C;" FontSize="13" />
-                                    <TextBlock Text="Try now" />
-                                </StackPanel>
-                            </Button>
-                            <Button Style="{StaticResource SubtleButtonStyle}" Click="OnOptions" ToolTipService.ToolTip="Server Support's options">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE713;" FontSize="13" />
-                                    <TextBlock Text="Options" FontSize="12" />
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-
-                    <Grid ColumnSpacing="12">
+            <!-- the crossing: from the sites, to the server, to this PC. In the wash while the server answers (ShowStatus) -->
+            <Border x:Name="Crossing" Style="{StaticResource CardStyle}" CornerRadius="32" Padding="31,23">
+                <StackPanel VerticalAlignment="Center" Spacing="12">
+                    <Grid ColumnSpacing="20" MinHeight="96">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" MinWidth="40" />
@@ -99,82 +57,70 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel x:Name="SitesStop" Width="96" Spacing="6">
-                            <Border Width="44" Height="44" CornerRadius="13" HorizontalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                <FontIcon Glyph="&#xE774;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </Border>
-                            <TextBlock Text="The sites" FontSize="13" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="The sites" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="SitesNote" Style="{StaticResource CaptionMutedStyle}" />
                         </StackPanel>
 
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center">
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
                                 <TextBlock x:Name="SitesSpeed" Style="{StaticResource LegFigureStyle}" />
-                                <TextBlock x:Name="SitesUnit" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap" VerticalAlignment="Bottom" Margin="0,0,0,3" />
+                                <TextBlock x:Name="SitesUnit" Style="{StaticResource LegFigureStyle}" />
                             </StackPanel>
-                            <Grid Height="8" SizeChanged="OnLegSizeChanged">
-                                <Line x:Name="SitesLine" Y1="4" Y2="4" StrokeThickness="2" />
+                            <Grid Height="12" SizeChanged="OnLegSizeChanged">
+                                <Line x:Name="SitesLine" Y1="6" Y2="6" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                             </Grid>
-                            <TextBlock x:Name="SitesNote" Style="{StaticResource CaptionFaintStyle}" HorizontalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
 
-                        <StackPanel x:Name="ServerStop" Grid.Column="2" Width="96" Spacing="6">
-                            <Border x:Name="ServerTile" Width="44" Height="44" CornerRadius="13" HorizontalAlignment="Center">
-                                <FontIcon x:Name="ServerIcon" Glyph="&#xE839;" FontSize="20" />
-                            </Border>
-                            <TextBlock Text="Your server" FontSize="13" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
-                            <TextBlock x:Name="ServerFree" Style="{StaticResource CaptionMutedStyle}" TextAlignment="Center" />
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="ServerName" Style="{StaticResource HeadingStyle}" FontSize="36" LineHeight="44" MaxWidth="360" TextAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                            <TextBlock x:Name="ServerSays" Style="{StaticResource CaptionMutedStyle}" TextAlignment="Center" />
                         </StackPanel>
 
-                        <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center">
+                        <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
                                 <TextBlock x:Name="HereSpeed" Style="{StaticResource LegFigureStyle}" />
-                                <TextBlock x:Name="HereUnit" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap" VerticalAlignment="Bottom" Margin="0,0,0,3" />
+                                <TextBlock x:Name="HereUnit" Style="{StaticResource LegFigureStyle}" />
                             </StackPanel>
-                            <Grid Height="8" SizeChanged="OnLegSizeChanged">
-                                <Line x:Name="HereLine" Y1="4" Y2="4" StrokeThickness="2" />
+                            <Grid Height="12" SizeChanged="OnLegSizeChanged">
+                                <Line x:Name="HereLine" Y1="6" Y2="6" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                             </Grid>
-                            <TextBlock x:Name="HereNote" Style="{StaticResource CaptionFaintStyle}" HorizontalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
 
-                        <StackPanel x:Name="PcStop" Grid.Column="4" Width="96" Spacing="6">
-                            <Border Width="44" Height="44" CornerRadius="13" HorizontalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                <FontIcon Glyph="&#xE7F8;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </Border>
-                            <TextBlock Text="This PC" FontSize="13" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
-                            <TextBlock x:Name="PcFree" Style="{StaticResource CaptionMutedStyle}" TextAlignment="Center" />
+                        <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                            <TextBlock Text="This PC" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock x:Name="HereNote" Style="{StaticResource CaptionMutedStyle}" />
                         </StackPanel>
                     </Grid>
+                    <TextBlock x:Name="Problem" Style="{StaticResource CaptionMutedStyle}" Visibility="Collapsed" IsTextSelectionEnabled="True" />
+                    <Button x:Name="TryNowButton" Style="{StaticResource InkPillStyle}" Click="OnCheck" Visibility="Collapsed" Content="Try now" />
                 </StackPanel>
             </Border>
 
             <!-- greyed while these are the last figures, not the server's word now -->
-            <StackPanel x:Name="Figures" Spacing="4">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="Right now" Style="{StaticResource SectionHeaderStyle}" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="10,20,0,4" VerticalAlignment="Center">
-                        <TextBlock x:Name="Updated" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" TextWrapping="NoWrap" />
-                        <ProgressRing x:Name="Busy" Width="12" Height="12" MinWidth="0" MinHeight="0" IsActive="False" />
-                    </StackPanel>
-                </Grid>
-                <Grid x:Name="Gauges" ColumnSpacing="8" RowSpacing="8" />
+            <Grid Margin="0,8,0,0" ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Right now" Style="{StaticResource SectionHeaderStyle}" Margin="24,0,8,0" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock x:Name="Updated" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                    <ProgressRing x:Name="Busy" Width="12" Height="12" MinWidth="0" MinHeight="0" IsActive="False" />
+                </StackPanel>
+                <Button x:Name="CheckButton" Grid.Column="2" Style="{StaticResource PillButtonStyle}" Click="OnCheck" ToolTipService.ToolTip="Ask the server now" Content="Check" />
+                <Button Grid.Column="3" Style="{StaticResource PillButtonStyle}" Click="OnOptions" ToolTipService.ToolTip="Where downloads run, the login, and what is kept on the server" Content="Options" />
+            </Grid>
+            <StackPanel x:Name="Figures" Spacing="8">
+                <services:TileGrid x:Name="Gauges" LeastWidth="180" />
 
-                <Grid x:Name="Split" ColumnSpacing="8" RowSpacing="8" Margin="0,20,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.5*" />
-                        <ColumnDefinition x:Name="SplitSecond" Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <Border Style="{StaticResource SetCardStyle}" Padding="16,14">
+                <services:TileGrid LeastWidth="300">
+                    <Border Style="{StaticResource CardStyle}" Padding="23,15,23,19">
                         <StackPanel>
-                            <TextBlock Text="The last minute" Style="{StaticResource PanelTitleStyle}" />
+                            <TextBlock Text="The last minute" Style="{StaticResource CardTitleStyle}" />
                             <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,4,0,10">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Rectangle x:Name="GraphKey" Width="12" Height="2" RadiusX="1" RadiusY="1" VerticalAlignment="Center" />
@@ -195,9 +141,9 @@
                         </StackPanel>
                     </Border>
 
-                    <Border x:Name="AgentCard" Grid.Column="1" Style="{StaticResource SetCardStyle}" Padding="16,14">
+                    <Border Style="{StaticResource CardStyle}" Padding="23,15,23,19">
                         <StackPanel Spacing="10">
-                            <TextBlock Text="The agent" Style="{StaticResource PanelTitleStyle}" />
+                            <TextBlock Text="The agent" Style="{StaticResource CardTitleStyle}" />
                             <Grid ColumnSpacing="16" RowSpacing="8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -223,62 +169,50 @@
                             </Grid>
                         </StackPanel>
                     </Border>
-                </Grid>
+                </services:TileGrid>
             </StackPanel>
 
-            <Grid>
+            <!-- the agent's log, and what of it shows -->
+            <Grid Margin="0,8,0,0" ColumnSpacing="2">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="Log" Style="{StaticResource SectionHeaderStyle}" />
-                <TextBlock Grid.Column="1" Text="The agent's log on the server" Style="{StaticResource CaptionFaintStyle}" Margin="10,20,0,4" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                <TextBlock Text="Log" Style="{StaticResource SectionHeaderStyle}" Margin="24,0,0,0" VerticalAlignment="Center"
+                           ToolTipService.ToolTip="The agent's log on the server: connections, files added, finished, brought over, and failures" />
+                <RadioButton Grid.Column="1" Content="All" GroupName="LogFilter" Style="{StaticResource SegmentItemStyle}" IsChecked="True" />
+                <RadioButton x:Name="LogProblems" Grid.Column="2" Content="Problems" GroupName="LogFilter" Style="{StaticResource SegmentItemStyle}"
+                             Checked="OnLogFilter" Unchecked="OnLogFilter" />
+                <ToggleButton x:Name="Follow" Grid.Column="3" Content="Live" IsChecked="True" ToolTipService.ToolTip="Read the log again every few seconds"
+                              AutomationProperties.Name="Update the log live" Click="OnFollowToggled" />
+                <Button Grid.Column="4" Style="{StaticResource RoundButtonStyle}" VerticalAlignment="Center" Click="OnRefresh" ToolTipService.ToolTip="Refresh now"
+                        AutomationProperties.Name="Refresh the log now">
+                    <FontIcon Glyph="&#xE72C;" FontSize="15" />
+                </Button>
+                <Button Grid.Column="5" Style="{StaticResource RoundButtonStyle}" VerticalAlignment="Center" Click="OnCopy" ToolTipService.ToolTip="Copy the log"
+                        AutomationProperties.Name="Copy the log">
+                    <FontIcon Glyph="&#xE8C8;" FontSize="15" />
+                </Button>
             </Grid>
             <!-- ~/.ferry/agent.log as a console: dark in either theme, as a terminal is -->
-            <Border CornerRadius="12" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="#FF0B0D10">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Border BorderThickness="0,0,0,1" BorderBrush="#12FFFFFF" RequestedTheme="Dark">
-                        <Grid Padding="14,4,8,4" ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE756;" FontSize="14" Foreground="#FF9AA3AE" />
-                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="#FF9AA3AE" FontSize="12" Text="agent.log" TextTrimming="CharacterEllipsis"
-                                       ToolTipService.ToolTip="Connections, files added, finished, brought over, and failures" />
-                            <Border Grid.Column="2" Style="{StaticResource SegmentsStyle}" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" Spacing="2">
-                                    <RadioButton Content="All" GroupName="LogFilter" Style="{StaticResource SegmentItemStyle}" Height="24" IsChecked="True" />
-                                    <RadioButton x:Name="LogProblems" Content="Problems" GroupName="LogFilter" Style="{StaticResource SegmentItemStyle}" Height="24"
-                                                 Checked="OnLogFilter" Unchecked="OnLogFilter" />
-                                </StackPanel>
-                            </Border>
-                            <ToggleSwitch x:Name="Follow" Grid.Column="3" OnContent="Live" OffContent="Paused" IsOn="True" MinWidth="0"
-                                          VerticalAlignment="Center" AutomationProperties.Name="Update the log live" Toggled="OnFollowToggled" />
-                            <Button Grid.Column="4" Style="{StaticResource IconButtonStyle}" Click="OnRefresh" ToolTipService.ToolTip="Refresh now"
-                                    AutomationProperties.Name="Refresh the log now">
-                                <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                            </Button>
-                            <Button Grid.Column="5" Style="{StaticResource IconButtonStyle}" Click="OnCopy" ToolTipService.ToolTip="Copy the log"
-                                    AutomationProperties.Name="Copy the log">
-                                <FontIcon Glyph="&#xE8C8;" FontSize="14" />
-                            </Button>
-                        </Grid>
-                    </Border>
-                    <TextBox x:Name="LogBox" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" Height="196"
-                             FontFamily="Cascadia Mono, Consolas" FontSize="12" BorderThickness="0" Background="Transparent"
-                             Foreground="#FFCFD5DC" RequestedTheme="Dark" Padding="14,10"
-                             ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                             PlaceholderText="Nothing logged yet" AutomationProperties.Name="Agent log" />
-                </Grid>
+            <Border CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" Background="#FF10191D">
+                <TextBox x:Name="LogBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" Height="240" CornerRadius="20"
+                         FontFamily="Cascadia Mono, Consolas" FontSize="13" BorderThickness="0" Background="Transparent"
+                         Foreground="#FFCFD5DC" RequestedTheme="Dark" Padding="23,15"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         PlaceholderText="Nothing logged yet" AutomationProperties.Name="Agent log">
+                    <!-- the same dark with the pointer or the focus on it -->
+                    <TextBox.Resources>
+                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#FFCFD5DC" />
+                        <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FFCFD5DC" />
+                    </TextBox.Resources>
+                </TextBox>
             </Border>
         </StackPanel>
     </ScrollViewer>

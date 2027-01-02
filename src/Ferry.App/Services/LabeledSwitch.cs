@@ -56,5 +56,8 @@ public sealed partial class LabeledSwitch : UserControl
         set => Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_switch, value);
     }
 
+    /// <summary>The switch itself is this one's, which is what has the focus.</summary>
+    public bool Holds(ToggleSwitch it) => it == _switch;
+
     private void ShowLabel() => _label.Text = Caption ?? (_switch.IsOn ? "On" : "Off");
 }

@@ -9,10 +9,10 @@ using Microsoft.UI.Xaml.Input;
 namespace Ferry.App.Pages;
 
 /// <summary>
-/// The main page (docs/mocks/downloads.html): how it is going, then the queue in sections (Needs you, Now,
-/// Up next, Paused, Done) with a tab for each, and a panel for a file up close. Links come from the window's command box, a
-/// paste or a drop. The page is kept between visits. This part is its life; the others are how links are added
-/// (Adding), the rows (List), the top of the page (Hero), what is selected (Panel) and what can be done with a file (Actions).
+/// The main page: how it is going, then the queue in sections (Needs you, Now, Up next, Paused, Done), and a page for a file up
+/// close in place of the list. Links come from the window's command box, a paste or a drop. The page is kept between visits. This
+/// part is its life; the others are how links are added (Adding), the rows (List), the top of the page (Hero), a file up close and
+/// what is selected (File) and what can be done with a file (Actions).
 /// </summary>
 public sealed partial class DownloadsPage : Page
 {
@@ -41,11 +41,17 @@ public sealed partial class DownloadsPage : Page
                     row.Hovered = false; // scrolled or moved away under the pointer: no leaving it to say so
                 return;
             }
+            // outside the container, so the line around what has the focus is on the row's own edge
+            args.ItemContainer.Margin = args.Item switch
+            {
+                ItemViewModel file => file.Margin,
+                AlbumGroupViewModel => AlbumGroupViewModel.Margin,
+                _ => DoneStripViewModel.Margin,
+            };
             if (args.Item?.ToString() is { } words)
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer, words);
         };
         ThemeBrushes.ContrastChanged += OnContrastChanged;
-        BuildTabs();
         _newsTimer = DispatcherQueue.CreateTimer();
         _newsTimer.Interval = Throttle.Every;
         _newsTimer.IsRepeating = false;
@@ -70,6 +76,8 @@ public sealed partial class DownloadsPage : Page
         _app.Queue.StatusChanged += UpdateStatus;
         _app.SettingsChanged += UpdateStatus;
         _app.Speed.Sampled += OnSpeedSampled;
+        if (App.Window is { } window)
+            window.SaysGoingChanged += ShowGoing;
         _app.Queue.WhenDoneChanged += ShowWhenDone;
         ShowWhenDone();
         SayRowsAgain();
@@ -98,6 +106,8 @@ public sealed partial class DownloadsPage : Page
         _app.Queue.StatusChanged -= UpdateStatus;
         _app.SettingsChanged -= UpdateStatus;
         _app.Speed.Sampled -= OnSpeedSampled;
+        if (App.Window is { } window)
+            window.SaysGoingChanged -= ShowGoing;
         _app.Queue.WhenDoneChanged -= ShowWhenDone;
         _newsTimer.Stop();
         _news.Clear(); // caught up with on coming back
@@ -109,6 +119,7 @@ public sealed partial class DownloadsPage : Page
     public void Reveal(Guid id)
     {
         _reveal = null;
+        CloseFile();
         ShowNews();
         if (!_onScreen || !_byId.TryGetValue(id, out var row))
         {
@@ -119,7 +130,6 @@ public sealed partial class DownloadsPage : Page
         FilterBox.Text = "";
         foreach (var group in _groups)
             group.Filter = "";
-        ChooseTab(null);
         var section = GroupOf(row);
         if (section.Strip is { ShowingFiles: false })
             section.ToggleFiles();

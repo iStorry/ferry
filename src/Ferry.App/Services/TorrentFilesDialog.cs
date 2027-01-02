@@ -25,7 +25,12 @@ public static class TorrentFilesDialog
         waiting.Children.Add(status);
         var content = new StackPanel { Spacing = 12, MinWidth = 380 };
         content.Children.Add(waiting);
-        content.Children.Add(new ScrollViewer { Content = list, MaxHeight = ListHeight });
+        content.Children.Add(new Border
+        {
+            Style = (Style)Application.Current.Resources["CardStyle"],
+            Padding = new Thickness(19, 7, 7, 7),
+            Child = new ScrollViewer { Content = list, MaxHeight = ListHeight },
+        });
 
         using var reading = new CancellationTokenSource();
         using var http = new HttpFetcher(settings.ConnectTimeout);
@@ -48,7 +53,7 @@ public static class TorrentFilesDialog
         {
             foreach (var file in await reading)
             {
-                var box = new CheckBox { IsChecked = true, Content = $"{file.Path} · {Units.Size(file.Size)}" };
+                var box = new CheckBox { IsChecked = true, Content = $"{file.Path}, {Units.Size(file.Size)}" };
                 list.Children.Add(box);
                 boxes.Add((box, file.Index));
             }

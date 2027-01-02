@@ -9,11 +9,8 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace Ferry.App.Pages;
 
-/// <summary>What opens a plugin's page: which, and whether it sits beside the list on the Plugins page rather than instead of it.</summary>
-public sealed record PluginPageArgs(SitePlugin Plugin, bool Beside);
-
 /// <summary>
-/// A plugin's page (docs/mocks/plugins.html): its switch, what it reads, its secrets, which are only ever written or removed here,
+/// A plugin's page, opened with the plugin: its switch, what it reads, its secrets, which are only ever written or removed here,
 /// its settings from its part of the table, and what it can't do yet.
 /// </summary>
 public sealed partial class PluginOptionsPage : Page
@@ -34,11 +31,8 @@ public sealed partial class PluginOptionsPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        if (e.Parameter is PluginPageArgs args)
-        {
-            _plugin = args.Plugin;
-            Header.OpenedIn(this, args.Beside);
-        }
+        _plugin = e.Parameter as SitePlugin;
+        Header.OpenedIn(this);
         Build();
     }
 
@@ -51,42 +45,35 @@ public sealed partial class PluginOptionsPage : Page
         var locked = _app.Settings[plugin.Enabled].Source == SettingSource.Environment;
         Header.Title = plugin.Name;
         Header.What = plugin.Enabled.Help;
-        Header.Glyph = card.Glyph;
-        Header.ShowTile(on);
+        Header.ShowOn(on);
         Header.Toggle.IsOn = on;
         Header.Toggle.IsEnabled = !locked;
 
         Header.Facts.Children.Clear();
         var needs = on && plugin.Secrets.Count > 0 && !plugin.Secrets.Any(secret => _app.Secrets.Has(secret.Name));
-        Header.Facts.Children.Add(!on ? Pill.Make("Off", ActualTheme)
-            : needs ? Pill.Make($"Needs its {plugin.Secrets[0].Title}", ActualTheme, ThemeBrushes.Caution, "\uE8D7")
-            : Pill.Make("On", ActualTheme, ThemeBrushes.Accent));
+        if (needs)
+            Header.Facts.Children.Add(Pill.Make($"Needs its {plugin.Secrets[0].Title}", ActualTheme, ThemeBrushes.Caution, "\uE8D7"));
         if (locked)
             Header.Facts.Children.Add(Pill.Make($"Set by {plugin.Enabled.Name}", ActualTheme));
-
-        Reads.Children.Clear();
-        foreach (var read in card.Reads)
-            Reads.Children.Add(Pill.Make(read, ActualTheme));
-        ReadsGroup.Visibility = Shown(card.Reads.Count > 0);
 
         KeyRows.Children.Clear();
         if (plugin == BrowserLinkPlugin.Plugin)
             KeyRows.Children.Add(ExtensionCard());
         foreach (var secret in plugin.Secrets)
             KeyRows.Children.Add(SecretCard(secret));
-        SettingRows.MarkLines(KeyRows);
         KeysGroup.Visibility = Shown(KeyRows.Children.Count > 0);
 
         Rows.Children.Clear();
         foreach (var key in plugin.Options)
             Rows.Children.Add(_rows.AdvancedRow(key));
-        SettingRows.MarkLines(Rows);
         OptionsGroup.Visibility = Shown(plugin.Options.Count > 0);
 
-        Limits.Children.Clear();
-        foreach (var limit in card.Limits)
-            Limits.Children.Add(new TextBlock { Text = limit, TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrushes.Get(ThemeBrushes.Secondary, ActualTheme) });
-        LimitsGroup.Visibility = Shown(card.Limits.Count > 0);
+        Notes.Children.Clear();
+        if (card.Reads.Count > 0)
+            Notes.Children.Add(SettingRows.Card("Works with", string.Join(", ", card.Reads)));
+        if (card.Limits.Count > 0)
+            Notes.Children.Add(SettingRows.Card("Good to know", string.Join(' ', card.Limits)));
+        Notes.Visibility = Shown(Notes.Children.Count > 0);
 
         InstalledRows.Children.Clear();
         if (_app.Installed.Find(plugin) is { } installed)
@@ -115,7 +102,7 @@ public sealed partial class PluginOptionsPage : Page
             if (box.Password.Trim() is { Length: > 0 } value)
                 ChangeSecret(() => _app.Secrets.Save(secret.Name, Encoding.UTF8.GetBytes(value)));
         };
-        var remove = new Button { Content = "Remove", IsEnabled = saved, Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+        var remove = new Button { Content = "Remove", IsEnabled = saved, Style = (Style)Application.Current.Resources["PillButtonStyle"] };
         remove.Click += (_, _) => ChangeSecret(() => _app.Secrets.Delete(secret.Name));
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         controls.Children.Add(box);
@@ -140,7 +127,7 @@ public sealed partial class PluginOptionsPage : Page
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         if (_app.PluginUpdates.For(installed) is { } update)
         {
-            var get = new Button { Content = $"Update to {update.Version}", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            var get = new Button { Content = $"Update to {update.Version}", Style = (Style)Application.Current.Resources["InkPillStyle"] };
             get.Click += async (_, _) =>
             {
                 if (await PluginInstall.UpdateAsync(XamlRoot, _app, update))
@@ -150,12 +137,12 @@ public sealed partial class PluginOptionsPage : Page
         }
         if (source is not null && _app.Secrets.Has(source.TokenSecret))
         {
-            var forget = new Button { Content = "Forget token", Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+            var forget = new Button { Content = "Forget token", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
             ToolTipService.SetToolTip(forget, $"Remove the GitHub access token kept for {source.Owner}/{source.Repo}. Ferry asks for one again at the next update.");
             forget.Click += (_, _) => ChangeSecret(() => _app.Secrets.Delete(source.TokenSecret));
             buttons.Children.Add(forget);
         }
-        var remove = new Button { Content = "Remove" };
+        var remove = new Button { Content = "Remove", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
         remove.Click += async (_, _) =>
         {
             if (await PluginInstall.RemoveAsync(XamlRoot, _app, installed))

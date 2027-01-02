@@ -10,7 +10,7 @@ using Microsoft.UI.Xaml.Input;
 namespace Ferry.App;
 
 /// <summary>
-/// The box in the title bar (docs/mocks/add.html): links to add, things to do, places to go. Enter runs the top line. It lists
+/// The box in the title bar: links to add, things to do, places to go. Enter runs the top line. It lists
 /// what can be done and found now, and keeps nothing that was typed or opened, so there is no list of recent ones.
 /// </summary>
 public sealed partial class MainWindow

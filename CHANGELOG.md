@@ -3,8 +3,21 @@
 ## 0.0.8 (pre-release)
 
 The Browser has tabs and sessions. Ferry can start with Windows, keeps the PC awake while it downloads, and lets you
-choose what is downloaded next.
+choose what is downloaded next. Every page and window has a new, simpler look.
 
+- Everything is on plain cards on one ground, with large type for what matters and no lines or icons where words do. A
+  card that fills up shows how much: a file as far as it has come, a number in Settings as far as it goes, a step of the
+  server's setup, a video as far as it has played.
+- How fast and how much is left is in large type at the top of the sidebar, with Pause all or Resume all under it, on
+  every page; in a small window it is at the top of Downloads. The tabs over the list of downloads, the graph of the
+  last minute, the free space bar and the file type icons are gone.
+- Plugins are on tiles with their switch, and a plugin opens in place of the list. Finding a setting lists the matches
+  on the page, and numbers have a button for less and for more.
+- The window that plays videos and shows pictures has its controls under the picture, and over it only in full screen.
+  It has a Download button (D). The arrows at the picture's sides are gone: the buttons under it do the same.
+- The first start, the server's setup, the lock screen and the dialogs follow the same look.
+- Click a file's name, or press Enter on it, to open it on a page of its own, in place of the panel at the side. Esc,
+  Alt+Left or the mouse's back button goes back. Ctrl or Shift with a click selects several, as before.
 - The Browser has tabs, listed under it in the sidebar on every page. Ctrl+click, a middle click or Open in new tab on an
   album opens it in a tab behind the one you are in, and each tab keeps its place, filters and selection. Ctrl+T opens a
   tab, Ctrl+W closes one, Ctrl+Shift+T brings it back, Ctrl+Tab and Ctrl+1 to Ctrl+9 go from one to another.

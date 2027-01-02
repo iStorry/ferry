@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Ferry.App.Services;
 using Ferry.Core.Queue;
 using Ferry.Core.Text;
 using Microsoft.UI.Xaml;
@@ -10,8 +11,8 @@ using Microsoft.UI.Xaml.Media;
 namespace Ferry.App.ViewModels;
 
 /// <summary>
-/// A section of the Downloads page (docs/mocks/downloads.html): its files, under a header with their count. In Now,
-/// an album's files show together under its head; in Done, a strip sums them up, with the files themselves on request.
+/// A section of the Downloads page: its files, under a title where how they look doesn't say what they are. In Now and
+/// Paused, an album's files show together under its head; in Done, a line over them sums them up, and can hide them.
 /// </summary>
 public sealed class QueueGroup(QueueSection section) : ObservableCollection<object>
 {
@@ -31,6 +32,9 @@ public sealed class QueueGroup(QueueSection section) : ObservableCollection<obje
         QueueSection.Stopped => "Paused",
         _ => "Done",
     };
+
+    /// <summary>What needs the user and what is downloading say so themselves, and Done has its own line.</summary>
+    public bool ShowTitle => Section is QueueSection.UpNext or QueueSection.Stopped;
 
     public string CountText => _rows.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
@@ -106,15 +110,13 @@ public sealed class QueueGroup(QueueSection section) : ObservableCollection<obje
     /// <summary>The figures on the heads and the strip, as the files now are.</summary>
     /// <param name="byAlbum">every album's files in the queue, as an album's count of files isn't only those in this section</param>
     /// <param name="place">where the files are, in words: "In Downloads\Ferry"</param>
-    /// <param name="canOpen">the files are on this PC, for their folder to be opened</param>
-    /// <param name="width">how much room the rows have</param>
-    public void RefreshSummaries(ILookup<string, ItemViewModel> byAlbum, string place, bool canOpen, RowWidth width)
+    public void RefreshSummaries(ILookup<string, ItemViewModel> byAlbum, string place, ElementTheme theme)
     {
         foreach (var album in _albums.Values)
-            album.Refresh(byAlbum[album.Name], width);
+            album.Refresh(byAlbum[album.Name], theme);
         if (Strip is { } strip)
         {
-            strip.Refresh(_stripStale ? _rows : null, place, canOpen);
+            strip.Refresh(_stripStale ? _rows : null, place);
             _stripStale = false;
         }
     }
@@ -143,65 +145,38 @@ public sealed class QueueGroup(QueueSection section) : ObservableCollection<obje
         {
             if (rows.Count == 0)
                 return [];
-            Together(rows);
+            foreach (var row in rows)
+                row.UnderAlbum = false;
             return strip.ShowingFiles || Filter.Length > 0 ? [strip, .. rows] : [strip];
         }
         var byHead = Section is QueueSection.Now or QueueSection.Stopped;
         var ofAlbum = byHead ? rows.Where(row => row.HasAlbum).ToLookup(row => row.Album, StringComparer.Ordinal) : null;
         var wanted = new List<object>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var run = new List<ItemViewModel>(); // the plain files in a row, which share a card
         foreach (var row in rows)
         {
             if (!byHead || !row.HasAlbum)
             {
-                run.Add(row);
+                row.UnderAlbum = false;
                 wanted.Add(row);
             }
             else if (seen.Add(row.Album))
             {
-                Together(run);
-                run.Clear();
                 var album = _albums.TryGetValue(row.Album, out var known) ? known : _albums[row.Album] = new AlbumGroupViewModel(row.Album, Section == QueueSection.Stopped);
                 List<ItemViewModel> files = [.. ofAlbum![row.Album]];
                 album.Rows = files;
                 wanted.Add(album);
                 foreach (var file in files)
                 {
-                    file.Place(ReferenceEquals(file, files[^1]) ? RowPlace.Bottom : RowPlace.Middle, inAlbum: true);
+                    file.UnderAlbum = true;
                     wanted.Add(file);
                 }
             }
         }
-        Together(run);
         foreach (var gone in _albums.Keys.Except(seen).ToList())
             _albums.Remove(gone);
         return wanted;
     }
-
-    /// <summary>These files in one card, with lines between.</summary>
-    private static void Together(List<ItemViewModel> rows)
-    {
-        for (var i = 0; i < rows.Count; i++)
-            rows[i].Place(rows.Count == 1 ? RowPlace.Alone : i == 0 ? RowPlace.Top : i == rows.Count - 1 ? RowPlace.Bottom : RowPlace.Middle, inAlbum: false);
-    }
-}
-
-/// <summary>Where a file's row sits in its card.</summary>
-public enum RowPlace
-{
-    Alone,
-    Top,
-    Middle,
-    Bottom,
-}
-
-/// <summary>How much room a file's row has: all its columns, no column for the bar, which goes under its words, or no figures either.</summary>
-public enum RowWidth
-{
-    Full,
-    NoBarColumn,
-    Compact,
 }
 
 /// <summary>What sums up a section: its figures change with every tick of a download, so each is only announced when it did.</summary>
@@ -218,12 +193,12 @@ public abstract partial class SummaryViewModel : INotifyPropertyChanged
     }
 }
 
-/// <summary>The head of an album's files in Now or Paused: the album's cover, how far along it is, and what it is doing.</summary>
+/// <summary>The head of an album's files in Now or Paused: filled as far as the album has come, and what it is doing.</summary>
 public sealed partial class AlbumGroupViewModel(string name, bool isStopped) : SummaryViewModel
 {
+    public static Thickness Margin { get; } = new(0, 8, 0, 0);
+
     public string Name { get; } = name;
-    public string Initial { get; } = AlbumCovers.Initial(name);
-    public Brush Cover { get; } = AlbumCovers.Placeholder(name);
 
     /// <summary>Its files here are paused, so the head offers to carry on rather than to pause.</summary>
     public bool IsStopped { get; } = isStopped;
@@ -233,47 +208,34 @@ public sealed partial class AlbumGroupViewModel(string name, bool isStopped) : S
     /// <summary>Its files in this section.</summary>
     public IReadOnlyList<ItemViewModel> Rows { get; set; } = [];
 
-    public string Meta { get; private set => Set(ref field, value); } = "";
-    public double Progress { get; private set => Set(ref field, value); }
-    public string Speed { get; private set => Set(ref field, value); } = "";
-    public string Size { get; private set => Set(ref field, value); } = "";
-
-    /// <summary>As its files have it, so the ends of the bars line up.</summary>
-    public GridLength FigureWidth { get; private set => Set(ref field, value); } = ItemViewModel.FiguresWidth;
-    public GridLength ProgressWidth { get; private set => Set(ref field, value); } = ItemViewModel.BarWidth;
-    public bool ShowFigures { get; private set => Set(ref field, value); } = true;
-    public int ProgressColumn { get; private set => Set(ref field, value); } = 2;
-    public int ProgressRow { get; private set => Set(ref field, value); }
-    public Thickness ProgressMargin { get; private set => Set(ref field, value); }
+    public string Line { get; private set => Set(ref field, value); } = "";
     public string Percent { get; private set => Set(ref field, value); } = "0%";
-    public bool ShowPercent { get; private set => Set(ref field, value); } = true;
+    public GridLength FillWidth { get; private set => Set(ref field, value); } = new(0, GridUnitType.Star);
+    public GridLength RestWidth { get; private set => Set(ref field, value); } = new(100, GridUnitType.Star);
+    public Brush? FillBrush { get; private set => Set(ref field, value); }
+    public Brush? Background { get; private set => Set(ref field, value); }
 
-    public override string ToString() => string.Join(", ", new[] { Name, Meta, Speed }.Where(s => s.Length > 0));
+    public override string ToString() => $"{Name}, {Line}";
 
     /// <param name="rows">its files in the queue, in whichever section</param>
-    public void Refresh(IEnumerable<ItemViewModel> rows, RowWidth width)
+    public void Refresh(IEnumerable<ItemViewModel> rows, ElementTheme theme)
     {
-        var full = width == RowWidth.Full;
-        FigureWidth = width == RowWidth.Compact ? new GridLength(0) : ItemViewModel.FiguresWidth;
-        ShowFigures = width != RowWidth.Compact;
-        ProgressWidth = full ? ItemViewModel.BarWidth : new GridLength(0);
-        (ProgressColumn, ProgressRow, ShowPercent) = full ? (2, 0, true) : (1, 1, false);
-        ProgressMargin = full ? new Thickness(0) : new Thickness(0, 6, 0, 0);
-        var (done, total, got, speed, count, source) = (0, 0L, 0L, 0.0, 0, "");
+        var (done, total, got, speed, count) = (0, 0L, 0L, 0.0, 0);
         foreach (var row in rows)
         {
             var item = row.Item;
-            source = count++ == 0 ? row.Source : source;
+            count++;
             done += item.State is QueueState.Done or QueueState.Skipped ? 1 : 0;
             total += item.Total ?? 0;
             got += item.Done;
             speed += double.IsFinite(item.BytesPerSecond) ? item.BytesPerSecond : 0;
         }
-        Meta = $"{(source.Length > 0 ? $"{source} · " : "")}{done} of {count} {(count == 1 ? "file" : "files")}";
-        Progress = total > 0 ? Math.Min(100, got * 100.0 / total) : 0;
-        Percent = $"{Progress:0}%";
-        Speed = speed > 0 ? Units.Speed(speed) : "";
-        Size = total > 0 ? $"{Units.Size(got)} of {Units.Size(total)}" : "";
+        var progress = total > 0 ? Math.Min(100, got * 100.0 / total) : 0;
+        Line = $"{(IsStopped ? "Paused, " : "")}{done} of {count} {(count == 1 ? "file" : "files")}{(speed > 0 ? $" at {Units.Speed(speed)}" : "")}";
+        Percent = $"{Math.Floor(progress):0}%";
+        (FillWidth, RestWidth) = (new GridLength(progress, GridUnitType.Star), new GridLength(100 - progress, GridUnitType.Star));
+        FillBrush = ThemeBrushes.Get(IsStopped ? ThemeBrushes.HoldWash : ThemeBrushes.Wash, theme);
+        Background = ThemeBrushes.Get(ThemeBrushes.Card, theme);
     }
 }
 
@@ -282,11 +244,10 @@ public sealed partial class DoneStripViewModel : SummaryViewModel
 {
     private string _files = "";
 
+    public static Thickness Margin { get; } = new(0, 16, 0, 0);
+
     public string Summary { get; private set => Set(ref field, value); } = "";
     public string Detail { get; private set => Set(ref field, value); } = "";
-
-    /// <summary>The files are on this PC, for their folder to be opened.</summary>
-    public bool CanOpenFolder { get; private set => Set(ref field, value); } = true;
 
     public bool ShowingFiles
     {
@@ -294,18 +255,17 @@ public sealed partial class DoneStripViewModel : SummaryViewModel
         set
         {
             field = value;
-            ToggleText = value ? "Hide files" : "Show files";
+            ToggleText = value ? "Hide" : "Show";
         }
-    }
+    } = true;
 
-    public string ToggleText { get; private set => Set(ref field, value); } = "Show files";
+    public string ToggleText { get; private set => Set(ref field, value); } = "Hide";
 
-    public override string ToString() => $"{Summary}, {Detail}";
+    public override string ToString() => $"Done, {Summary}, {Detail}";
 
     /// <param name="rows">the section's files, when they changed since last time</param>
     /// <param name="place">where they are, in words</param>
-    /// <param name="canOpen">they are on this PC, for their folder to be opened</param>
-    public void Refresh(IReadOnlyList<ItemViewModel>? rows, string place, bool canOpen)
+    public void Refresh(IReadOnlyList<ItemViewModel>? rows, string place)
     {
         if (rows is not null)
         {
@@ -320,14 +280,14 @@ public sealed partial class DoneStripViewModel : SummaryViewModel
             _files = string.Join(" and ", parts);
         }
         Detail = $"{place}, {_files}";
-        CanOpenFolder = canOpen;
     }
 }
 
-/// <summary>Which look an entry of the Downloads list has: a file, an album's head, or the Done strip.</summary>
+/// <summary>Which look an entry of the Downloads list has: a file, one that is only a line, an album's head, or the line over what is done.</summary>
 public sealed partial class QueueEntryTemplates : DataTemplateSelector
 {
     public DataTemplate? File { get; set; }
+    public DataTemplate? Quiet { get; set; }
     public DataTemplate? Album { get; set; }
     public DataTemplate? Strip { get; set; }
 
@@ -335,6 +295,7 @@ public sealed partial class QueueEntryTemplates : DataTemplateSelector
     {
         AlbumGroupViewModel => Album,
         DoneStripViewModel => Strip,
+        ItemViewModel { IsQuiet: true } => Quiet,
         _ => File,
     };
 

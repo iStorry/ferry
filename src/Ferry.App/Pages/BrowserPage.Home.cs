@@ -40,7 +40,7 @@ public sealed partial class BrowserPage
     }
 
     /// <summary>Where albums come from and are read: this PC, or the server.</summary>
-    private void ShowWhere() => WhereText.Text = $"Albums from {_app.Browse.SiteName} · {_app.Browse.Where}";
+    private void ShowWhere() => WhereText.Text = $"From {_app.Browse.SiteName} · {_app.Browse.Where}";
 
     private void ShowWatch()
     {
@@ -51,6 +51,7 @@ public sealed partial class BrowserPage
         var watching = album && _app.Browse.Watcher.Find(page.Link) is not null;
         WatchButton.IsChecked = watching;
         WatchText.Text = watching ? "Watching" : "Watch";
+        WatchGlyph.Glyph = watching ? "\uE73E" : "\uE7B3";
     }
 
     private async void OnWatchToggled(object sender, RoutedEventArgs e)

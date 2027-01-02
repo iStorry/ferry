@@ -26,11 +26,10 @@ public sealed partial class BuiltInPage : Page
         ActualThemeChanged += (_, _) => Build();
     }
 
-    /// <summary>Opened beside the list on the Plugins page, or in its place.</summary>
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        Header.OpenedIn(this, e.Parameter is true);
+        Header.OpenedIn(this);
         Build();
     }
 
@@ -41,22 +40,19 @@ public sealed partial class BuiltInPage : Page
         var off = builtIns.Count(plugin => !plugin.IsOn(_app.Settings));
         Header.Title = PluginCatalog.BuiltIn;
         Header.What = "Links Ferry reads by itself. There is nothing to turn on or set up.";
-        Header.Glyph = PluginCatalog.BuiltInGlyph;
-        Header.ShowTile(on: true);
+        Header.ShowOn(true);
         Header.Facts.Children.Clear();
         Header.Facts.Children.Add(off > 0
             ? Pill.Make($"{off} turned off", ActualTheme, ThemeBrushes.Caution, "")
-            : Pill.Make("Always on", ActualTheme, ThemeBrushes.Accent));
+            : Pill.Make("Always on", ActualTheme));
 
         Readers.Children.Clear();
         foreach (var plugin in builtIns)
             Readers.Children.Add(ReaderRow(plugin));
-        SettingRows.MarkLines(Readers);
 
         Rows.Children.Clear();
         foreach (var key in builtIns.SelectMany(plugin => plugin.Options))
             Rows.Children.Add(_rows.AdvancedRow(key));
-        SettingRows.MarkLines(Rows);
         OptionsGroup.Visibility = Rows.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         Limits.Children.Clear();
@@ -66,23 +62,15 @@ public sealed partial class BuiltInPage : Page
         _rows.Building = false;
     }
 
-    /// <summary>One of them: its icon and name, what it reads, and the way back on if it was turned off.</summary>
+    /// <summary>One of them: its name, what it reads, and the way back on if it was turned off.</summary>
     private Border ReaderRow(SitePlugin plugin)
     {
         var on = plugin.IsOn(_app.Settings);
         var locked = _app.Settings[plugin.Enabled].Source == SettingSource.Environment;
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        title.Children.Add(new FontIcon
-        {
-            Glyph = plugin.About.Glyph,
-            FontSize = 14,
-            Foreground = ThemeBrushes.Get(on ? ThemeBrushes.Accent : ThemeBrushes.Secondary, ActualTheme),
-        });
-        title.Children.Add(new TextBlock { Text = plugin.Name });
         if (on)
-            return SettingRows.Card(title, plugin.Enabled.Help);
+            return SettingRows.Card(plugin.Name, plugin.Enabled.Help);
         if (locked)
-            return SettingRows.Card(title, $"{plugin.Enabled.Help} Turned off by {plugin.Enabled.Name} in the environment, so it can't be changed here.", Pill.Make("Off", ActualTheme));
+            return SettingRows.Card(plugin.Name, $"{plugin.Enabled.Help} Turned off by {plugin.Enabled.Name} in the environment, so it can't be changed here.", Pill.Make("Off", ActualTheme));
         var turnOn = new Button { Content = "Turn on" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(turnOn, $"Turn on {plugin.Name}");
         turnOn.Click += async (_, _) =>
@@ -90,7 +78,7 @@ public sealed partial class BuiltInPage : Page
             await PluginSwitch.SaveAsync(XamlRoot, _app, plugin.Enabled, plugin.Name, on: true);
             Build();
         };
-        return SettingRows.Card(title, $"{plugin.Enabled.Help} Turned off in your settings.", turnOn);
+        return SettingRows.Card(plugin.Name, $"{plugin.Enabled.Help} Turned off in your settings.", turnOn);
     }
 
     /// <summary>What to expect of one of them, after its name.</summary>

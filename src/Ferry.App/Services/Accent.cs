@@ -14,11 +14,22 @@ public static class Accent
     /// <summary>The Accent setting's value that follows Windows.</summary>
     public const string AsWindows = "Windows";
 
+    // how much of Windows' own accent is in its wash: text stays readable on any of them
+    private const double WindowsWash = 0.35;
+
     private static readonly Dictionary<string, (Color OnLight, Color OnDark)> Colors = new(StringComparer.Ordinal)
     {
         ["Tide"] = (Color.FromArgb(0xFF, 0x0A, 0x7F, 0x72), Color.FromArgb(0xFF, 0x4F, 0xDC, 0xC4)),
         ["Signal"] = (Color.FromArgb(0xFF, 0xC9, 0x48, 0x0F), Color.FromArgb(0xFF, 0xFF, 0x8C, 0x52)),
         ["Iris"] = (Color.FromArgb(0xFF, 0x5B, 0x57, 0xD9), Color.FromArgb(0xFF, 0xA3, 0xA1, 0xFF)),
+    };
+
+    // the same colours as what fills a row, under its text
+    private static readonly Dictionary<string, (Color OnLight, Color OnDark)> Washes = new(StringComparer.Ordinal)
+    {
+        ["Tide"] = (Color.FromArgb(0xFF, 0xA9, 0xE3, 0xD8), Color.FromArgb(0xFF, 0x12, 0x57, 0x4F)),
+        ["Signal"] = (Color.FromArgb(0xFF, 0xF9, 0xCD, 0xB5), Color.FromArgb(0xFF, 0x6B, 0x31, 0x12)),
+        ["Iris"] = (Color.FromArgb(0xFF, 0xCF, 0xCE, 0xFF), Color.FromArgb(0xFF, 0x3B, 0x38, 0x8A)),
     };
 
     private static readonly string[] LightShades = ["SystemAccentColorLight1", "SystemAccentColorLight2", "SystemAccentColorLight3"];
@@ -37,6 +48,14 @@ public static class Accent
 
     /// <summary>The colour in use, in a theme.</summary>
     public static Color Current(bool dark) => ColorOf(_current, dark);
+
+    /// <summary>What fills a row as far as its file has come, for the colour in use; <paramref name="card"/> is what it is over.</summary>
+    public static Color Wash(bool dark, Color card)
+    {
+        if (Washes.TryGetValue(_current, out var pair))
+            return dark ? pair.OnDark : pair.OnLight;
+        return ThemeBrushes.Mix(card, Current(dark), WindowsWash);
+    }
 
     /// <summary>Use the choice in the settings; true when that changed what is in use, which the window has to draw again.</summary>
     public static bool Apply(FerrySettings settings)
@@ -61,6 +80,8 @@ public static class Accent
                 resources.Remove(shade);
         }
         ThemeBrushes.AccentChanged();
+        resources["FerryWashOnLight"] = ThemeBrushes.ColorOf(ThemeBrushes.Wash, dark: false);
+        resources["FerryWashOnDark"] = ThemeBrushes.ColorOf(ThemeBrushes.Wash, dark: true);
         return !first;
     }
 }

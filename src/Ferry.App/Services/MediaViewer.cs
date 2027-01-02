@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -39,6 +38,9 @@ internal sealed partial class MediaViewer
     // an address the site gave is used again until this long before it runs out
     private static readonly TimeSpan Margin = TimeSpan.FromMinutes(2);
 
+    // the room the window's own buttons take at the end of its bar
+    private const double CaptionsWidth = 144;
+
     private static readonly string PlayerHtml = ReadPlayer();
 
     private static MediaViewer? s_open;
@@ -54,11 +56,11 @@ internal sealed partial class MediaViewer
     private readonly ViewerPlacement _placement;
     private readonly Grid _bar;
     private readonly WebView2 _view = new();
-    private readonly TextBlock _name = new() { FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _where = new() { FontSize = 12, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _name = new() { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _where = new() { FontSize = 12, LineHeight = 16, Foreground = ThemeBrushes.Get(ThemeBrushes.Secondary, ElementTheme.Dark), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Button _albumBefore = BarButton("\uE76B", "The album before (Left)");
     private readonly Button _albumAfter = BarButton("\uE76C", "The album after (Right)");
-    private readonly ComboBox _route = new() { MinWidth = 190, VerticalAlignment = VerticalAlignment.Center };
+    private readonly ComboBox _route = new() { VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(18), Height = 36, Padding = new Thickness(16, 0, 0, 0) };
     private readonly CancellationTokenSource _closing = new();
     private readonly string _profile = Directory.CreateTempSubdirectory("ferry_viewer_").FullName;
     private readonly Dictionary<string, MediaSource> _sources = new(StringComparer.Ordinal);
@@ -70,6 +72,7 @@ internal sealed partial class MediaViewer
     private int _index;
     private string? _album;
     private Func<int, string?>? _stepAlbum;
+    private Func<BrowsedFile, Task<bool>> _download;
     private object? _from; // the Browser tab it follows
     private bool _awaitingAlbum;
     private CancellationTokenSource? _loading;
@@ -87,9 +90,10 @@ internal sealed partial class MediaViewer
     private MediaRelay? _straight;
     private Task<(ServerConnection Connection, ServerTunnel Tunnel, MediaRelay Relay)>? _throughServer;
 
-    private MediaViewer(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum, object from)
+    private MediaViewer(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum,
+                        Func<BrowsedFile, Task<bool>> download, object from)
     {
-        (_app, _files, _index, _album, _stepAlbum, _from) = (app, files, index, album, stepAlbum, from);
+        (_app, _files, _index, _album, _stepAlbum, _download, _from) = (app, files, index, album, stepAlbum, download, from);
         s_prefs ??= Valid(app.State(PrefsState));
         _prefsAtStart = s_prefs;
         var server = app.Queue.ServerDisplay ?? "your server";
@@ -102,26 +106,35 @@ internal sealed partial class MediaViewer
         _albumBefore.Click += (_, _) => { StepAlbum(-1); FocusView(); };
         _albumAfter.Click += (_, _) => { StepAlbum(+1); FocusView(); };
 
-        var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
+        // the window is dark in either theme, its bar the title bar: the album, and where what is open comes from
+        var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         title.Children.Add(_name);
         title.Children.Add(_where);
-        _bar = new Grid { Padding = new Thickness(12, 8, 12, 8), ColumnSpacing = 4 };
+        var drag = new Grid { Padding = new Thickness(8, 0, 8, 0), Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), Children = { title } };
+        _bar = new Grid { Height = 56, Padding = new Thickness(16, 0, 0, 0), ColumnSpacing = 4 };
         foreach (var width in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
             _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        _bar.Children.Add(_albumBefore);
-        _bar.Children.Add(_albumAfter);
-        _bar.Children.Add(title);
-        _bar.Children.Add(_route);
-        Grid.SetColumn(_albumAfter, 1);
-        Grid.SetColumn(title, 2);
-        Grid.SetColumn(_route, 3);
-        var layout = new Grid { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition() } };
+        _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(CaptionsWidth) });
+        foreach (var (part, column) in new (FrameworkElement, int)[] { (_albumBefore, 0), (_albumAfter, 1), (drag, 2), (_route, 3) })
+        {
+            Grid.SetColumn(part, column);
+            _bar.Children.Add(part);
+        }
+        var layout = new Grid
+        {
+            RequestedTheme = ElementTheme.Dark,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x10, 0x15, 0x17)), // the page's ground
+            RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition() },
+        };
         layout.Children.Add(_bar);
         layout.Children.Add(_view);
         Grid.SetRow(_view, 1);
         layout.PreviewKeyDown += OnWindowKey;
 
-        _window = new Window { Content = layout };
+        _window = new Window { Content = layout, ExtendsContentIntoTitleBar = true };
+        _window.SetTitleBar(drag);
+        _window.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        _window.AppWindow.TitleBar.PreferredTheme = TitleBarTheme.Dark;
         _window.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         _placement = new ViewerPlacement(_window.AppWindow, app);
         _window.Closed += (_, _) => _ = CloseAsync();
@@ -143,19 +156,21 @@ internal sealed partial class MediaViewer
     /// opens the album <c>by</c> places before or after the open one on the Browser, which then hands it over
     /// (<see cref="AlbumOpened"/>); returns null when it does, else why it can't
     /// </param>
+    /// <param name="download">adds one of them to Downloads; true when it is there</param>
     /// <param name="from">the Browser tab it is opened from, whose albums it follows from now on</param>
-    public static void Show(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum, object from)
+    public static void Show(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum,
+                            Func<BrowsedFile, Task<bool>> download, object from)
     {
         if (app.IsDecoy || index < 0 || index >= files.Count)
             return;
         if (s_open is { } open)
         {
-            (open._files, open._index, open._album, open._stepAlbum, open._from, open._awaitingAlbum) = (files, index, album, stepAlbum, from, false);
+            (open._files, open._index, open._album, open._stepAlbum, open._download, open._from, open._awaitingAlbum) = (files, index, album, stepAlbum, download, from, false);
             open.Load();
             open._window.Activate();
             return;
         }
-        s_open = new MediaViewer(app, files, index, album, stepAlbum, from);
+        s_open = new MediaViewer(app, files, index, album, stepAlbum, download, from);
     }
 
     /// <summary>The album the viewer asked its tab for is open: its first video or picture shows.</summary>
@@ -195,7 +210,7 @@ internal sealed partial class MediaViewer
 
     private static Button BarButton(string glyph, string tip)
     {
-        var button = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 14 }, Width = 36, Height = 32, Padding = new Thickness(0) };
+        var button = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 14 }, Style = (Style)Application.Current.Resources["RoundButtonStyle"], VerticalAlignment = VerticalAlignment.Center };
         ToolTipService.SetToolTip(button, tip);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, tip);
         return button;
@@ -207,6 +222,13 @@ internal sealed partial class MediaViewer
             ?? throw new InvalidOperationException("The viewer's page isn't in the app.");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
+    }
+
+    /// <summary>The page, with the accent in use in it.</summary>
+    private static string PlayerPage()
+    {
+        var wash = ThemeBrushes.ColorOf(ThemeBrushes.Wash, dark: true);
+        return PlayerHtml.Replace("/*wash*/#12574f", $"#{wash.R:x2}{wash.G:x2}{wash.B:x2}", StringComparison.Ordinal);
     }
 
     private bool ThroughServer => (_route.SelectedItem as ComboBoxItem)?.Tag as string != PcRoute;
@@ -238,6 +260,7 @@ internal sealed partial class MediaViewer
         _awaitingAlbum = true;
         _name.Text = by > 0 ? "The next album" : "The album before";
         _where.Text = "Opening it…";
+        _where.Visibility = Visibility.Visible;
         _window.Title = "Ferry";
         Note(by > 0 ? "Opening the next album…" : "Opening the album before…", busy: true);
     }
@@ -313,6 +336,9 @@ internal sealed partial class MediaViewer
             case "album":
                 StepAlbum(By(message));
                 break;
+            case "download":
+                Download(message);
+                break;
             case "close":
                 Close();
                 break;
@@ -323,6 +349,21 @@ internal sealed partial class MediaViewer
                 Remember(message);
                 break;
         }
+    }
+
+    /// <summary>The file open, to Downloads; the page is told when it is there.</summary>
+    private async void Download(JsonElement message)
+    {
+        if (!message.TryGetProperty("key", out var key) || key.ValueKind != JsonValueKind.String
+            || _files.FirstOrDefault(file => file.Link.Key == key.GetString()) is not { } file)
+            return;
+        var there = await _download(file);
+        if (_closed)
+            return;
+        if (there)
+            Post(new JsonObject { ["t"] = "taken", ["key"] = file.Link.Key });
+        else
+            Osd("It couldn't be added. Ferry's window says why.");
     }
 
     private static int By(JsonElement message) =>
@@ -433,14 +474,10 @@ internal sealed partial class MediaViewer
     {
         var file = _index < _files.Count ? _files[_index] : null;
         _window.Title = file?.Name ?? _album ?? "Ferry";
-        _name.Text = file?.Name ?? _album ?? "";
-        _where.Text = string.Join(" · ", new[]
-        {
-            file is not null ? _album : null,
-            _files.Count > 1 ? string.Create(CultureInfo.CurrentCulture, $"{_index + 1} of {_files.Count}") : null,
-            file?.Size is { } size ? Units.Size(size) : null,
-            ThroughServer ? $"through {_app.Queue.ServerDisplay ?? "your server"}" : "straight to this PC",
-        }.OfType<string>());
+        // the page has the file's name, and which of them it is
+        _name.Text = _album ?? file?.Name ?? "";
+        _where.Text = file?.Size is { } size ? Units.Size(size) : "";
+        _where.Visibility = _where.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Show the file at <see cref="_index"/>: what is loading stops, and this one is asked for.</summary>
@@ -493,7 +530,7 @@ internal sealed partial class MediaViewer
             if (loading.IsCancellationRequested)
                 return;
             if (_view.CoreWebView2 is null)
-                _where.Text = e.Message; // the window can't show anything: its bar says why
+                (_where.Text, _where.Visibility) = (e.Message, Visibility.Visible); // the window can't show anything: its bar says why
             Note(e.Message, busy: false, hint: _index + 1 < _files.Count ? "Page Down for the next one, ← → for the albums beside this one." : "← → go on to the albums beside this one.");
         }
     }
@@ -535,7 +572,7 @@ internal sealed partial class MediaViewer
             _pageReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             if (_view.CoreWebView2 is { } core)
             {
-                _expected = relay.ServePage(PlayerHtml).AbsoluteUri;
+                _expected = relay.ServePage(PlayerPage()).AbsoluteUri;
                 core.Navigate(_expected);
             }
         }
@@ -613,7 +650,7 @@ internal sealed partial class MediaViewer
             return;
         }
         (_pageRelay, _pageReady, _expected) = (null, null, null);
-        core.NavigateToString(PlayerHtml.Replace("/*init*/null", note.ToJsonString(), StringComparison.Ordinal));
+        core.NavigateToString(PlayerPage().Replace("/*init*/null", note.ToJsonString(), StringComparison.Ordinal));
     }
 
     private void Close()

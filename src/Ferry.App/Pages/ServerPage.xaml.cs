@@ -22,11 +22,8 @@ public sealed partial class ServerPage : Page
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(3);
     private const int LogEveryTicks = 2; // the log every other time: it changes less, and is larger
-    private const double WideWidth = 820;
-    private const double StopWidth = 96;
-    private const double NarrowStopWidth = 60;
     private const double StaleOpacity = 0.5;
-    private const double DiskHighShare = 0.8; // this full, the disk's bar turns amber
+    private const double DiskHighShare = 0.8; // this full, the disk's fill turns amber
 
     private static readonly string[] ProblemWords = ["failed", "couldn't", "crashed", "unobserved"];
 
@@ -37,14 +34,12 @@ public sealed partial class ServerPage : Page
     private readonly Gauge _memory;
     private readonly Gauge _disk;
     private readonly Gauge _load;
-    private readonly Gauge[] _gauges;
     private readonly Leg _sites;
     private readonly Leg _here;
     private AgentStats? _last;
     private DateTime? _lastHeard;
     private string? _refreshProblem;
     private string _log = "";
-    private int _columns;
     private int _ticks;
     private bool _busy;
     private bool _stale;
@@ -52,23 +47,23 @@ public sealed partial class ServerPage : Page
     public ServerPage()
     {
         InitializeComponent();
-        _cpu = new Gauge("CPU", "\uE950", Resources);
-        _memory = new Gauge("Memory", "\uE964", Resources);
-        _disk = new Gauge("Disk", "\uEDA2", Resources);
-        _load = new Gauge("Load", "\uEC4A", Resources);
-        _gauges = [_cpu, _memory, _disk, _load];
+        _cpu = new Gauge("CPU", Resources);
+        _memory = new Gauge("Memory", Resources);
+        _disk = new Gauge("Disk", Resources);
+        _load = new Gauge("Load", Resources);
+        foreach (var gauge in new[] { _cpu, _memory, _disk, _load })
+            Gauges.Children.Add(gauge.Root);
         _sites = new Leg(SitesSpeed, SitesUnit, SitesLine, SitesFlow, SitesNote);
         _here = new Leg(HereSpeed, HereUnit, HereLine, HereFlow, HereNote);
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = Every;
-        _timer.Tick += (_, _) => _ = RefreshAsync(log: ++_ticks % LogEveryTicks == 0 && Follow.IsOn);
-        Layout(4);
+        _timer.Tick += (_, _) => _ = RefreshAsync(log: ++_ticks % LogEveryTicks == 0 && Follow.IsChecked == true);
         ActualThemeChanged += (_, _) => ShowStatus();
         Loaded += (_, _) =>
         {
             _app.Queue.StatusChanged += OnStatusChanged;
             _app.Speed.Sampled += OnSpeedSampled;
-            _pcRoom.Changed += ShowPcFree;
+            _pcRoom.Changed += ShowLegs;
             OnStatusChanged();
             _timer.Start();
             _ = RefreshAsync(log: true);
@@ -78,7 +73,7 @@ public sealed partial class ServerPage : Page
             _timer.Stop();
             _app.Queue.StatusChanged -= OnStatusChanged;
             _app.Speed.Sampled -= OnSpeedSampled;
-            _pcRoom.Changed -= ShowPcFree;
+            _pcRoom.Changed -= ShowLegs;
             _sites.Stop();
             _here.Stop();
         };
@@ -86,8 +81,8 @@ public sealed partial class ServerPage : Page
 
     private void OnStatusChanged()
     {
+        _pcRoom.Refresh(_app.Settings.DownloadFolder);
         ShowStatus();
-        ShowPcFree();
         if (_app.Queue.Status == ModeStatus.Connected && _stale)
             _ = RefreshAsync(log: true); // back: catch up at once
     }
@@ -107,49 +102,39 @@ public sealed partial class ServerPage : Page
         var offline = status == ModeStatus.Offline;
         ServerName.Text = queue.ServerDisplay ?? "No server";
         ToolTipService.SetToolTip(ServerName, ServerName.Text);
-        ShowPills(status);
+        ServerSays.Text = Says(status);
+        Crossing.Background = ThemeBrushes.Get(connected ? ThemeBrushes.Wash : offline ? ThemeBrushes.BadWash : ThemeBrushes.Card, ActualTheme);
         (CheckButton.Visibility, TryNowButton.Visibility) = offline ? (Visibility.Collapsed, Visibility.Visible) : (Visibility.Visible, Visibility.Collapsed);
         var problem = offline ? queue.StatusDetail : connected && _stale ? _refreshProblem : null;
         Problem.Text = problem ?? "";
         Problem.Visibility = string.IsNullOrEmpty(problem) ? Visibility.Collapsed : Visibility.Visible;
 
-        PluginTile.Show(ServerTile, ServerIcon, connected, ActualTheme);
-        ServerFree.Text = connected && (_last?.DiskFreeBytes ?? queue.ServerFreeBytes) is { } free ? $"{Units.Size(free)} free" : "";
         ShowLegs();
 
         var fresh = connected && !_stale;
         Figures.Opacity = fresh ? 1 : StaleOpacity;
         if (!fresh)
             Updated.Text = _lastHeard is { } at ? $"Last figures from {at:t}" : "";
-        foreach (var gauge in _gauges)
-            gauge.Paint(ActualTheme);
         GraphLine.Stroke = ThemeBrushes.Get(connected ? ThemeBrushes.Accent : ThemeBrushes.Tertiary, ActualTheme);
         GraphKey.Fill = GraphLine.Stroke;
         GraphArea.Visibility = connected ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>The facts under the server's name: connected with what it runs, on its way with a spinner, or not reachable.</summary>
-    private void ShowPills(ModeStatus status)
+    /// <summary>Under the server's name: how the connection stands, and for how long the agent has run.</summary>
+    private string Says(ModeStatus status) => status switch
     {
-        var theme = ActualTheme;
-        Pills.Children.Clear();
-        Pills.Children.Add(Pill.For(status, theme));
-        if (status == ModeStatus.Offline && _lastHeard is { } at)
-            Pills.Children.Add(Pill.Make($"Last heard {at:t}", theme));
-        if (status != ModeStatus.Connected)
-            return;
-        if ((_app.Queue.Queue as RemoteQueue)?.AgentVersion is { } version)
-            Pills.Children.Add(Pill.Make($"Agent {Core.Product.Describe(version)}", theme));
-        if (_last is { } stats)
+        ModeStatus.Connected => string.Join(", ", new[]
         {
-            // Linux says a lot after its version; all of it is in the tooltip
-            var end = stats.System.IndexOf(" #", StringComparison.Ordinal);
-            var system = Pill.Make(end > 0 ? stats.System[..end] : stats.System, theme);
-            ToolTipService.SetToolTip(system, stats.System);
-            Pills.Children.Add(system);
-            Pills.Children.Add(Pill.Make($"Up {Units.Time(TimeSpan.FromSeconds(stats.AgentUptimeSeconds))}", theme, glyph: "\uE823"));
-        }
-    }
+            "Connected",
+            (_app.Queue.Queue as RemoteQueue)?.AgentVersion is { } version ? $"agent {Product.Describe(version)}" : null,
+            _last is { } stats ? $"up {Units.Time(TimeSpan.FromSeconds(stats.AgentUptimeSeconds))}" : null,
+        }.OfType<string>()),
+        ModeStatus.Connecting => "Connecting…",
+        ModeStatus.Reconnecting => "Reconnecting…",
+        ModeStatus.Disconnecting => "Disconnecting…",
+        ModeStatus.Offline => _lastHeard is { } at ? $"Not reachable, last heard {at:t}" : "Not reachable",
+        _ => "Not in use",
+    };
 
     /// <summary>The two legs of the crossing: what moves along them, or why nobody can say.</summary>
     private void ShowLegs()
@@ -160,12 +145,12 @@ public sealed partial class ServerPage : Page
             case ModeStatus.Connected:
                 var items = _app.Queue.Queue?.Items ?? [];
                 var (downloading, coming) = (items.Count(i => i.State == QueueState.Downloading), items.Count(i => i.State == QueueState.Transferring));
-                ShowLeg(_sites, _app.Speed.Downloading, downloading == 0 ? "Nothing downloading" : $"{Files(downloading)} downloading");
-                ShowLeg(_here, _app.Speed.ComingOver, coming == 0 ? "Nothing coming here" : $"{Files(coming)} coming here");
+                ShowLeg(_sites, _app.Speed.Downloading, downloading == 0 ? "Nothing downloading" : Files(downloading));
+                ShowLeg(_here, _app.Speed.ComingOver, string.Join(", ", new[] { coming == 0 ? null : Files(coming), _pcRoom.Free is { } free ? $"{Units.Size(free)} free" : null }.OfType<string>()));
                 break;
             case ModeStatus.Offline:
-                _sites.Show("—", "", "The server keeps downloading", moving: false, theme);
-                _here.Show("—", "", "Transfers resume when it answers", moving: false, theme);
+                _sites.Show("—", "", "It keeps downloading", moving: false, theme);
+                _here.Show("—", "", "Files come once it answers", moving: false, theme);
                 break;
             default:
                 _sites.Show("…", "", "", moving: false, theme);
@@ -182,13 +167,6 @@ public sealed partial class ServerPage : Page
     }
 
     private static string Files(int count) => count == 1 ? "1 file" : $"{count} files";
-
-    /// <summary>The room left where files land here; a drive that's gone isn't mentioned.</summary>
-    private void ShowPcFree()
-    {
-        _pcRoom.Refresh(_app.Settings.DownloadFolder);
-        PcFree.Text = _pcRoom.Free is { } free ? $"{Units.Size(free)} free" : "";
-    }
 
     /// <summary>Ask the agent how it is doing (and for its log); one question at a time.</summary>
     private async Task RefreshAsync(bool log)
@@ -232,7 +210,7 @@ public sealed partial class ServerPage : Page
         if (_last is { } before && stats.TakenAt > before.TakenAt)
         {
             var share = Math.Max(0, (stats.AgentCpuSeconds - before.AgentCpuSeconds) / (stats.TakenAt - before.TakenAt).TotalSeconds);
-            _cpu.Set($"{share * 100:0.#}%", "Of one core, used by the agent", share);
+            _cpu.Set($"{share * 100:0.#}%", "of one core, for the agent", share);
         }
         else
         {
@@ -250,7 +228,7 @@ public sealed partial class ServerPage : Page
         if (stats is { DiskTotalBytes: { } disk and > 0, DiskFreeBytes: { } free })
         {
             var share = (double)(disk - free) / disk;
-            _disk.Set($"{share * 100:0}%", $"{Units.Size(free)} free of {Units.Size(disk)}", share, share >= DiskHighShare ? ThemeBrushes.Caution : ThemeBrushes.Tertiary);
+            _disk.Set($"{share * 100:0}%", $"{Units.Size(free)} free of {Units.Size(disk)}", share, warns: share >= DiskHighShare);
         }
         else
         {
@@ -264,7 +242,7 @@ public sealed partial class ServerPage : Page
 
         FactUptime.Text = Units.Time(TimeSpan.FromSeconds(stats.AgentUptimeSeconds));
         FactPcs.Text = stats.Sessions == 1 ? "1, this one" : $"{stats.Sessions}, this one included";
-        FactDownloads.Text = $"{stats.Downloading}, {stats.Waiting} waiting · {stats.Finished} done";
+        FactDownloads.Text = $"{stats.Downloading}, {stats.Waiting} waiting, {stats.Finished} done";
         FactMemory.Text = $"{Units.Size(stats.AgentMemoryBytes)}, {stats.AgentThreads} threads";
         FactHost.Text = stats.Host;
         ToolTipService.SetToolTip(FactHost, $"{stats.Host} · {stats.System}");
@@ -316,7 +294,7 @@ public sealed partial class ServerPage : Page
 
     private void OnFollowToggled(object sender, RoutedEventArgs e)
     {
-        if (Follow.IsOn)
+        if (Follow.IsChecked == true)
             _ = RefreshAsync(log: true);
     }
 
@@ -356,16 +334,12 @@ public sealed partial class ServerPage : Page
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
-        Layout(e.NewSize.Width >= WideWidth ? 4 : 2);
         Body.Padding = PageEdges.For(e.NewSize.Width);
-        SitesStop.Width = ServerStop.Width = PcStop.Width = narrow ? NarrowStopWidth : StopWidth;
+        Crossing.Padding = narrow ? new Thickness(19, 15, 19, 15) : new Thickness(31, 23, 31, 23);
+        (ServerName.FontSize, ServerName.LineHeight, ServerName.MaxWidth) = narrow ? (20, 28, 150) : (36, 44, 360);
+        ServerSays.MaxWidth = ServerName.MaxWidth;
         _sites.Fit(narrow);
         _here.Fit(narrow);
-        // the chart and the agent side by side, or one over the other
-        Grid.SetColumn(AgentCard, narrow ? 0 : 1);
-        Grid.SetRow(AgentCard, narrow ? 1 : 0);
-        SplitSecond.Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        Split.ColumnSpacing = narrow ? 0 : 8;
     }
 
     /// <summary>A leg's line reaches across it.</summary>
@@ -373,27 +347,6 @@ public sealed partial class ServerPage : Page
     {
         if (sender is Grid grid && grid.Children[0] is Line line)
             line.X2 = e.NewSize.Width;
-    }
-
-    /// <summary>Four figures to a row, or two in a narrow window.</summary>
-    private void Layout(int columns)
-    {
-        if (columns == _columns)
-            return;
-        _columns = columns;
-        Gauges.Children.Clear();
-        Gauges.ColumnDefinitions.Clear();
-        Gauges.RowDefinitions.Clear();
-        for (var c = 0; c < columns; c++)
-            Gauges.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (var r = 0; r < (_gauges.Length + columns - 1) / columns; r++)
-            Gauges.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        for (var i = 0; i < _gauges.Length; i++)
-        {
-            Grid.SetColumn(_gauges[i].Root, i % columns);
-            Grid.SetRow(_gauges[i].Root, i / columns);
-            Gauges.Children.Add(_gauges[i].Root);
-        }
     }
 
     private void OnGraphSizeChanged(object sender, SizeChangedEventArgs e) => DrawGraph();

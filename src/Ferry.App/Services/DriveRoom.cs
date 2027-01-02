@@ -17,9 +17,6 @@ public sealed class DriveRoom
     /// <summary>Bytes free, or null when the drive won't say (or hasn't yet).</summary>
     public long? Free { get; private set; }
 
-    /// <summary>How full it is, from 0 to 1, or null when the drive won't say (or hasn't yet).</summary>
-    public double? Used { get; private set; }
-
     /// <summary>A read found something else than before.</summary>
     public event Action? Changed;
 
@@ -35,7 +32,7 @@ public sealed class DriveRoom
     private async Task ReadAsync(string folder)
     {
         _reading = true;
-        var (free, used) = await Task.Run(() => Read(folder));
+        var free = await Task.Run(() => Read(folder));
         _reading = false;
         _readAt = Stopwatch.GetTimestamp();
         if (_folder != folder)
@@ -45,21 +42,19 @@ public sealed class DriveRoom
         }
         if (free == Free)
             return;
-        (Free, Used) = (free, used);
+        Free = free;
         Changed?.Invoke();
     }
 
-    private static (long? Free, double? Used) Read(string folder)
+    private static long? Read(string folder)
     {
         try
         {
-            var drive = new DriveInfo(folder);
-            var free = drive.AvailableFreeSpace;
-            return (free, 1 - (double)free / drive.TotalSize);
+            return new DriveInfo(folder).AvailableFreeSpace;
         }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
         {
-            return (null, null); // a drive that's gone, or a share that won't say: nothing is said about it
+            return null; // a drive that's gone, or a share that won't say: nothing is said about it
         }
     }
 }

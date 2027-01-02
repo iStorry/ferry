@@ -14,20 +14,20 @@ using Windows.System;
 namespace Ferry.App.Pages;
 
 /// <summary>
-/// The Browser's tabs as cards, a session at a time (docs/mocks/browser-tabs.html), over the tab that shows, which Escape goes
+/// The Browser's tabs as cards, a session at a time, over the tab that shows, which Escape goes
 /// back to. Looking into another session reads nothing: that waits until it is opened.
 /// </summary>
 public sealed partial class TabsPage : Page
 {
-    // narrower than this, the sessions are a strip across the top, as Settings has its sections
-    private const double SubnavWidth = 720;
-    private const double Subnav = 208;
+    // a session's chip is no wider than this, whatever its name
+    private const double LongestChip = 260;
 
-    // a card is its cell less its margin (6 a side), and this much taller than its picture for its name and facts
+    // a card is its cell less its margin (5 a side); its picture is inside its edge (4 a side), over its name and facts
     private const double MinCard = 196;
     private const double MinNarrowCard = 150;
-    private const double Margins = 12;
-    private const double TextHeight = 54;
+    private const double Margins = 10;
+    private const double Edge = 4;
+    private const double TextHeight = 58;
 
     private readonly AppServices _app = App.Services;
     private readonly TabSessions _sessions = App.Services.Tabs.Sessions;
@@ -35,7 +35,6 @@ public sealed partial class TabsPage : Page
     private readonly Dictionary<TabSession, RadioButton> _rows = [];
     private TabSession _viewing;
     private BrowserTab? _dragged; // the cards are the drag's until it is done
-    private bool _across;
     private string _listed = ""; // the sessions as they were last listed
 
     public TabsPage()
@@ -66,44 +65,33 @@ public sealed partial class TabsPage : Page
         ShowCards();
     }
 
-    /// <summary>The sessions, under whether they go or are kept. The list is made again only when it says something else, so it keeps the focus.</summary>
+    /// <summary>The sessions, each as a chip. They are made again only when it says something else, so the one with the focus keeps it.</summary>
     private void ShowSessions()
     {
         var sessions = _sessions.Sessions;
-        var listed = $"{_across} " + string.Join('\n', sessions.Select(session => $"{session.IsKept} {session.Tabs.Count} {HasNew(session)} {session.Name}"));
+        var listed = string.Join('\n', sessions.Select(session => $"{session.IsKept} {session.Tabs.Count} {HasNew(session)} {session.Name}"));
         if (listed != _listed || !sessions.All(_rows.ContainsKey))
         {
             _listed = listed;
             _rows.Clear();
             SessionItems.Children.Clear();
-            foreach (var (index, session) in sessions.Index())
-            {
-                if (!_across && (index == 0 || sessions[index - 1].IsKept != session.IsKept))
-                {
-                    SessionItems.Children.Add(new TextBlock
-                    {
-                        Text = session.IsKept ? "Kept" : "Until Ferry quits",
-                        Style = (Style)Application.Current.Resources["CaptionFaintStyle"],
-                        Margin = new Thickness(10, index == 0 ? 0 : 12, 0, 4),
-                    });
-                }
-                SessionItems.Children.Add(_rows[session] = RowFor(session));
-            }
+            foreach (var session in sessions)
+                SessionItems.Children.Add(_rows[session] = ChipFor(session));
         }
         foreach (var (session, row) in _rows)
             row.IsChecked = session == _viewing;
-        SessionHint.Visibility = sessions.Count == 1 && !_across ? Visibility.Visible : Visibility.Collapsed;
+        SessionHint.Visibility = sessions.Count == 1 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static bool HasNew(TabSession session) => session.Tabs.Any(tab => tab.NewFiles > 0);
 
-    private RadioButton RowFor(TabSession session)
+    private RadioButton ChipFor(TabSession session)
     {
-        var layout = new Grid { ColumnSpacing = 10 };
-        foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto })
-            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        var layout = new Grid { ColumnSpacing = 8 };
+        for (var column = 0; column < 4; column++)
+            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         layout.Children.Add(new FontIcon { Glyph = TabMenus.GlyphOf(session), FontSize = 14 });
-        var name = new TextBlock { Text = session.Name, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+        var name = new TextBlock { Text = session.Name, MaxWidth = LongestChip - 90, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
         Grid.SetColumn(name, 1);
         layout.Children.Add(name);
         if (HasNew(session))
@@ -118,11 +106,11 @@ public sealed partial class TabsPage : Page
 
         var row = new RadioButton
         {
-            Style = (Style)Application.Current.Resources["SubnavItemStyle"],
+            Style = (Style)Application.Current.Resources["SegmentItemStyle"],
             GroupName = "TabSessions",
             Content = layout,
             AllowDrop = true,
-            MaxWidth = Subnav,
+            MaxWidth = LongestChip,
             Tag = session,
         };
         AutomationProperties.SetName(row, string.Join(", ", new[]
@@ -158,13 +146,13 @@ public sealed partial class TabsPage : Page
         KeepButton.Visibility = here && !_viewing.IsKept ? Visibility.Visible : Visibility.Collapsed;
         OpenButton.Visibility = here ? Visibility.Collapsed : Visibility.Visible;
 
-        SessionFacts.Children.Clear();
-        SessionFacts.Children.Add(Pill.Make(BrowserTabViewModel.Count(_viewing.Tabs.Count, "tab"), ActualTheme));
-        if (_viewing.Tabs.Sum(tab => tab.NewFiles) is var added and > 0)
-            SessionFacts.Children.Add(Pill.Make(BrowserTabViewModel.Count(added, "new file"), ActualTheme, ThemeBrushes.Accent));
-        if (here)
-            SessionFacts.Children.Add(Pill.Make("In the Browser now", ActualTheme));
-        SessionFacts.Children.Add(_viewing.IsKept ? Pill.Make("Kept on this PC", ActualTheme, glyph: TabMenus.KeptGlyph) : Pill.Make("Goes when Ferry quits", ActualTheme));
+        SessionFacts.Text = string.Join(", ", new[]
+        {
+            BrowserTabViewModel.Count(_viewing.Tabs.Count, "tab"),
+            _viewing.Tabs.Sum(tab => tab.NewFiles) is var added and > 0 ? BrowserTabViewModel.Count(added, "new file") : null,
+            here ? "in the Browser now" : null,
+            _viewing.IsKept ? "kept on this PC" : "goes when Ferry quits",
+        }.OfType<string>());
     }
 
     private void ShowCards()
@@ -187,7 +175,7 @@ public sealed partial class TabsPage : Page
 
     private static string Words(BrowserTabViewModel card) => $"{card}, {card.Facts}";
 
-    private void OnFindChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) => ShowCards();
+    private void OnFindChanged(object sender, TextChangedEventArgs e) => ShowCards();
 
     private void OnCardClick(object sender, ItemClickEventArgs e)
     {
@@ -311,42 +299,14 @@ public sealed partial class TabsPage : Page
         }
     }
 
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var across = e.NewSize.Width < SubnavWidth;
-        SubnavColumn.Width = across ? new GridLength(0) : new GridLength(Subnav);
-        SubnavRow.Height = across ? GridLength.Auto : new GridLength(0);
-        Grid.SetColumnSpan(SubnavPanel, across ? 2 : 1);
-        Grid.SetRowSpan(SubnavPanel, across ? 1 : 2);
-        Grid.SetRow(Cards, across ? 1 : 0);
-        Grid.SetRowSpan(Cards, across ? 1 : 2);
-        SubnavPanel.BorderThickness = across ? new Thickness(0, 0, 0, 1) : new Thickness(0, 0, 1, 0);
-        SubnavScroller.HorizontalScrollMode = across ? ScrollMode.Enabled : ScrollMode.Disabled;
-        SubnavScroller.HorizontalScrollBarVisibility = across ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled;
-        SubnavScroller.VerticalScrollMode = across ? ScrollMode.Disabled : ScrollMode.Enabled;
-        SubnavBody.Orientation = SessionItems.Orientation = across ? Orientation.Horizontal : Orientation.Vertical;
-        SubnavBody.Padding = across ? new Thickness(8) : new Thickness(12, 24, 12, 12);
-        NewSessionButton.Margin = new Thickness(0, across ? 0 : 8, 0, 0);
-        SubnavTitle.Visibility = across ? Visibility.Collapsed : Visibility.Visible;
-        if (across == _across)
-            return;
-        _across = across;
-        ShowSessions();
-    }
-
-    /// <summary>As many cards a row as fit, as wide as fills it; in a narrow window the page's edges come in, and the actions and the find box get rows of their own.</summary>
+    /// <summary>As many cards a row as fit, as wide as fills it; in a narrow window the page's edges come in, and the actions get a row of their own.</summary>
     private void OnCardsSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
-        Cards.Padding = narrow ? new Thickness(10, 0, 10, 16) : new Thickness(26, 0, 26, 32);
+        Cards.Padding = narrow ? new Thickness(7, 0, 11, 16) : new Thickness(19, 0, 27, 32);
         Grid.SetRow(Actions, narrow ? 1 : 0);
         Grid.SetColumn(Actions, narrow ? 0 : 1);
-        Grid.SetColumnSpan(SessionTitle, narrow ? 2 : 1);
-        Grid.SetColumnSpan(SessionFacts, narrow ? 2 : 1);
-        Grid.SetRow(FindBox, narrow ? 3 : 2);
-        Grid.SetColumn(FindBox, narrow ? 0 : 1);
-        Grid.SetColumnSpan(FindBox, narrow ? 2 : 1);
-        FindBox.Width = narrow ? double.NaN : 180;
+        Grid.SetColumnSpan(SessionSays, narrow ? 2 : 1);
         SizeCards();
     }
 
@@ -363,7 +323,7 @@ public sealed partial class TabsPage : Page
         if (cell <= 0 || cell == grid.ItemWidth)
             return;
         grid.ItemWidth = cell;
-        grid.ItemHeight = Math.Ceiling((cell - Margins) * 10 / 16) + TextHeight + Margins;
+        grid.ItemHeight = Math.Ceiling((cell - Margins - 2 * Edge) * 10 / 16) + Edge + TextHeight + Margins;
 
         void SizeWhenThere()
         {

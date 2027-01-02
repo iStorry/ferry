@@ -18,27 +18,26 @@ namespace Ferry.App.Services;
 public delegate Task<(string Name, long? Size)> LinkReader(FileLink link, RequestDetails details, CancellationToken cancel);
 
 /// <summary>
-/// What is about to be added, before it is (docs/mocks/add.html): each link's name and size as its server gives them, which plugin
+/// What is about to be added, before it is: each link's name and size as its server gives them, which plugin
 /// reads it, where the files go, and for a file behind a login what to send with the requests. Reading the links goes on while the
 /// dialog is open, where the download will happen (<see cref="LinkReader"/>).
 /// </summary>
 public sealed class AddLinksDialog : IDisposable
 {
     private const int LinksAtOnce = 4;
-    private const double ListHeight = 180;
+    private const double ListHeight = 232;
 
     private readonly SiteCatalog _sites;
     private readonly IReadOnlyList<FileLink> _links;
     private readonly ElementTheme _theme;
-    private readonly List<(FileLink Link, TextBlock Name, TextBlock Size, TextBlock Figure, ProgressRing Reading, Border Tile, FontIcon Glyph)> _rows = [];
+    private readonly List<(FileLink Link, TextBlock Name, TextBlock Facts, ProgressRing Reading)> _rows = [];
     private readonly TextBox _name = new() { Header = "Save as" };
-    private readonly TextBlock _folder = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel _folder = new(); // the card that says where they go, made again for another folder
     private readonly TextBox _referer = new() { Header = "Referer", PlaceholderText = "The page the link came from" };
     private readonly TextBox _cookies = new() { Header = "Cookies", PlaceholderText = "name=value; name2=value2" };
     private readonly TextBox _headers = new() { Header = "More headers", PlaceholderText = "Name: value, one a line", AcceptsReturn = true, MinHeight = 72 };
     private readonly TextBox _checksum = new() { Header = "SHA-256 the finished file should have", PlaceholderText = "From the page you got the link from" };
     private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-    private readonly TextBlock _free = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
     private CancellationTokenSource _reading = new();
     private RequestDetails _details = RequestDetails.None;
     private string? _sha256;
@@ -78,111 +77,74 @@ public sealed class AddLinksDialog : IDisposable
 
     private StackPanel Build()
     {
-        var content = new StackPanel { Spacing = 12, MinWidth = 420 };
+        var content = new StackPanel { Spacing = 8, MinWidth = 440 };
         content.Children.Add(BuildLinks());
         if (_links.Count == 1)
             content.Children.Add(_name);
         if (!_onServer)
-            content.Children.Add(BuildFolder());
+        {
+            ShowFolder();
+            content.Children.Add(_folder);
+        }
         content.Children.Add(BuildDetails());
         _problem.Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, _theme);
         content.Children.Add(_problem);
         return content;
     }
 
-    private Border BuildLinks()
+    /// <summary>Each link on a card of its own; many scroll.</summary>
+    private ScrollViewer BuildLinks()
     {
-        var list = new StackPanel();
-        foreach (var (link, at) in _links.Select((link, at) => (link, at)))
+        var resources = Application.Current.Resources;
+        var list = new StackPanel { Spacing = 8 };
+        foreach (var link in _links)
         {
-            var glyph = new FontIcon { Glyph = "\uE71B", FontSize = 14, Foreground = ThemeBrushes.Get(ThemeBrushes.Secondary, _theme) };
-            var tile = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center, Background = ThemeBrushes.Get(ThemeBrushes.Subtle, _theme), Child = glyph };
-            var name = new TextBlock { Text = link.Label, TextTrimming = TextTrimming.CharacterEllipsis };
-            var size = new TextBlock { Text = "Reading…", TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["CaptionMutedStyle"] };
+            var name = new TextBlock { Text = link.Label, Style = (Style)resources["CardTitleStyle"], TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+            var facts = new TextBlock { Text = "Reading…", Style = (Style)resources["CaptionMutedStyle"], MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
             ToolTipService.SetToolTip(name, link.Original.ToString());
             var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             words.Children.Add(name);
-            words.Children.Add(size);
-            Grid.SetColumn(words, 1);
-            var figure = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = ThemeBrushes.Get(ThemeBrushes.Secondary, _theme) };
-            var reading = new ProgressRing { Width = 14, Height = 14, MinWidth = 14, MinHeight = 14, VerticalAlignment = VerticalAlignment.Center, IsActive = true };
-            var end = new Grid();
-            end.Children.Add(figure);
-            end.Children.Add(reading);
-            Grid.SetColumn(end, 2);
-            var grid = new Grid { ColumnSpacing = 12 };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.Children.Add(tile);
-            grid.Children.Add(words);
-            grid.Children.Add(end);
-            list.Children.Add(new Border
-            {
-                Padding = new Thickness(12, 7, 12, 7),
-                BorderThickness = at == 0 ? new Thickness(0) : new Thickness(0, 1, 0, 0),
-                BorderBrush = ThemeBrushes.Get(ThemeBrushes.CardStroke, _theme),
-                Child = grid,
-            });
-            _rows.Add((link, name, size, figure, reading, tile, glyph));
+            words.Children.Add(facts);
+            var reading = new ProgressRing { Width = 16, Height = 16, MinWidth = 16, MinHeight = 16, VerticalAlignment = VerticalAlignment.Center, IsActive = true };
+            Grid.SetColumn(reading, 1);
+            var row = new Grid { ColumnSpacing = 12 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(words);
+            row.Children.Add(reading);
+            list.Children.Add(new Border { Style = (Style)resources["CardStyle"], Child = row });
+            _rows.Add((link, name, facts, reading));
         }
-        return new Border
-        {
-            CornerRadius = new CornerRadius(12),
-            BorderThickness = new Thickness(1),
-            BorderBrush = ThemeBrushes.Get(ThemeBrushes.CardStroke, _theme),
-            Child = new ScrollViewer { Content = list, MaxHeight = ListHeight },
-        };
+        return new ScrollViewer { Content = list, MaxHeight = ListHeight, CornerRadius = new CornerRadius(20) };
     }
 
-    private Border BuildFolder()
+    private void ShowFolder()
     {
-        _folder.Text = _chosenFolder;
-        ToolTipService.SetToolTip(_folder, _chosenFolder);
-        ShowFree();
-        var icon = new FontIcon { Glyph = "\uE838", FontSize = 14, Foreground = ThemeBrushes.Get(ThemeBrushes.Secondary, _theme) };
-        _free.Foreground = ThemeBrushes.Get(ThemeBrushes.Secondary, _theme);
-        Grid.SetColumn(_folder, 1);
-        Grid.SetColumn(_free, 2);
-        var change = new Button { Content = "Change…", Style = (Style)Application.Current.Resources["SubtleButtonStyle"] };
+        var change = new Button { Content = "Change…", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
         change.Click += async (_, _) => await PickFolderAsync();
-        Grid.SetColumn(change, 3);
-        var row = new Grid { ColumnSpacing = 10 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(icon);
-        row.Children.Add(_folder);
-        row.Children.Add(_free);
-        row.Children.Add(change);
-        return new Border
-        {
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(12, 6, 6, 6),
-            BorderThickness = new Thickness(1),
-            BorderBrush = ThemeBrushes.Get(ThemeBrushes.CardStroke, _theme),
-            Background = ThemeBrushes.Get(ThemeBrushes.Sunk, _theme),
-            Child = row,
-        };
+        var card = SettingRows.Card($"Save to {Folders.Shorten(_chosenFolder)}", Free(), change);
+        ToolTipService.SetToolTip(card, _chosenFolder);
+        _folder.Children.Clear();
+        _folder.Children.Add(card);
     }
 
     /// <summary>The room left where they would go, if the drive says.</summary>
-    private void ShowFree()
+    private string Free()
     {
         try
         {
-            _free.Text = $"{Units.Size(new DriveInfo(_chosenFolder).AvailableFreeSpace)} free";
+            return $"{Units.Size(new DriveInfo(_chosenFolder).AvailableFreeSpace)} free";
         }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
         {
-            _free.Text = ""; // a drive that's gone, or a share that won't say: choosing it still says why when it is used
+            return ""; // a drive that's gone, or a share that won't say: choosing it still says why when it is used
         }
     }
 
-    private Expander BuildDetails()
+    /// <summary>What a file behind a login needs, and what to check it against, on a card that opens for them.</summary>
+    private Border BuildDetails()
     {
-        var fields = new StackPanel { Spacing = 8 };
+        var fields = new StackPanel { Spacing = 12, Margin = new Thickness(0, 12, 8, 8), Visibility = Visibility.Collapsed };
         if (_links.Count == 1)
             fields.Children.Add(_checksum);
         foreach (var box in new[] { _referer, _cookies, _headers })
@@ -198,13 +160,26 @@ public sealed class AddLinksDialog : IDisposable
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["CaptionMutedStyle"],
         });
-        return new Expander
+        var (title, what) = _links.Count == 1
+            ? ("Login and checksum", "Cookies, headers or a SHA-256, for a file behind a login")
+            : ("Login", "Cookies or headers, for files behind a login");
+        var open = new Button { Content = "Add", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"{title}: add");
+        open.Click += (_, _) =>
         {
-            Header = _links.Count == 1 ? "Checksum and login" : "Login",
-            Content = fields,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            var show = fields.Visibility == Visibility.Collapsed;
+            fields.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            open.Content = show ? "Hide" : "Add";
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"{title}: {(show ? "hide" : "add")}");
         };
+        var card = SettingRows.Card(title, what, open);
+        var row = card.Child;
+        card.Child = null;
+        var all = new StackPanel();
+        all.Children.Add(row);
+        all.Children.Add(fields);
+        card.Child = all;
+        return card;
     }
 
     private async Task PickFolderAsync()
@@ -215,9 +190,7 @@ public sealed class AddLinksDialog : IDisposable
         if (await picker.PickSingleFolderAsync() is not { } folder)
             return;
         _chosenFolder = folder.Path;
-        _folder.Text = folder.Path;
-        ToolTipService.SetToolTip(_folder, folder.Path);
-        ShowFree();
+        ShowFolder();
     }
 
     /// <summary>What was typed, as details; false, and it says why, while it can't be used.</summary>
@@ -259,7 +232,7 @@ public sealed class AddLinksDialog : IDisposable
         await Task.WhenAll(_rows.Select(row => ReadAsync(row, _details, slots, cancel)));
     }
 
-    private async Task ReadAsync((FileLink Link, TextBlock Name, TextBlock Size, TextBlock Figure, ProgressRing Reading, Border Tile, FontIcon Glyph) row, RequestDetails details, SemaphoreSlim slots, CancellationToken cancel)
+    private async Task ReadAsync((FileLink Link, TextBlock Name, TextBlock Facts, ProgressRing Reading) row, RequestDetails details, SemaphoreSlim slots, CancellationToken cancel)
     {
         try
         {
@@ -270,12 +243,11 @@ public sealed class AddLinksDialog : IDisposable
                 row.Name.Text = name;
                 if (_links.Count == 1)
                     _name.PlaceholderText = name;
-                row.Size.Text = _sites.NameOf(row.Link.SiteId) is { } plugin ? $"Read by {plugin}" : "";
-                row.Size.ClearValue(TextBlock.ForegroundProperty);
-                row.Figure.Text = size is { } bytes ? Units.Size(bytes) : "Size not known yet";
+                var facts = size is { } bytes ? Units.Size(bytes) : "Size not known yet";
+                row.Facts.Text = _sites.NameOf(row.Link.SiteId) is { } plugin ? $"{facts}, read by {plugin}" : facts;
+                row.Facts.ClearValue(TextBlock.ForegroundProperty);
                 row.Reading.IsActive = false;
                 row.Reading.Visibility = Visibility.Collapsed;
-                row.Glyph.Glyph = Glyphs.ForFile(name);
             }
             finally
             {
@@ -288,22 +260,22 @@ public sealed class AddLinksDialog : IDisposable
         }
         catch (StageException e)
         {
-            ShowNotRead(row.Size, row.Figure, row.Reading, e);
+            ShowNotRead(row.Facts, row.Reading, e);
         }
 #pragma warning disable CA1031 // whatever stopped this read, its row must stop saying it is reading, and the others go on
         catch (Exception e)
 #pragma warning restore CA1031
         {
             CrashLog.Write("reading a link", e);
-            ShowNotRead(row.Size, row.Figure, row.Reading, e);
+            ShowNotRead(row.Facts, row.Reading, e);
         }
     }
 
-    private void ShowNotRead(TextBlock size, TextBlock figure, ProgressRing reading, Exception why)
+    private void ShowNotRead(TextBlock facts, ProgressRing reading, Exception why)
     {
-        size.Text = why.Message;
-        size.Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, _theme);
-        figure.Text = "";
+        facts.Text = why.Message;
+        ToolTipService.SetToolTip(facts, why.Message); // a site's own words can be long
+        facts.Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, _theme);
         reading.IsActive = false;
         reading.Visibility = Visibility.Collapsed;
     }

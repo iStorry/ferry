@@ -11,7 +11,7 @@ using Windows.System;
 namespace Ferry.App.Pages;
 
 /// <summary>
-/// The app lock's PIN (docs/mocks/lock.html). It is checked as the last digit goes in. A wrong one shakes the
+/// The app lock's PIN. It is checked as the last digit goes in. A wrong one shakes the
 /// dots, the same each time: nothing says how many tries are left, or that the decoy opened instead of the app.
 /// </summary>
 public sealed partial class LockPage : Page
@@ -151,8 +151,11 @@ public sealed partial class LockPage : Page
         {
             var on = _wrong || i < _typed.Length;
             dot.Fill = on ? filled : null;
-            dot.StrokeThickness = on ? 0 : 1.5; // an empty dot is its outline, from the style, which follows the theme
+            dot.StrokeThickness = on ? 0 : 2; // an empty dot is its outline, from the style, which follows the theme
         }
+        // and the water behind rises, to the top with the last digit
+        Water.Height = new GridLength(_wrong ? 0 : _typed.Length, GridUnitType.Star);
+        Above.Height = new GridLength(AppLock.PinLength - (_wrong ? 0 : _typed.Length), GridUnitType.Star);
         AutomationName($"{_typed.Length} of {AppLock.PinLength} digits");
     }
 

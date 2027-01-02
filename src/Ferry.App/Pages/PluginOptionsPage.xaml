@@ -6,43 +6,27 @@
     xmlns:pages="using:Ferry.App.Pages"
     xmlns:services="using:Ferry.App.Services"
     SizeChanged="OnSizeChanged">
-    <!-- docs/mocks/plugins.html: every plugin's page has the same parts: what it reads, its keys, its options, what it can't do yet -->
+    <!-- every plugin's page has the same parts: its keys, its options, what it reads and what it can't do yet -->
     <ScrollViewer>
-        <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="4">
+        <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}" Spacing="8">
             <pages:PluginHeader x:Name="Header" Toggled="OnToggled" />
 
-            <StackPanel x:Name="ReadsGroup" Spacing="8">
-                <TextBlock Text="What it reads" Style="{StaticResource SectionHeaderStyle}" Margin="0,20,0,0" />
-                <services:WrapRow x:Name="Reads" Spacing="6" />
-            </StackPanel>
-
-            <StackPanel x:Name="KeysGroup" Spacing="4">
+            <StackPanel x:Name="KeysGroup" Spacing="8">
                 <TextBlock Text="Keys and logins" Style="{StaticResource SectionHeaderStyle}" />
-                <Border Style="{StaticResource SetCardStyle}"><StackPanel x:Name="KeyRows" /></Border>
+                <StackPanel x:Name="KeyRows" Spacing="8" />
             </StackPanel>
 
-            <StackPanel x:Name="OptionsGroup" Spacing="4">
+            <StackPanel x:Name="OptionsGroup" Spacing="8">
                 <TextBlock Text="Options" Style="{StaticResource SectionHeaderStyle}" />
-                <Border Style="{StaticResource SetCardStyle}"><StackPanel x:Name="Rows" /></Border>
+                <StackPanel x:Name="Rows" Spacing="8" />
             </StackPanel>
 
-            <StackPanel x:Name="LimitsGroup" Spacing="4">
-                <TextBlock Text="Good to know" Style="{StaticResource SectionHeaderStyle}" />
-                <Border CornerRadius="12" Padding="14,12" BorderThickness="1" Background="{ThemeResource FerrySunkBrush}" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
-                    <Grid ColumnSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xE946;" FontSize="14" VerticalAlignment="Top" Margin="0,3,0,0" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                        <StackPanel x:Name="Limits" Grid.Column="1" Spacing="4" />
-                    </Grid>
-                </Border>
-            </StackPanel>
+            <!-- what it works with, and what to expect of it (Build) -->
+            <services:TileGrid x:Name="Notes" LeastWidth="320" Margin="0,8,0,0" />
 
-            <StackPanel x:Name="InstalledGroup" Spacing="4">
+            <StackPanel x:Name="InstalledGroup" Spacing="8">
                 <TextBlock Text="Installed" Style="{StaticResource SectionHeaderStyle}" />
-                <Border Style="{StaticResource SetCardStyle}"><StackPanel x:Name="InstalledRows" /></Border>
+                <StackPanel x:Name="InstalledRows" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

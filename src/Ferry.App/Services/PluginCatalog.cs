@@ -30,10 +30,6 @@ public static class PluginCatalog
     /// <summary>What reads links without being asked to, in the order Ferry asks them.</summary>
     public static IReadOnlyList<SitePlugin> BuiltIns => [.. OfficialSites.Plugins.Where(plugin => plugin.BuiltIn)];
 
-    /// <summary>The names of what reads links now: what is part of Ferry, and each plugin for links that is on.</summary>
-    public static IEnumerable<string> LinkReaders(FerrySettings settings) =>
-        OfficialSites.Plugins.Where(plugin => plugin.About.Group == PluginGroup.Links && plugin.IsOn(settings)).Select(plugin => plugin.Name);
-
     public static PluginCard? Find(string name) => All.FirstOrDefault(card => card.Name == name);
 
     public static bool IsOn(PluginCard card, FerrySettings settings) => card.Name switch

@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Ferry.App.Pages;
 
-/// <summary>The top of a plugin's page. The page says what it is, what is on its switch and in its facts; the way back and the tile are kept here.</summary>
+/// <summary>The top of a plugin's page. The page says what it is, what is on its switch and in its facts; the way back and the card are kept here.</summary>
 public sealed partial class PluginHeader : UserControl
 {
     private Page? _page;
@@ -13,11 +13,7 @@ public sealed partial class PluginHeader : UserControl
     public PluginHeader()
     {
         InitializeComponent();
-        Loaded += (_, _) =>
-        {
-            if (!Beside)
-                BackButton.Focus(FocusState.Programmatic); // or it goes to the first thing that can take it, the box at the top
-        };
+        Loaded += (_, _) => BackButton.Focus(FocusState.Programmatic); // or it goes to the first thing that can take it, the box at the top
     }
 
     /// <summary>The plugin's name, which is also what a screen reader calls its switch.</summary>
@@ -31,12 +27,6 @@ public sealed partial class PluginHeader : UserControl
         }
     }
 
-    public string Glyph
-    {
-        get => TileIcon.Glyph;
-        set => TileIcon.Glyph = value;
-    }
-
     /// <summary>What the plugin does, in a line under its name.</summary>
     public string What
     {
@@ -44,28 +34,28 @@ public sealed partial class PluginHeader : UserControl
         set => Summary.Text = value;
     }
 
-    /// <summary>The page sits beside the list on the Plugins page rather than instead of it, so there is no going back to the list.</summary>
-    public bool Beside { get; private set; }
-
     public event RoutedEventHandler? Toggled
     {
         add => Toggle.Toggled += value;
         remove => Toggle.Toggled -= value;
     }
 
-    /// <param name="page">the page it heads, whose frame it goes back in</param>
-    /// <param name="beside">see <see cref="Beside"/></param>
-    public void OpenedIn(Page page, bool beside)
-    {
-        (_page, Beside) = (page, beside);
-        BackButton.Visibility = beside ? Visibility.Collapsed : Visibility.Visible;
-    }
+    /// <summary>The page it heads, whose frame it goes back in.</summary>
+    public void OpenedIn(Page page) => _page = page;
 
-    public void ShowTile(bool on) => PluginTile.Show(Tile, TileIcon, on, ActualTheme);
+    /// <summary>A plugin that is on has its card filled.</summary>
+    public void ShowOn(bool on) => OnLevel.Share = on ? 1 : 0;
 
     public void ShowProblem(string title, string message) => (Problem.Title, Problem.Message, Problem.IsOpen) = (title, message, true);
 
     public void GoBack() => _page?.Frame.GoBack(new DrillInNavigationTransitionInfo());
 
     private void OnBack(object sender, RoutedEventArgs e) => GoBack();
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
+        (Heading.FontSize, Heading.LineHeight) = narrow ? (40, 46) : (64, 68);
+        Words.Padding = narrow ? new Thickness(23, 19, 15, 15) : new Thickness(35, 27, 23, 23);
+    }
 }

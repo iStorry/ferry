@@ -71,18 +71,16 @@ public sealed class AlbumCardViewModel(AlbumCard album) : INotifyPropertyChanged
     /// <summary>"2.13 GB", once the album's page says it.</summary>
     public string SizeText { get; private set; } = "";
 
-    /// <summary>"663 files · 2.13 GB", under the card's name; the size once it is known.</summary>
-    public string Facts => SizeText.Length > 0 ? $"{FilesText} · {SizeText}" : FilesText;
+    /// <summary>"663 files · 2.13 GB", under the card's name; the size once it is known. While the album goes to Downloads, that.</summary>
+    public string Facts => DownloadNote.Length > 0 ? DownloadNote : SizeText.Length > 0 ? $"{FilesText} · {SizeText}" : FilesText;
 
-    /// <summary>The pointer is on the card: its outline and its action show.</summary>
+    /// <summary>The pointer is on the card: its outline shows.</summary>
     public bool IsPointerOver { get; private set; }
 
     public double HoverOpacity => IsPointerOver ? 1 : 0;
 
     /// <summary>"Adding…", then "663 added": the album going to Downloads from its card.</summary>
     public string DownloadNote { get; private set; } = "";
-
-    public Visibility HasDownloadNote => DownloadNote.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The album is being read to go to Downloads: its card doesn't send it twice meanwhile.</summary>
     public bool Downloading { get; private set; }
@@ -98,7 +96,7 @@ public sealed class AlbumCardViewModel(AlbumCard album) : INotifyPropertyChanged
     public void ShowDownload(string note, bool downloading, bool added = false)
     {
         (DownloadNote, Downloading, Added) = (note, downloading, added || Added);
-        foreach (var name in new[] { nameof(DownloadNote), nameof(HasDownloadNote), nameof(DoneOpacity), nameof(ArrowOpacity) })
+        foreach (var name in new[] { nameof(Facts), nameof(DoneOpacity), nameof(ArrowOpacity) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
@@ -107,7 +105,7 @@ public sealed class AlbumCardViewModel(AlbumCard album) : INotifyPropertyChanged
         if (over == IsPointerOver)
             return;
         IsPointerOver = over;
-        foreach (var name in new[] { nameof(IsPointerOver), nameof(HoverOpacity) })
+        foreach (var name in new[] { nameof(HoverOpacity) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 

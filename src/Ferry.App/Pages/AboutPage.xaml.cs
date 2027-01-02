@@ -8,24 +8,21 @@ using Windows.System;
 
 namespace Ferry.App.Pages;
 
-/// <summary>Version, updates, source, license and notices (docs/mocks/about.html). Reached from Settings; a decoy has no Settings, and this as a place of its own.</summary>
+/// <summary>Version, updates, source, license and notices. Reached from Settings; a decoy has no Settings, and this as a place of its own.</summary>
 public sealed partial class AboutPage : Page
 {
-    // narrower than this, the update's buttons go under its words: there can be three of them
-    private const double UpdateButtonsWidth = 820;
-
     private readonly Updater _updater = App.Services.Updater;
 
     public AboutPage()
     {
         InitializeComponent();
-        VersionText.Text = $"Version {Product.Describe(Product.Build)} · .NET {Environment.Version.ToString(2)} · Windows App SDK";
+        VersionText.Text = $"Version {Product.Describe(Product.Build)}, on .NET {Environment.Version.ToString(2)} and the Windows App SDK";
         BackToSettings.Visibility = App.Services.IsDecoy ? Visibility.Collapsed : Visibility.Visible;
-        ActualThemeChanged += (_, _) => ShowUpdate();
         Loaded += (_, _) =>
         {
             _updater.Changed += ShowUpdate;
             ShowUpdate();
+            BackToSettings.Focus(FocusState.Programmatic); // or it goes to the first thing that can take it, the box at the top
         };
         Unloaded += (_, _) => _updater.Changed -= ShowUpdate;
     }
@@ -41,30 +38,7 @@ public sealed partial class AboutPage : Page
     private void ShowUpdate()
     {
         var state = _updater.State;
-        UpdateRing.IsActive = state is UpdateState.Checking;
-        UpdateRing.Visibility = state is UpdateState.Checking ? Visibility.Visible : Visibility.Collapsed;
-        UpdateIcon.Visibility = state is UpdateState.Checking ? Visibility.Collapsed : Visibility.Visible;
-        UpdateIcon.Glyph = state switch
-        {
-            UpdateState.Available or UpdateState.Downloading => "\uE896",
-            UpdateState.Failed => "\uE7BA",
-            UpdateState.UpToDate => "\uE930",
-            _ => "\uE895",
-        };
-        // the accent only while it comes down; coral for a real problem
-        var tone = state switch
-        {
-            UpdateState.Downloading => ThemeBrushes.Accent,
-            UpdateState.UpToDate => ThemeBrushes.Success,
-            UpdateState.Failed => ThemeBrushes.Critical,
-            _ => null,
-        };
-        var brush = ThemeBrushes.Get(tone ?? ThemeBrushes.Secondary, ActualTheme);
-        UpdateIcon.Foreground = brush;
-        UpdateTile.Background = tone is null ? ThemeBrushes.Get(ThemeBrushes.Subtle, ActualTheme) : Pill.Wash(brush);
-        UpdateTitle.FontWeight = state is UpdateState.Available or UpdateState.Downloading ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-        UpdateProgress.Visibility = state == UpdateState.Downloading ? Visibility.Visible : Visibility.Collapsed;
-        UpdateProgress.Value = _updater.Progress;
+        Filled.Share = state == UpdateState.Downloading ? _updater.Progress : 1;
         var checkedAt = _updater.CheckedAt is { } at
             ? $"Checked {at.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)}"
             : "Not checked yet";
@@ -82,7 +56,7 @@ public sealed partial class AboutPage : Page
         UpdateButtons.Children.Clear();
         if (state == UpdateState.Available)
         {
-            var quiet = (Style)Application.Current.Resources["SubtleButtonStyle"];
+            var quiet = (Style)Application.Current.Resources["PillButtonStyle"];
             var skip = new Button { Content = "Skip this version", Style = quiet };
             skip.Click += (_, _) => _updater.Skip();
             var notes = new Button { Content = "What's new", Style = quiet };
@@ -90,7 +64,7 @@ public sealed partial class AboutPage : Page
             var install = new Button
             {
                 Content = Updater.IsInstalled ? "Install and restart" : "Get it",
-                Style = (Style)Application.Current.Resources["AccentButtonStyle"],
+                Style = (Style)Application.Current.Resources["InkPillStyle"],
             };
             install.Click += async (_, _) => await InstallAsync();
             UpdateButtons.Children.Add(skip);
@@ -99,7 +73,7 @@ public sealed partial class AboutPage : Page
         }
         else if (state != UpdateState.Downloading)
         {
-            var check = new Button { Content = "Check for updates", IsEnabled = state != UpdateState.Checking };
+            var check = new Button { Content = "Check for updates", IsEnabled = state != UpdateState.Checking, Style = (Style)Application.Current.Resources["InkPillStyle"] };
             check.Click += async (_, _) => await _updater.CheckAsync(manual: true);
             UpdateButtons.Children.Add(check);
         }
@@ -121,27 +95,19 @@ public sealed partial class AboutPage : Page
             await window.InstallUpdateAsync(setup);
     }
 
+    private void OnNotices(object sender, RoutedEventArgs e)
+    {
+        var show = Notices.Visibility == Visibility.Collapsed;
+        Notices.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        NoticesButton.Content = show ? "Hide" : "Show";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(NoticesButton, $"{NoticesButton.Content} the third-party notices");
+    }
+
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
         PageLayout.Padding = PageEdges.For(e.NewSize.Width);
-
-        var under = e.NewSize.Width < UpdateButtonsWidth;
-        Grid.SetRow(UpdateButtons, under ? 2 : 0);
-        Grid.SetColumn(UpdateButtons, under ? 1 : 2);
-        Grid.SetColumnSpan(UpdateButtons, under ? 2 : 1);
-        UpdateButtons.Margin = new Thickness(0, under ? 10 : 0, 0, 0);
-
-        // the three link cards side by side, or one over the other
-        LinkCards.ColumnSpacing = narrow ? 0 : 8;
-        LinkCards.RowSpacing = narrow ? 8 : 0;
-        for (var i = 0; i < LinkCards.Children.Count; i++)
-        {
-            var card = (FrameworkElement)LinkCards.Children[i];
-            Grid.SetColumn(card, narrow ? 0 : i);
-            Grid.SetRow(card, narrow ? i : 0);
-        }
-        var rest = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        (LinkCards.ColumnDefinitions[1].Width, LinkCards.ColumnDefinitions[2].Width) = (rest, rest);
+        Words.Padding = narrow ? new Thickness(23, 19, 15, 15) : new Thickness(35, 31, 23, 23);
+        (Wordmark.FontSize, Wordmark.LineHeight) = narrow ? (72, 72) : (112, 104);
     }
 }

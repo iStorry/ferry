@@ -10,7 +10,7 @@ using Windows.UI.Text;
 namespace Ferry.App.ViewModels;
 
 /// <summary>
-/// A Browser tab as the sidebar lists it and the Tabs page shows it on a card (docs/mocks/browser-tabs.html): what it is, how
+/// A Browser tab as the sidebar lists it and the Tabs page shows it on a card: what it is, how
 /// it stands, and what is new in it. Only what moves or is new has the accent.
 /// </summary>
 public sealed class BrowserTabViewModel(BrowserTab tab, BrowserTabs tabs) : INotifyPropertyChanged

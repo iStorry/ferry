@@ -1,5 +1,4 @@
 using Ferry.App.Services;
-using Ferry.App.ViewModels;
 using Ferry.Core;
 using Ferry.Core.Settings;
 using Ferry.Core.Text;
@@ -10,21 +9,24 @@ using Windows.Storage.Pickers;
 
 namespace Ferry.App.Pages;
 
-/// <summary>The server setup: the server's login, its key, setting up, and done (docs/mocks/welcome.html).</summary>
+/// <summary>The server setup: the server's login, its key, setting up, and done.</summary>
 public sealed partial class ServerSetupPage : Page
 {
-    private static readonly string[] StepNames = ["Your server", "Confirm it is yours", "Set it up", "Ready"];
+    private static readonly (string Title, string Says)[] Steps =
+    [
+        ("Your server", "Any Linux server you can log in to with SSH (x64 or arm64). Ferry logs in once with your password and swaps it for a key of its own; the password isn't saved. Nothing runs as root and no port is opened."),
+        ("Is this your server?", ""), // what to say depends on the key (Trust)
+        ("Setting it up", "This takes a minute; the agent is about 15 MB."),
+        ("Server mode is on", "Links you add are downloaded by your server, then brought to this PC and checked. Closing Ferry doesn't stop them."),
+    ];
 
     private readonly AppServices _app = App.Services;
-    private bool _keyConfirmed;
-    private int? _step;
-    private bool _showOwnSteps = true;
     private bool _left;
     private FirstRunSetup? _firstRun;
     private TaskCompletionSource<bool>? _trust;
     private bool _settingUp;
     private CancellationTokenSource? _setupCancel;
-    private (FontIcon Icon, ProgressRing Ring)? _current;
+    private (Level Level, FontIcon Icon, ProgressRing Ring)? _current;
 
     public ServerSetupPage()
     {
@@ -44,20 +46,16 @@ public sealed partial class ServerSetupPage : Page
         _ = CheckSshAsync(); // the form is usable meanwhile; the bar appears if there's no client
     }
 
-    private void Show(FrameworkElement panel, int? step = null)
+    private void Show(FrameworkElement panel, int step)
     {
         foreach (var each in new FrameworkElement[] { ServerPanel, HostKeyPanel, WorkingPanel, DonePanel })
             each.Visibility = each == panel ? Visibility.Visible : Visibility.Collapsed;
-        _step = step;
-        ShowOwnSteps(_showOwnSteps);
-        if (step is { } n)
-        {
-            var steps = StepNames.Select((name, i) => new SetupStep(i + 1, name,
-                Done: i < n && (i != 1 || _keyConfirmed), // or it never got as far as the host key
-                Current: i == n)).ToList();
-            Stepper.ItemsSource = steps;
-            _firstRun?.Steps(steps);
-        }
+        // in the first run, its own steps came before these
+        var before = _firstRun?.Before ?? 0;
+        StepCount.Text = $"Step {before + step + 1} of {before + Steps.Length}";
+        (StepTitle.Text, StepSays.Text) = Steps[step];
+        Come.Share = (double)(before + step + 1) / (before + Steps.Length);
+        _firstRun?.At(Come.Share);
         Control? main = panel == ServerPanel ? HostBox : panel == HostKeyPanel ? TrustButton : panel == DonePanel ? FinishButton : null;
         if (main is not null)
             DispatcherQueue.TryEnqueue(() => main.Focus(FocusState.Programmatic)); // once it has been laid out
@@ -67,19 +65,12 @@ public sealed partial class ServerSetupPage : Page
     public void Attach(FirstRunSetup firstRun)
     {
         _firstRun = firstRun;
-        Body.Padding = firstRun.Padding;
+        BackToPlugin.Visibility = Visibility.Collapsed;
         Restart();
     }
 
     /// <summary>Back at the login, what was typed still there.</summary>
     public void Restart() => Show(ServerPanel, 0);
-
-    /// <summary>Whether the steps show above the page; the first run has its own, beside it, when there's room.</summary>
-    public void ShowOwnSteps(bool show)
-    {
-        _showOwnSteps = show;
-        Stepper.Visibility = show && _step is not null ? Visibility.Visible : Visibility.Collapsed;
-    }
 
     private async void OnTryAgain(object sender, RoutedEventArgs e)
     {
@@ -198,9 +189,7 @@ public sealed partial class ServerSetupPage : Page
     private async Task RunSetupAsync(ServerSetupRequest request)
     {
         Tasks.Children.Clear();
-        TasksCard.Visibility = Visibility.Collapsed;
         _current = null;
-        _keyConfirmed = false;
         SetupError.IsOpen = false;
         FailedButtons.Visibility = Visibility.Collapsed;
         Show(WorkingPanel, 2);
@@ -221,10 +210,7 @@ public sealed partial class ServerSetupPage : Page
         }
         catch (OperationCanceledException)
         {
-            MarkCurrent(failed: true);
-            (SetupError.Message, SetupError.IsOpen) = ("Cancelled.", true);
-            FailedButtons.Visibility = Visibility.Visible;
-            Show(WorkingPanel, 2);
+            Stopped("You cancelled it.");
         }
 #pragma warning disable CA1031 // whatever it was, the page says so and offers the way back, rather than spinning for ever
         catch (Exception ex)
@@ -232,16 +218,23 @@ public sealed partial class ServerSetupPage : Page
         {
             if (ex is not (StageException or HostKeyChangedException or AgentVersionException or SettingsException or IOException or UnauthorizedAccessException or InvalidDataException))
                 CrashLog.Write("setting up the server", ex);
-            MarkCurrent(failed: true);
-            (SetupError.Message, SetupError.IsOpen) = (ex.Message, true);
-            FailedButtons.Visibility = Visibility.Visible;
-            Show(WorkingPanel, 2);
+            Stopped(ex.Message);
         }
         finally
         {
             _setupCancel = null;
             CancelSetup.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private void Stopped(string why)
+    {
+        MarkCurrent(failed: true);
+        (SetupError.Message, SetupError.IsOpen) = (why, true);
+        FailedButtons.Visibility = Visibility.Visible;
+        Show(WorkingPanel, 2);
+        (StepTitle.Text, StepSays.Text) = ("Setup stopped", "Nothing was saved on this PC.");
+        DispatcherQueue.TryEnqueue(() => TryAgainButton.Focus(FocusState.Programmatic)); // once it has been laid out
     }
 
     /// <summary>Asked on SSH's thread with the server's fingerprint: show it, and wait for the answer.</summary>
@@ -252,8 +245,8 @@ public sealed partial class ServerSetupPage : Page
         DispatcherQueue.TryEnqueue(() =>
         {
             Fingerprint.Text = fingerprint;
-            HostKeyLead.Text = HostKeyWords(fingerprint);
             Show(HostKeyPanel, 1);
+            StepSays.Text = HostKeyWords(fingerprint);
         });
         return answer.Task.GetAwaiter().GetResult();
     }
@@ -272,7 +265,6 @@ public sealed partial class ServerSetupPage : Page
 
     private void OnTrust(object sender, RoutedEventArgs e)
     {
-        _keyConfirmed = true;
         Show(WorkingPanel, 2);
         _trust?.TrySetResult(true);
     }
@@ -283,30 +275,24 @@ public sealed partial class ServerSetupPage : Page
         _trust?.TrySetResult(false);
     }
 
-    /// <summary>A new step began: the previous one is done. Each is a row of the card, with a line above all but the first.</summary>
+    /// <summary>A new step began: the previous one is done, and its card filled.</summary>
     private void Step(string text)
     {
         MarkCurrent(failed: false);
-        var content = new Grid { ColumnSpacing = 12 };
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var ring = new ProgressRing { Width = 16, Height = 16, IsActive = true, Foreground = ThemeBrushes.Get(ThemeBrushes.Accent, ActualTheme) };
-        var icon = new FontIcon { Glyph = "\uE930", FontSize = 16, Visibility = Visibility.Collapsed };
-        content.Children.Add(ring);
-        content.Children.Add(icon);
-        var label = new TextBlock { Text = text, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(label, 1);
-        content.Children.Add(label);
-        Tasks.Children.Add(new Border
+        var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(23, 15, 23, 15) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(new TextBlock { Text = text, Style = (Style)Application.Current.Resources["CardTitleStyle"], TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        var ring = new ProgressRing { Width = 16, Height = 16, IsActive = true };
+        var icon = new FontIcon { FontSize = 16, Visibility = Visibility.Collapsed };
+        foreach (var mark in new FrameworkElement[] { ring, icon })
         {
-            Style = (Style)Application.Current.Resources["SetRowStyle"],
-            Padding = new Thickness(14, 8, 14, 8),
-            MinHeight = 48,
-            BorderThickness = new Thickness(0, Tasks.Children.Count == 0 ? 0 : 1, 0, 0),
-            Child = content,
-        });
-        TasksCard.Visibility = Visibility.Visible;
-        _current = (icon, ring);
+            Grid.SetColumn(mark, 1);
+            row.Children.Add(mark);
+        }
+        var level = new Level();
+        Tasks.Children.Add(new Border { Style = (Style)Application.Current.Resources["CardStyle"], Padding = default, MinHeight = 60, Child = new Grid { Children = { level, row } } });
+        _current = (level, icon, ring);
     }
 
     private void MarkCurrent(bool failed)
@@ -316,15 +302,14 @@ public sealed partial class ServerSetupPage : Page
         current.Ring.IsActive = false;
         current.Ring.Visibility = Visibility.Collapsed;
         current.Icon.Visibility = Visibility.Visible;
-        current.Icon.Glyph = failed ? "\uEA39" : "\uE930";
-        current.Icon.Foreground = ThemeBrushes.Get(failed ? ThemeBrushes.Critical : ThemeBrushes.Success, ActualTheme);
+        current.Icon.Glyph = failed ? "\uE711" : "\uE73E";
+        current.Icon.Foreground = ThemeBrushes.Get(failed ? ThemeBrushes.Critical : ThemeBrushes.Primary, ActualTheme);
+        current.Level.Share = failed ? 0 : 1;
         _current = null;
     }
 
     private void ShowDone(ServerSetupResult done)
     {
-        DoneBar.Title = $"{done.Display} is ready";
-        DoneBar.Message = done.FreeBytes is { } free ? $"The agent answered and has {Units.Size(free)} to work with." : "The agent answered.";
         Summary.Children.Clear();
         Summary.RowDefinitions.Clear();
         (string, string)[] rows =
@@ -351,6 +336,7 @@ public sealed partial class ServerSetupPage : Page
             Summary.Children.Add(value);
         }
         Show(DonePanel, 3);
+        StepSays.Text = $"{done.Display} answered{(done.FreeBytes is { } free ? $" and has {Units.Size(free)} to work with" : "")}. {Steps[3].Says}";
     }
 
     private void OnFinish(object sender, RoutedEventArgs e)
@@ -360,13 +346,32 @@ public sealed partial class ServerSetupPage : Page
         else
             App.Window?.ShowDownloads();
     }
+
+    /// <summary>A number's box in WinUI keeps its own padding, so its text sits higher than the others'.</summary>
+    private void OnPortLoaded(object sender, RoutedEventArgs e)
+    {
+        if (VisualTree.Descendant<TextBox>(PortBox) is { } box)
+            box.Padding = HostBox.Padding;
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
+        Body.Padding = _firstRun is not null ? new Thickness(0, 12, PageEdges.For(e.NewSize.Width).Right, 32) : PageEdges.For(e.NewSize.Width); // the first run keeps the left edge
+        Words.Padding = narrow ? new Thickness(23, 19, 23, 19) : new Thickness(35, 27, 35, 27);
+        (StepTitle.FontSize, StepTitle.LineHeight) = narrow ? (36, 42) : (56, 60);
+        Grid.SetColumnSpan(HostBox, narrow ? 3 : 1);
+        Grid.SetRow(UserBox, narrow ? 1 : 0);
+        Grid.SetRow(PortBox, narrow ? 1 : 0);
+        Grid.SetColumn(UserBox, narrow ? 0 : 1);
+        Grid.SetColumnSpan(UserBox, narrow ? 2 : 1);
+    }
 }
 
 /// <summary>What the first run hears from the server's setup when it has that page among its own steps.</summary>
+/// <param name="Before">how many steps the first run had before these</param>
 /// <param name="Back">leaving, with nothing kept</param>
 /// <param name="Done">the server is set up</param>
 /// <param name="Finish">on to the app</param>
-/// <param name="Steps">the steps, as they now are</param>
-/// <param name="Padding">where its pages start, so nothing jumps from one step to the next</param>
-/// <param name="Chosen">the settings chosen in the first run, which the server should have from the start</param>
-public sealed record FirstRunSetup(Action Back, Action Done, Action Finish, Action<IReadOnlyList<SetupStep>> Steps, Thickness Padding);
+/// <param name="At">how far all the steps have come, from 0 to 1</param>
+public sealed record FirstRunSetup(int Before, Action Back, Action Done, Action Finish, Action<double> At);

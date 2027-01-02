@@ -3,15 +3,23 @@
 <!--
   The viewer's page (MediaViewer). It stays open while the window goes from file to file and album to album: Ferry posts
   each one to it ({t:"show"}), so a video in full screen stays there, and nothing flashes between them. What it can't do
-  itself it posts back: the file or album before or after, closing, and what it remembers (volume, speed, where each
-  video was left).
+  itself it posts back: the file or album before or after, downloading, closing, and what it remembers (volume, speed,
+  where each video was left).
 -->
 <style>
-:root{--fg:#e8edf2;--dim:rgba(232,237,242,.66);--accent:#4cc2ff;--panel:rgba(24,26,31,.9);--line:rgba(255,255,255,.12)}
+/* --wash is the accent's, which Ferry puts here (MediaViewer.PlayerPage) */
+:root{--ground:#101517;--card:#1b2225;--ink:#f0f5f6;--on-ink:#101517;--dim:#a6b3b8;--soft:rgba(240,245,246,.1);--soft-over:rgba(240,245,246,.16);--wash:/*wash*/#12574f}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#000;color:var(--fg);font:13px "Segoe UI Variable Text","Segoe UI",sans-serif;overflow:hidden;user-select:none}
-.i{font-family:"Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal;font-size:16px;line-height:1}
-#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+html,body{margin:0;height:100%;background:var(--ground);color:var(--ink);font:14px "Segoe UI Variable Text","Segoe UI",sans-serif;overflow:hidden;user-select:none}
+.i{font-family:"Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal;font-size:16px;line-height:1;font-weight:400}
+
+/* the picture over the controls; in full screen it has the whole screen, and they come over it with the pointer */
+#stage{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;padding:8px 24px 20px}
+#view{position:relative;flex:1;min-height:0;border-radius:28px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center}
+.full #stage{padding:0;display:block}
+.full #view{position:absolute;inset:0;border-radius:0}
+.full #bar{position:absolute;left:0;right:0;bottom:0;padding:64px 24px 20px;background:linear-gradient(transparent,rgba(16,21,23,.85) 55%);transition:opacity .25s}
+.full .idle #bar,.full #stage.idle #bar,.full #stage.idle #top{opacity:0;pointer-events:none}
 #stage.idle,#stage.idle *{cursor:none!important}
 video{width:100%;height:100%;background:#000;display:none;outline:0}
 #pic{position:absolute;inset:0;display:none;align-items:center;justify-content:center;overflow:hidden}
@@ -20,126 +28,123 @@ video{width:100%;height:100%;background:#000;display:none;outline:0}
 #pic.zoomed img{max-width:none;max-height:none;margin:auto;flex:none;cursor:grab}
 #pic.zoomed.panning img{cursor:grabbing}
 .video #v{display:block}.picture #pic{display:flex}
-.video .forpic,.picture .forvideo{display:none!important}
+#stage:not(.picture) .forpic,.picture .forvideo{display:none!important}
 
 /* notes: loading, or what went wrong */
-#note{position:absolute;inset:0;display:none;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:#0b0d10;padding:24px}
+#note{position:absolute;inset:0;display:none;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:var(--card);padding:24px}
 #note.on{display:flex}
-#noteText{max-width:480px;text-align:center;line-height:1.55;color:var(--dim)}
-#note .hint{font-size:12px;color:rgba(232,237,242,.45)}
-.spin{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:var(--accent);animation:r .8s linear infinite}
+#noteText{max-width:520px;text-align:center;font-size:16px;line-height:24px}
+#note .hint{color:var(--dim)}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--soft-over);border-top-color:var(--ink);animation:r .8s linear infinite}
 #note:not(.busy) .spin{display:none}
 #buffering{position:absolute;display:none;pointer-events:none}
 #buffering.on{display:block}
 @keyframes r{to{transform:rotate(360deg)}}
 
-/* the controls along the bottom, and what sits over the picture */
-#bar{position:absolute;left:0;right:0;bottom:0;padding:40px 14px 8px;background:linear-gradient(transparent,rgba(0,0,0,.55) 45%,rgba(0,0,0,.8));transition:opacity .25s}
-#top{position:absolute;left:0;right:0;top:0;padding:14px 18px 40px;background:linear-gradient(rgba(0,0,0,.75),transparent);display:none;transition:opacity .25s}
+#top{position:absolute;left:0;right:0;top:0;padding:20px 28px 48px;background:linear-gradient(rgba(16,21,23,.8),transparent);display:none;transition:opacity .25s;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .full #top{display:block}
-#top .album{font-size:12px;color:var(--dim)}#top .name{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.edge{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:88px;border:0;border-radius:10px;background:rgba(0,0,0,.35);color:var(--fg);display:grid;place-items:center;cursor:pointer;transition:opacity .25s,background .15s}
-.edge:hover{background:rgba(0,0,0,.6)}.edge .i{font-size:22px}
-#ePrev{left:14px}#eNext{right:14px}
-.edge[hidden]{display:none}
-.idle #bar,.idle #top,.idle .edge{opacity:0;pointer-events:none}
-.row{display:flex;align-items:center;gap:2px}
-.row .grow{flex:1}
-.b{background:none;border:0;color:var(--fg);min-width:36px;height:36px;padding:0 8px;border-radius:6px;display:inline-grid;place-items:center;cursor:pointer;font:inherit}
-.b:hover{background:rgba(255,255,255,.12)}
-.b:disabled{opacity:.3;cursor:default;background:none}
-.b.on{color:var(--accent)}
-.b.big .i{font-size:20px}
-.txt{font-variant-numeric:tabular-nums;color:var(--dim);padding:0 8px;white-space:nowrap}
-.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px}
-.pill .sw{width:26px;height:14px;border-radius:7px;background:rgba(255,255,255,.28);position:relative;transition:background .15s}
-.pill .sw::after{content:"";position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .15s}
-.pill.on{color:var(--fg)}.pill.on .sw{background:var(--accent)}.pill.on .sw::after{left:14px}
-#vol{width:84px;accent-color:var(--accent);cursor:pointer}
-#seek{position:relative;height:18px;margin:0 4px 2px;cursor:pointer;display:flex;align-items:center;touch-action:none}
-#seek .track{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(255,255,255,.22);transition:height .12s;overflow:hidden}
-#seek:hover .track,#seek.drag .track{height:6px}
-#buf,#played{position:absolute;left:0;top:0;bottom:0;width:0}
-#buf{background:rgba(255,255,255,.3)}#played{background:var(--accent)}
-#hover{position:absolute;top:0;bottom:0;left:0;width:0;background:rgba(255,255,255,.18);display:none}
-#seek:hover #hover{display:block}
-#knob{position:absolute;width:13px;height:13px;border-radius:50%;background:var(--accent);transform:translateX(-50%) scale(0);transition:transform .12s;left:0}
-#seek:hover #knob,#seek.drag #knob{transform:translateX(-50%) scale(1)}
-#tip{position:absolute;bottom:20px;transform:translateX(-50%);background:var(--panel);padding:3px 7px;border-radius:5px;font-variant-numeric:tabular-nums;display:none;white-space:nowrap}
-#seek:hover #tip,#seek.drag #tip{display:block}
 
-/* a word about what a key did, a flash of play or pause, and the cards at the end of a video */
-#osd{position:absolute;top:22px;left:50%;transform:translateX(-50%);background:var(--panel);padding:7px 14px;border-radius:18px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+/* how far it has come fills the card its name is on, which is also where to click to go elsewhere in it */
+#seek{position:relative;height:56px;border-radius:28px;background:var(--card);touch-action:none}
+.video #seek{cursor:pointer}
+#seek .fills{position:absolute;inset:0;border-radius:28px;overflow:hidden}
+#buf,#played,#hover{position:absolute;left:0;top:0;bottom:0;width:0}
+#buf{background:rgba(240,245,246,.06)}#played{background:var(--wash)}
+#hover{background:rgba(240,245,246,.1);display:none}
+.video #seek:hover #hover{display:block}
+#seek .words{position:absolute;inset:0;display:flex;gap:16px;align-items:center;padding:0 24px;font-weight:600;pointer-events:none}
+#name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#time{font-variant-numeric:tabular-nums;white-space:nowrap}
+#tip{position:absolute;bottom:62px;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);font-weight:600;padding:4px 10px;border-radius:12px;font-variant-numeric:tabular-nums;display:none;white-space:nowrap;pointer-events:none}
+.video #seek:hover #tip,.video #seek.drag #tip{display:block}
+
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:12px}
+.row .grow{flex:1}
+.b{background:none;border:0;color:var(--ink);min-width:44px;height:44px;padding:0 16px;border-radius:22px;display:inline-grid;place-items:center;cursor:pointer;font:inherit;font-weight:600;white-space:nowrap}
+.b.rnd{padding:0}
+.b:hover{background:var(--soft)}
+.b:disabled{opacity:.3;cursor:default;background:none}
+.b.on{background:var(--soft-over)}
+.b.soft{background:var(--soft)}.b.soft:hover{background:var(--soft-over)}
+.b.ink{background:var(--ink);color:var(--on-ink)}.b.ink:hover{background:#d3dadc}
+#play{width:72px;height:56px;border-radius:28px;margin:0 4px}#play .i{font-size:22px}
+#count{color:var(--dim);padding:0 12px;white-space:nowrap}
+#vol{width:96px;accent-color:var(--ink);cursor:pointer;margin-right:8px}
+
+/* a word about what a key did, a flash of play or pause, and the card at the end of a video */
+#osd{position:absolute;top:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);font-weight:600;padding:10px 20px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 #osd.on{opacity:1}
-#flash{position:absolute;width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.5);display:grid;place-items:center;opacity:0;pointer-events:none}
-#flash .i{font-size:28px}
+#flash{position:absolute;width:88px;height:88px;border-radius:50%;background:rgba(16,21,23,.6);display:grid;place-items:center;opacity:0;pointer-events:none}
+#flash .i{font-size:32px}
 #flash.go{animation:f .55s ease-out}
 @keyframes f{0%{opacity:1;transform:scale(.8)}100%{opacity:0;transform:scale(1.35)}}
-.card{position:absolute;right:22px;bottom:96px;width:320px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:none;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.card{position:absolute;right:20px;bottom:20px;width:360px;max-width:calc(100% - 40px);background:var(--card);border-radius:20px;padding:20px;display:none;overflow:hidden}
+.full .card{bottom:190px}
 .card.on{display:block}
-.card .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
-.card .nm{font-size:14px;font-weight:600;margin:4px 0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .in{position:relative}
+.card .lbl{color:var(--dim)}
+.card .nm{font-size:16px;font-weight:600;margin:2px 0 16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .acts{display:flex;gap:8px}
-.card button{flex:1;height:32px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--fg);font:inherit;cursor:pointer}
-.card button.main{background:var(--accent);border-color:var(--accent);color:#00131f;font-weight:600}
-.card button:hover{filter:brightness(1.12)}
-.card .cd{height:3px;background:rgba(255,255,255,.15);border-radius:2px;margin-top:12px;overflow:hidden}
-.card .cd div{height:100%;width:100%;background:var(--accent);transform-origin:left}
-.menu{position:absolute;bottom:52px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;display:none;min-width:96px}
+/* the time left fills the card */
+.card .cd{position:absolute;inset:0}
+.card .cd div{height:100%;background:var(--wash);transform-origin:left;transform:scaleX(0)}
+.menu{position:absolute;bottom:72px;background:var(--card);border:1px solid var(--soft-over);border-radius:20px;padding:6px;display:none;min-width:112px;z-index:1}
 .menu.on{display:block}
-.menu button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--fg);padding:6px 12px;border-radius:5px;font:inherit;cursor:pointer}
-.menu button:hover{background:rgba(255,255,255,.1)}.menu button.on{color:var(--accent)}
-#help{position:absolute;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--ink);height:36px;padding:0 14px;border-radius:14px;font:inherit;cursor:pointer}
+.menu button:hover{background:var(--soft)}.menu button.on{background:var(--ink);color:var(--on-ink);font-weight:600}
+#help{position:absolute;inset:0;background:rgba(16,21,23,.72);display:none;align-items:center;justify-content:center;z-index:2}
 #help.on{display:flex}
-#help .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 26px;max-height:90%;overflow:auto}
-#help h2{font-size:15px;margin:0 0 12px}
+#help .box{background:var(--card);border-radius:28px;padding:28px 32px;max-height:94%;overflow:auto}
+#help h2{font-size:24px;line-height:32px;margin:0 0 12px}
 #help table{border-collapse:collapse}
-#help td{padding:4px 18px 4px 0;vertical-align:top}
+#help td{padding:5px 20px 5px 0;vertical-align:top}
 #help td:first-child{white-space:nowrap}
-kbd{font:12px "Segoe UI",sans-serif;background:rgba(255,255,255,.1);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 6px;margin-right:3px}
+kbd{font:600 12px "Segoe UI",sans-serif;background:var(--soft);border-radius:8px;padding:3px 8px;margin-right:4px}
+/* less beside the picture in a small window */
+@media (max-width:860px){#stage{padding:4px 12px 12px;gap:8px}.row{margin-top:8px}.b:not(.rnd):not(#play){padding:0 12px}#vol{width:64px}#count{display:none}}
 </style></head>
 <body>
 <div id="stage">
-  <video id="v" playsinline preload="auto"></video>
-  <div id="pic"><img id="img" alt=""></div>
-  <div id="buffering" class="spin"></div>
-  <div id="flash"><i class="i" id="flashIcon"></i></div>
-  <button class="edge" id="ePrev" title="The one before (Page Up)" tabindex="-1"><i class="i">&#xE76B;</i></button>
-  <button class="edge" id="eNext" title="The one after (Page Down)" tabindex="-1"><i class="i">&#xE76C;</i></button>
-  <div id="top"><div class="album" id="tAlbum"></div><div class="name" id="tName"></div></div>
-  <div id="osd"></div>
-
-  <div class="card" id="upnext">
-    <div class="lbl" id="cLabel">Up next</div>
-    <div class="nm" id="cName"></div>
-    <div class="acts"><button id="cMain" class="main" tabindex="-1">Play now</button><button id="cOther" tabindex="-1">Cancel</button></div>
-    <div class="cd" id="cd"><div id="cdBar"></div></div>
+  <div id="view">
+    <video id="v" playsinline preload="auto"></video>
+    <div id="pic"><img id="img" alt=""></div>
+    <div id="buffering" class="spin"></div>
+    <div id="flash"><i class="i" id="flashIcon"></i></div>
+    <div id="top"></div>
+    <div id="osd" role="status"></div>
+    <div class="card" id="upnext">
+      <div class="cd"><div id="cdBar"></div></div>
+      <div class="in">
+        <div class="lbl" id="cLabel">Up next</div>
+        <div class="nm" id="cName"></div>
+        <div class="acts"><button id="cMain" class="b ink" tabindex="-1">Play now</button><button id="cOther" class="b" tabindex="-1">Cancel</button></div>
+      </div>
+    </div>
+    <div id="note" class="busy"><div class="spin"></div><div id="noteText"></div><div class="hint" id="noteHint"></div></div>
   </div>
 
   <div id="bar">
-    <div id="seek" class="forvideo"><div class="track"><div id="buf"></div><div id="hover"></div><div id="played"></div></div><div id="knob"></div><div id="tip"></div></div>
+    <div id="seek"><div class="fills"><div id="buf"></div><div id="played"></div><div id="hover"></div></div><div class="words"><span id="name"></span><span id="time" class="forvideo"></span></div><div id="tip"></div></div>
     <div class="row">
-      <button class="b" id="prev" title="The one before (Page Up)" tabindex="-1"><i class="i">&#xE892;</i></button>
-      <button class="b big forvideo" id="play" title="Play (Space)" tabindex="-1"><i class="i" id="playIcon">&#xE768;</i></button>
-      <button class="b" id="next" title="The one after (Page Down)" tabindex="-1"><i class="i">&#xE893;</i></button>
-      <button class="b forvideo" id="mute" title="Mute (M)" tabindex="-1"><i class="i" id="muteIcon">&#xE767;</i></button>
-      <input type="range" id="vol" class="forvideo" min="0" max="1" step="0.01" value="1" tabindex="-1" title="Volume (Up, Down)">
-      <span class="txt forvideo" id="time">0:00 / 0:00</span>
-      <span class="txt" id="count"></span>
+      <button class="b rnd" id="prev" aria-label="The one before" title="The one before (Page Up)" tabindex="-1"><i class="i">&#xE76B;</i></button>
+      <button class="b ink forvideo" id="play" aria-label="Play" title="Play (Space)" tabindex="-1"><i class="i" id="playIcon">&#xE768;</i></button>
+      <button class="b rnd" id="next" aria-label="The one after" title="The one after (Page Down)" tabindex="-1"><i class="i">&#xE76C;</i></button>
+      <span id="count"></span>
       <span class="grow"></span>
+      <button class="b" id="auto" title="Go on to the next one by itself (A)" tabindex="-1">Play next</button>
+      <button class="b forvideo" id="loop" title="Play this one again and again (R)" tabindex="-1">Repeat</button>
+      <button class="b forpic" id="slide" title="Go on to the next one every few seconds (S)" tabindex="-1">Slideshow</button>
+      <button class="b forpic" id="zoom" title="Actual size (Z, or click the picture)" tabindex="-1">Actual size</button>
       <button class="b forvideo" id="rate" title="Speed (&lt; &gt;)" tabindex="-1">1×</button>
-      <button class="b pill" id="auto" title="Go on to the next one by itself (A)" tabindex="-1"><span class="sw"></span>Autoplay</button>
-      <button class="b forvideo" id="loop" title="Play this one again and again (R)" tabindex="-1"><i class="i">&#xE8ED;</i></button>
-      <button class="b forpic" id="slide" title="Slideshow (S)" tabindex="-1"><i class="i">&#xE786;</i></button>
-      <button class="b forpic" id="zoom" title="Actual size (Z, or click the picture)" tabindex="-1"><i class="i">&#xE8A3;</i></button>
-      <button class="b forvideo" id="pip" title="Picture in picture (I)" tabindex="-1"><i class="i">&#xE8A7;</i></button>
-      <button class="b" id="helpBtn" title="Keys (?)" tabindex="-1"><i class="i">&#xE897;</i></button>
-      <button class="b" id="fs" title="Full screen (F, or double-click)" tabindex="-1"><i class="i" id="fsIcon">&#xE740;</i></button>
+      <button class="b rnd forvideo" id="mute" aria-label="Mute" title="Mute (M)" tabindex="-1"><i class="i" id="muteIcon">&#xE767;</i></button>
+      <input type="range" id="vol" class="forvideo" min="0" max="1" step="0.01" value="1" tabindex="-1" aria-label="Volume" title="Volume (Up, Down)">
+      <button class="b rnd forvideo" id="pip" aria-label="Picture in picture" title="Picture in picture (I)" tabindex="-1"><i class="i">&#xE8A7;</i></button>
+      <button class="b rnd" id="helpBtn" aria-label="Keys" title="Keys (?)" tabindex="-1"><i class="i">&#xE897;</i></button>
+      <button class="b rnd" id="fs" aria-label="Full screen" title="Full screen (F, or double-click)" tabindex="-1"><i class="i" id="fsIcon">&#xE740;</i></button>
+      <button class="b soft" id="take" title="Download it (D)" tabindex="-1">Download</button>
     </div>
     <div class="menu" id="rates"></div>
   </div>
-
-  <div id="note" class="busy"><div class="spin"></div><div id="noteText"></div><div class="hint" id="noteHint"></div></div>
 
   <div id="help"><div class="box">
     <h2>Keys</h2>
@@ -152,8 +157,9 @@ kbd{font:12px "Segoe UI",sans-serif;background:rgba(255,255,255,.1);border:1px s
       <tr><td><kbd>0</kbd>–<kbd>9</kbd>, <kbd>Home</kbd><kbd>End</kbd></td><td>To that tenth of the video, the start, the end</td></tr>
       <tr><td><kbd>↑</kbd><kbd>↓</kbd>, <kbd>M</kbd></td><td>Volume, mute</td></tr>
       <tr><td><kbd>&lt;</kbd><kbd>&gt;</kbd></td><td>Slower, faster</td></tr>
-      <tr><td><kbd>A</kbd>, <kbd>R</kbd></td><td>Autoplay, play again and again</td></tr>
+      <tr><td><kbd>A</kbd>, <kbd>R</kbd></td><td>Play the next one by itself, repeat this one</td></tr>
       <tr><td><kbd>S</kbd>, <kbd>Z</kbd></td><td>Slideshow, actual size (pictures)</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Download it</td></tr>
       <tr><td><kbd>F</kbd>, <kbd>I</kbd></td><td>Full screen, picture in picture</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Out of full screen, else close</td></tr>
     </table>
@@ -180,6 +186,7 @@ function fmt(s) {
   const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`;
 }
+const isShown = () => cur && !$("note").classList.contains("on");
 const isVideo = () => cur && cur.kind === "video";
 const isPicture = () => cur && cur.kind === "picture";
 
@@ -192,6 +199,7 @@ function receive(m) {
     case "note": note(m.text, m.busy, m.hint); break;
     case "prefs": applyPrefs(m); break;
     case "osd": osd(m.text); break;
+    case "taken": if (isShown() && cur.key === m.key) { cur.taken = true; showTaken(); } break;
     case "key": onKey(m, true); break;
     case "preload": preloaded = new Image(); preloaded.src = m.src; break;
   }
@@ -205,11 +213,11 @@ function show(m) {
   note(null);
   stage.classList.toggle("video", m.kind === "video");
   stage.classList.toggle("picture", m.kind === "picture");
-  $("tAlbum").textContent = [m.album, m.count > 1 ? `${m.index + 1} of ${m.count}` : ""].filter(Boolean).join(" · ");
-  $("tName").textContent = m.name;
-  $("count").textContent = m.count > 1 ? `${m.index + 1} / ${m.count}` : "";
+  $("top").textContent = m.album || "";
+  $("name").textContent = m.name;
+  $("count").textContent = m.count > 1 ? `${m.index + 1} of ${m.count}` : "";
+  showTaken();
   $("prev").disabled = !m.prev; $("next").disabled = !m.next;
-  $("ePrev").hidden = !m.prev; $("eNext").hidden = !m.next;
   if (m.kind === "video") {
     img.removeAttribute("src");
     v.src = m.src;
@@ -224,6 +232,12 @@ function show(m) {
   showProgress();
   wake();
 }
+
+function showTaken() {
+  $("take").disabled = !!cur.taken;
+  $("take").textContent = cur.taken ? "In Downloads" : "Download";
+}
+function take() { if (isShown() && !cur.taken) send({ t: "download", key: cur.key }); }
 
 function clearVideo() {
   if (!v.getAttribute("src")) return;
@@ -243,6 +257,8 @@ function note(text, busy, hint) {
   clearVideo();
   $("noteText").textContent = text;
   $("noteHint").textContent = hint || "";
+  $("name").textContent = ""; $("count").textContent = "";
+  $("take").disabled = true;
   n.classList.toggle("busy", !!busy);
   n.classList.add("on");
   stage.classList.remove("idle");
@@ -298,14 +314,14 @@ function flash(glyph) {
   $("flashIcon").innerHTML = glyph;
   f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
 }
-v.addEventListener("play", () => { $("playIcon").innerHTML = "&#xE769;"; $("play").title = "Pause (Space)"; flash("&#xE768;"); wake(); });
-v.addEventListener("pause", () => { $("playIcon").innerHTML = "&#xE768;"; $("play").title = "Play (Space)"; if (!v.ended) flash("&#xE769;"); savePos(); wake(); });
+v.addEventListener("play", () => { $("playIcon").innerHTML = "&#xE769;"; $("play").title = "Pause (Space)"; $("play").ariaLabel = "Pause"; flash("&#xE768;"); wake(); });
+v.addEventListener("pause", () => { $("playIcon").innerHTML = "&#xE768;"; $("play").title = "Play (Space)"; $("play").ariaLabel = "Play"; if (!v.ended) flash("&#xE769;"); savePos(); wake(); });
 v.addEventListener("waiting", () => $("buffering").classList.add("on"));
 for (const ev of ["playing", "canplay", "seeked", "emptied"]) v.addEventListener(ev, () => $("buffering").classList.remove("on"));
 v.addEventListener("loadedmetadata", () => {
   if (isVideo() && cur.resume && cur.resume < v.duration - 5) {
     v.currentTime = cur.resume;
-    osd(`Carried on from ${fmt(cur.resume)} · Home starts it over`);
+    osd(`Carried on from ${fmt(cur.resume)}. Home starts it over`);
   }
   showProgress();
 });
@@ -322,7 +338,7 @@ v.addEventListener("ended", () => {
 function seekBy(s) {
   if (!isVideo() || !isFinite(v.duration)) return;
   v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + s));
-  osd(`${s > 0 ? "+" : "−"}${Math.abs(s)} s · ${fmt(v.currentTime)}`);
+  osd(`${s > 0 ? "+" : "−"}${Math.abs(s)} s, at ${fmt(v.currentTime)}`);
   hideCard();
 }
 function seekTo(f) {
@@ -355,8 +371,8 @@ function stepRate(by) {
   const to = RATES[Math.min(RATES.length - 1, Math.max(0, (at < 0 ? 3 : at) + by))];
   setRate(to);
 }
-function toggleAuto() { prefs.autoNext = !prefs.autoNext; osd(prefs.autoNext ? "Autoplay on" : "Autoplay off"); savePrefs(); }
-function toggleLoop() { prefs.loop = !prefs.loop; v.loop = prefs.loop; osd(prefs.loop ? "Plays again and again" : "Plays once"); savePrefs(); }
+function toggleAuto() { prefs.autoNext = !prefs.autoNext; osd(prefs.autoNext ? "Plays the next one by itself" : "Stops after this one"); savePrefs(); }
+function toggleLoop() { prefs.loop = !prefs.loop; v.loop = prefs.loop; osd(prefs.loop ? "Repeats this one" : "Plays once"); savePrefs(); }
 function toggleFull() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else document.documentElement.requestFullscreen().catch(() => {});
@@ -379,9 +395,9 @@ if (!document.pictureInPictureEnabled) $("pip").style.display = "none";
 
 function showProgress() {
   const d = v.duration, t = v.currentTime;
-  $("time").textContent = `${fmt(t)} / ${fmt(d)}`;
+  $("time").textContent = `${fmt(t)} of ${fmt(d)}`;
   const f = isFinite(d) && d > 0 ? t / d : 0;
-  $("played").style.width = $("knob").style.left = (f * 100) + "%";
+  $("played").style.width = (f * 100) + "%";
   let end = 0;
   for (let k = 0; k < v.buffered.length; k++)
     if (v.buffered.start(k) <= t + 0.5) end = Math.max(end, v.buffered.end(k));
@@ -392,7 +408,7 @@ function showProgress() {
 const seek = $("seek");
 let scrubbing = false;
 const fracAt = e => { const r = seek.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
-seek.addEventListener("pointerdown", e => { if (e.button !== 0) return; seek.setPointerCapture(e.pointerId); scrubbing = true; seek.classList.add("drag"); seekTo(fracAt(e)); showProgress(); });
+seek.addEventListener("pointerdown", e => { if (e.button !== 0 || !isVideo()) return; seek.setPointerCapture(e.pointerId); scrubbing = true; seek.classList.add("drag"); seekTo(fracAt(e)); showProgress(); });
 seek.addEventListener("pointermove", e => {
   const f = fracAt(e);
   $("tip").style.left = $("hover").style.width = (f * 100) + "%";
@@ -407,20 +423,19 @@ seek.addEventListener("pointercancel", endScrub);
 function upNext() {
   showCard("upnext", "Up next", cur.nextName, "Play now", "Cancel");
   const bar = $("cdBar");
-  bar.style.transition = "none"; bar.style.transform = "scaleX(1)"; void bar.offsetWidth;
-  bar.style.transition = `transform ${UPNEXT_MS}ms linear`; bar.style.transform = "scaleX(0)";
+  bar.style.transition = "none"; bar.style.transform = "scaleX(0)"; void bar.offsetWidth;
+  bar.style.transition = `transform ${UPNEXT_MS}ms linear`; bar.style.transform = "scaleX(1)";
   upTimer = setTimeout(() => { hideCard(); send({ t: "file", by: 1 }); }, UPNEXT_MS);
 }
 function endCard() {
   if (cur && cur.next) showCard("next", "Finished", cur.nextName, "Play next", "Play again");
   else showCard("end", "End of the album", cur && cur.album ? cur.album : "", "Next album", "Play again");
-  $("cd").style.display = "none";
 }
 function showCard(kind, label, name, main, other) {
   card = kind;
   $("cLabel").textContent = label; $("cName").textContent = name || "";
   $("cMain").textContent = main; $("cOther").textContent = other;
-  $("cd").style.display = "";
+  $("cdBar").style.transition = "none"; $("cdBar").style.transform = "scaleX(0)";
   $("upnext").classList.add("on");
   wake();
 }
@@ -484,7 +499,7 @@ img.addEventListener("pointerup", e => {
   zoomAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
 });
 
-// ---- the controls come with the pointer and go when it rests, while something plays
+// ---- in full screen the controls come with the pointer and go when it rests, while something plays
 function wake() {
   stage.classList.remove("idle");
   clearTimeout(idleTimer);
@@ -515,8 +530,7 @@ pic.addEventListener("dblclick", e => { if (e.target === pic) toggleFull(); });
 // dragged, and the keys are taken before they get to it
 document.addEventListener("mousedown", e => { if (e.target.closest("button")) e.preventDefault(); });
 const on = (id, f) => $(id).addEventListener("click", f);
-on("prev", () => send({ t: "file", by: -1 })); on("ePrev", () => send({ t: "file", by: -1 }));
-on("next", () => send({ t: "file", by: 1 })); on("eNext", () => send({ t: "file", by: 1 }));
+on("prev", () => send({ t: "file", by: -1 })); on("next", () => send({ t: "file", by: 1 })); on("take", take);
 on("play", togglePlay); on("mute", toggleMute); on("auto", toggleAuto); on("loop", toggleLoop);
 on("slide", toggleSlide); on("zoom", () => zoomAt(0.5, 0.5)); on("pip", togglePip); on("fs", toggleFull);
 on("helpBtn", () => $("help").classList.toggle("on"));
@@ -533,7 +547,7 @@ on("rate", e => {
   e.stopPropagation();
   for (const b of rates.children) b.classList.toggle("on", b.textContent === prefs.rate + "×");
   const r = $("rate").getBoundingClientRect(), bar = $("bar").getBoundingClientRect();
-  rates.style.left = (r.left - bar.left) + "px";
+  rates.style.left = (r.left - bar.left) + "px"; rates.style.bottom = (bar.bottom - r.top + 6) + "px";
   rates.classList.toggle("on");
 });
 document.addEventListener("click", e => { if (!e.target.closest("#rates")) rates.classList.remove("on"); });
@@ -576,6 +590,7 @@ function onKey(k, passedOn) {
     case "r": toggleLoop(); return true;
     case "s": if (isPicture()) toggleSlide(); return true;
     case "z": if (isPicture()) zoomAt(0.5, 0.5); return true;
+    case "d": take(); return true;
     case "f": toggleFull(); return true;
     case "i": togglePip(); return true;
     case "?": case "h": case "/": $("help").classList.toggle("on"); return true;
@@ -592,6 +607,7 @@ function onKey(k, passedOn) {
 }
 
 window.addEventListener("pagehide", () => savePos());
+showPrefs();
 const init = /*init*/null;
 if (init) receive(init);
 send({ t: "ready" });
