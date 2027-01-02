@@ -63,6 +63,10 @@
             IsItemClickEnabled="False"
             SelectionChanged="OnSelectionChanged"
             SizeChanged="OnFileGridSizeChanged">
+            <!-- a list's own animations keep what was there before in view, fading, under what takes its place -->
+            <GridView.ItemContainerTransitions>
+                <TransitionCollection />
+            </GridView.ItemContainerTransitions>
             <GridView.ItemContainerStyle>
                 <!-- a card's chrome: its tick beside its name, which is ink when selected, and an outline. Its rows are those of the card (ItemTemplate) -->
                 <Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
@@ -264,16 +268,25 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="AlbumsCaption" Text="Latest" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 <!-- where albums come from, and where they are read -->
                                 <TextBlock x:Name="WhereText" Grid.Column="1" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" TextWrapping="NoWrap"
                                            TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind WhereText.Text, Mode=OneWay}" />
+                                <!-- at the line's end, under the size they are hidden by: what is being read, or how many are hidden -->
+                                <Grid x:Name="AlbumsStatus" Grid.Column="2" ColumnSpacing="8" MaxWidth="320" Margin="8,0,16,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ProgressRing x:Name="AlbumsRing" Width="14" Height="14" IsActive="False" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="AlbumsText" Grid.Column="1" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind AlbumsText.Text, Mode=OneWay}" />
+                                </Grid>
                             </Grid>
-                            <StackPanel x:Name="AlbumsStatus" Orientation="Horizontal" Spacing="8" Margin="16,0,0,8" Visibility="Collapsed">
-                                <ProgressRing x:Name="AlbumsRing" Width="14" Height="14" IsActive="False" VerticalAlignment="Center" />
-                                <TextBlock x:Name="AlbumsText" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            </StackPanel>
+                            <!-- none found, or why they couldn't be read: that has a line of its own -->
+                            <TextBlock x:Name="AlbumsProblem" Style="{StaticResource CaptionMutedStyle}" Margin="16,0,16,8" TextWrapping="Wrap" Visibility="Collapsed" />
                             <ItemsRepeater x:Name="AlbumGrid" SizeChanged="OnAlbumGridSizeChanged">
                                 <!-- as many covers a row as fit: OnAlbumGridSizeChanged sizes them so each picture stays 10:9 -->
                                 <ItemsRepeater.Layout>

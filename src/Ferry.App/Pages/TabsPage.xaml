@@ -26,6 +26,12 @@
                   CanDragItems="True" CanReorderItems="True" AllowDrop="True" AutomationProperties.Name="Tabs"
                   ItemClick="OnCardClick" ContextRequested="OnCardMenu" SizeChanged="OnCardsSizeChanged"
                   DragItemsStarting="OnCardsDragged" DragItemsCompleted="OnCardsDropped">
+            <!-- a list's own animations keep what was there before in view, fading, under what takes its place -->
+            <GridView.ItemContainerTransitions>
+                <TransitionCollection>
+                    <ReorderThemeTransition />
+                </TransitionCollection>
+            </GridView.ItemContainerTransitions>
             <GridView.ItemContainerStyle>
                 <!-- no chrome of the list's: a card has its own -->
                 <Style TargetType="GridViewItem">

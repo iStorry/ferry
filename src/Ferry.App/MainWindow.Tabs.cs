@@ -64,6 +64,11 @@ public sealed partial class MainWindow
         TabList.ScrollIntoView(_sideTabs.First(row => row.Tab == session.Showing));
     }
 
+    /// <summary>What has the fill for a place: with the Browser showing, the row of its tab.</summary>
+    private FrameworkElement FilledFor(RadioButton place) =>
+        place == BrowserItem && ContentFrame.Content is BrowserPlace && _sideTabs.FirstOrDefault(row => row.IsShowing) is { } showing
+        && TabList.ContainerFromItem(showing) is FrameworkElement row ? row : place;
+
     /// <summary>In a narrow window only the icons of the session, its tabs and New tab are left.</summary>
     private void LayOutTabs()
     {
@@ -251,6 +256,13 @@ public sealed partial class MainWindow
     private void OnTabsDropped(ListViewBase sender, DragItemsCompletedEventArgs args)
     {
         _draggingTab = false;
+        // the drag had the pointer: the rows it left weren't told, and would keep their fill and close button
+        foreach (var row in _sideTabs)
+        {
+            row.SetPointer(false);
+            if (TabList.ContainerFromItem(row) is Control container)
+                VisualStateManager.GoToState(container, "Normal", useTransitions: false);
+        }
         _app.Tabs.Sessions.Arrange(_app.Tabs.Sessions.Current, [.. _sideTabs.Select(row => row.Tab)]);
         UpdateTabs(); // what changed meanwhile
     }

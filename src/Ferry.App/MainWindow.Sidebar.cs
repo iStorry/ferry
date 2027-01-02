@@ -60,7 +60,7 @@ public sealed partial class MainWindow
     private void SlideTo(RadioButton place)
     {
         if (_place is { } before && before != place)
-            Motion.Slide(before, place, "Selected");
+            Motion.Slide(FilledFor(before), place, "Selected");
         _place = place;
     }
 
@@ -101,7 +101,6 @@ public sealed partial class MainWindow
         if (says == SaysGoing)
             return;
         SaysGoing = says;
-        Going.Visibility = says ? Visibility.Visible : Visibility.Collapsed;
         ShowGoing();
         SaysGoingChanged?.Invoke();
     }
@@ -169,17 +168,21 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(DownloadsItem, string.Join(", ", parts.Prepend("Downloads")));
     }
 
-    /// <summary>How fast, or what the queue is doing instead, and what is left.</summary>
+    /// <summary>How fast, or what the queue is doing instead, and what is left. With nothing in the queue there is nothing to say.</summary>
     private void ShowGoing()
     {
-        if (!SaysGoing || !_sessionStarted)
+        var items = _app.Queue.Queue?.Items ?? [];
+        var offline = _app.Queue.Status == ModeStatus.Offline;
+        var says = SaysGoing && _sessionStarted && (offline || items.Count > 0);
+        Going.Visibility = says ? Visibility.Visible : Visibility.Collapsed;
+        if (!says)
             return;
-        if (_app.Queue.Status == ModeStatus.Offline)
+        if (offline)
         {
             (GoingFigure.FontSize, GoingFigure.Text, GoingUnit.Text, GoingWords.Text) = (SaidSize, "No word", "", $"From {_app.Queue.WhereDisplay}, which keeps downloading");
             return;
         }
-        var headline = QueueHeadline.Of(_app, _app.Queue.Queue?.Items ?? []);
+        var headline = QueueHeadline.Of(_app, items);
         var (figure, unit, words) = headline.Say();
         (GoingFigure.FontSize, GoingFigure.Text, GoingUnit.Text, GoingWords.Text) = (unit.Length > 0 ? SpeedSize : SaidSize, figure, unit, words);
         ToolTipService.SetToolTip(GoingWords, headline.Note.Length > 0 ? headline.Note : null);

@@ -65,6 +65,8 @@ public sealed partial class BrowserPage : Page, ITabView
         Tab = tab;
         _albums = new AlbumList(_app.Browse);
         InitializeComponent();
+        if (tab.Link is not null)
+            Home.Visibility = Visibility.Collapsed; // or the albums would show until its page is looked for (OnLoaded)
         // the page can hold the focus itself, unseen, while an album opened from a card is read (OpenCard)
         IsTabStop = true;
         UseSystemFocusVisuals = false;

@@ -389,7 +389,7 @@ public sealed partial class BrowserPage
     /// </summary>
     private void SizeFileGrid()
     {
-        const double MinTile = 168;
+        const double MinTile = 210; // as the albums' cards
         const double Margins = 8;
         const double Edge = 4;
         const double TextHeight = 52;

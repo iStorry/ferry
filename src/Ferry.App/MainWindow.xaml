@@ -38,7 +38,7 @@
                 </Grid.RowDefinitions>
                 <!-- with more Browser tabs than fit, their list gets shorter and scrolls; everything else stays where it is -->
                 <services:SidePanel x:Name="PlacesTop" Spacing="4">
-                    <!-- how fast, on every page, when there is room; else it is at the top of the Downloads page -->
+                    <!-- how fast, on every page, when there is room and something in the queue; else it is at the top of the Downloads page -->
                     <StackPanel x:Name="Going" Padding="12,8,12,8" Visibility="Collapsed">
                         <TextBlock Style="{StaticResource FigureStyle}" FontSize="32" LineHeight="40" CharacterSpacing="-25" Margin="-1,0,0,0" TextTrimming="CharacterEllipsis"><Run x:Name="GoingFigure" /><Run x:Name="GoingUnit" FontSize="16" /></TextBlock>
                         <!-- as high with little to say as with much, so what is under it stays where it is -->
@@ -111,6 +111,12 @@
                               ItemClick="OnTabClick" ContextRequested="OnTabListMenu" KeyDown="OnTabListKey"
                               GotFocus="OnTabListGotFocus" LostFocus="OnTabListLostFocus"
                               DragItemsStarting="OnTabsDragged" DragItemsCompleted="OnTabsDropped">
+                        <!-- a list's own animations keep what was there before in view, fading, under what takes its place -->
+                        <ListView.ItemContainerTransitions>
+                            <TransitionCollection>
+                                <ReorderThemeTransition />
+                            </TransitionCollection>
+                        </ListView.ItemContainerTransitions>
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:BrowserTabViewModel">
                                 <Grid Background="Transparent" PointerEntered="OnTabEntered" PointerExited="OnTabExited" PointerPressed="OnTabPressed"

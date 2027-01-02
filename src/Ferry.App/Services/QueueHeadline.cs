@@ -6,7 +6,7 @@ namespace Ferry.App.Services;
 
 /// <summary>
 /// The queue as a whole in a few words, for the sidebar and the top of the Downloads page: how fast it goes, or with nothing
-/// moving what it is doing instead, and what is left.
+/// moving what it is doing instead, and what is left. Nobody shows it for an empty queue.
 /// </summary>
 public sealed class QueueHeadline
 {
@@ -27,9 +27,8 @@ public sealed class QueueHeadline
             : Has(QueueState.Waiting) ? "Waiting"
             : Has(QueueState.Paused) || Has(QueueState.Cancelled) ? "Paused"
             : Has(QueueState.Failed) ? "Needs you"
-            : items.Count > 0 ? "All done"
-            : "Quiet";
-        Rest = items.Count > 0 ? until + RestOf(items, states) : "Nothing to carry";
+            : "All done";
+        Rest = until + RestOf(items, states);
         var unfinished = moving || Has(QueueState.Waiting) || Has(QueueState.OnServer);
         Note = OnServer && unfinished && held is not null ? $"The server keeps downloading. Files come here from {held.Start:HH:mm}." : "";
     }

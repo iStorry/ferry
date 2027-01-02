@@ -262,8 +262,7 @@ public sealed partial class BrowserPage
         catch (StageException ex)
         {
             _moreFailed = more;
-            ShowAlbumsStatus(more ? $"Couldn't read more albums: {ex.Message} Refresh to try again." : $"Couldn't read the albums: {ex.Message}",
-                             busy: false);
+            ShowAlbumsProblem(more ? $"Couldn't read more albums: {ex.Message} Refresh to try again." : $"Couldn't read the albums: {ex.Message}");
         }
         finally
         {
@@ -362,7 +361,7 @@ public sealed partial class BrowserPage
         _shownAlbums.Insert(index, card);
     }
 
-    /// <summary>Under the header, quietly: sizes still being read, how many albums are hidden, or that none are found.</summary>
+    /// <summary>Beside the header, quietly: sizes still being read, how many albums are hidden, or that none are found.</summary>
     private void ShowAlbumsNote()
     {
         if (_readingAlbums is not null)
@@ -373,22 +372,29 @@ public sealed partial class BrowserPage
         var search = _albums.Search;
         AlbumsCaption.Text = search.Length > 0 ? $"Found for “{search}”" : "Latest";
         if (_albumCards.Count == 0)
-            ShowAlbumsStatus(search.Length > 0 ? $"No albums match “{search}”." : "No albums are listed right now.", busy: false);
+            ShowAlbumsProblem(search.Length > 0 ? $"No albums match “{search}”." : "No albums are listed right now.");
         else if (unread > 0)
             ShowAlbumsStatus($"Reading album sizes… {_albumCards.Count - unread} of {_albumCards.Count}", busy: true);
         else if (hidden > 0)
-            ShowAlbumsStatus(hidden == 1 ? $"1 album under {under} hidden" : $"{hidden} albums under {under} hidden", busy: false);
+            ShowAlbumsStatus(hidden == 1 ? $"1 under {under} hidden" : $"{hidden:N0} under {under} hidden", busy: false);
         else
-        {
-            AlbumsRing.IsActive = false;
-            AlbumsStatus.Visibility = Visibility.Collapsed;
-        }
+            ShowAlbumsStatus("", busy: false);
     }
 
     private void ShowAlbumsStatus(string text, bool busy)
     {
         AlbumsText.Text = text;
         AlbumsRing.IsActive = busy;
-        AlbumsStatus.Visibility = Visibility.Visible;
+        AlbumsRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        AlbumsStatus.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AlbumsProblem.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Why there are no albums, or no more of them, in place of how reading them goes.</summary>
+    private void ShowAlbumsProblem(string text)
+    {
+        ShowAlbumsStatus("", busy: false);
+        AlbumsProblem.Text = text;
+        AlbumsProblem.Visibility = Visibility.Visible;
     }
 }
