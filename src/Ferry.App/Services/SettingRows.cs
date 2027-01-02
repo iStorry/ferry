@@ -1,5 +1,6 @@
 using System.Globalization;
 using Ferry.Core.Settings;
+using Ferry.Plugins.Official;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -26,6 +27,10 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
         ["System"] = "As Windows",
         ["server"] = "Through the server",
         ["pc"] = "Straight to this PC",
+        ["debug"] = "Debug",
+        ["info"] = "Info",
+        ["warn"] = "Warnings",
+        ["error"] = "Errors",
     };
 
     // what a setting is about; the rest have their type's
@@ -50,6 +55,19 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
         [SettingKey.NotifyWhenDone.Name] = "\uEA8F",
         [SettingKey.CheckUpdates.Name] = "\uE895",
         [SettingKey.MediaRoute.Name] = "\uE8B2",
+        [SettingKey.LibraryFolder.Name] = "\uE8F1",
+        [SettingKey.DownloadMaxThreads.Name] = "\uE8AB",
+        [SettingKey.ConnectionsPerHost.Name] = "\uE774",
+        [SettingKey.DownloadMinSplitSize.Name] = "\uE8C6",
+        [SettingKey.DownloadRetries.Name] = "\uE72C",
+        [SettingKey.BrowserUserAgent.Name] = "\uE737",
+        [SettingKey.LogLevel.Name] = "\uE7C3",
+    };
+
+    // the rows' words, where the table's help says how to write the value
+    private static readonly Dictionary<string, string> Words = new()
+    {
+        [TorrentKeys.UploadLimit.Name] = "The most to share per second during a download. Sharing less can make a download slower.",
     };
 
     /// <summary>The page is drawing its controls: what they say as they are set isn't a change.</summary>
@@ -60,7 +78,7 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
         SettingType.Folder => "\uE838",
         SettingType.Duration or SettingType.TimeOfDay => "\uE823",
         SettingType.Size => "\uEC4A",
-        SettingType.WholeNumber => "\uE8EF",
+        SettingType.WholeNumber => "\uE9E9",
         SettingType.Choice => "\uE8FD",
         SettingType.Boolean => "\uE73E",
         SettingType.Url or SettingType.Hosts => "\uE774",
@@ -68,7 +86,10 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
     };
 
     /// <summary>One thing with an icon for what it is, its words and its control, as a card.</summary>
-    public static Border Card(string glyph, object title, string description, FrameworkElement? control = null)
+    public static Border Card(string glyph, object title, string description, FrameworkElement? control = null) =>
+        Card(new IconTile { Glyph = glyph }, title, description, control);
+
+    public static Border Card(IconTile tile, object title, string description, FrameworkElement? control = null)
     {
         var resources = Application.Current.Resources;
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -85,7 +106,7 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, name); // what a screen reader says for it
             row.Children.Add(control);
         }
-        return new Border { Style = (Style)resources["TileCardStyle"], Child = Beside(new IconTile { Glyph = glyph }, row) };
+        return new Border { Style = (Style)resources["TileCardStyle"], Child = Beside(tile, row) };
     }
 
     /// <summary>A tile, and what it is of beside it.</summary>
@@ -137,11 +158,11 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, key.Title);
         if (control is TextBox box)
             box.Width = 200;
-        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         end.Children.Add(control);
         if (app.Settings[key].Source == SettingSource.File)
         {
-            var reset = new Button { Content = "Reset", Style = (Style)Application.Current.Resources["PillButtonStyle"], VerticalAlignment = VerticalAlignment.Center };
+            var reset = new Button { Content = "Reset", Style = (Style)Application.Current.Resources["SoftRowPillStyle"], VerticalAlignment = VerticalAlignment.Center };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(reset, $"Reset {key.Title}");
             reset.Click += (_, _) =>
             {
@@ -150,10 +171,14 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
             };
             end.Children.Add(reset);
         }
-        var card = Card(IconOf(key), key.Title, app.Settings[key].Source == SettingSource.Environment ? $"{key.Name}, set in the environment" : key.Name, end);
-        ToolTipService.SetToolTip(card, key.Help);
+        var words = Words.GetValueOrDefault(key.Name, key.Help);
+        var card = Card(IconOf(key), key.Title, app.Settings[key].Source == SettingSource.Environment ? $"{words} {SetOutside(key)}" : words, end);
+        ToolTipService.SetToolTip(card, key.Name); // what it is called in the environment, and in the settings file
         return card;
     }
+
+    /// <summary>Why it can't be changed here.</summary>
+    public static string SetOutside(SettingKey key) => $"Set by {key.Name} in the environment, so it can't be changed here.";
 
     public FrameworkElement Control(SettingKey key)
     {
@@ -166,6 +191,7 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
             SettingType.WholeNumber when key == SettingKey.DownloadThreads => Threads(value.Text),
             SettingType.WholeNumber => Number(key, value.Text, locked),
             SettingType.Folder => Folder(key),
+            SettingType.Size when SpeedLimits.Is(key) => Limit(key),
             _ => Text(key, value.Text),
         };
         if (locked && control is Control input)
@@ -190,6 +216,20 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
                 Set(SettingKey.DownloadThreads, n.ToString(CultureInfo.InvariantCulture));
         };
         return box;
+    }
+
+    private DropDownButton Limit(SettingKey key)
+    {
+        var (menu, button) = (new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight }, new DropDownButton());
+        void Show()
+        {
+            button.Content = SpeedLimits.Label(app.Settings, key);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{key.Title}: {button.Content}");
+        }
+        menu.Opening += (_, _) => SpeedLimits.Fill(menu, () => button.XamlRoot, app, key, Show);
+        button.Flyout = menu;
+        Show();
+        return button;
     }
 
     private static int DownloadOptions(Core.Download.DownloadProfile profile) =>
@@ -236,7 +276,7 @@ public sealed class SettingRows(AppServices app, Action<string, string> report, 
 
     private Button Folder(SettingKey key)
     {
-        var button = new Button { Content = "Change…" };
+        var button = new Button { Content = "Change…", Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
         button.Click += async (_, _) =>
         {
             var picker = new FolderPicker { SuggestedStartLocation = PickerLocationId.Downloads };

@@ -6,7 +6,7 @@
     xmlns:pages="using:Ferry.App.Pages"
     xmlns:services="using:Ferry.App.Services">
     <Page.Resources>
-        <!-- a choice as a card, one of them picked: filled, with an outline in ink -->
+        <!-- a choice as a card, one of them picked: with an outline and a tick in ink -->
         <Style x:Key="ChoiceCardStyle" TargetType="RadioButton">
             <Setter Property="services:Motion.Presses" Value="True" />
             <Setter Property="GroupName" Value="WhereToDownload" />
@@ -14,8 +14,8 @@
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Padding" Value="19,19" />
-            <Setter Property="MinHeight" Value="112" />
+            <Setter Property="Padding" Value="19,19,55,19" />
+            <Setter Property="MinHeight" Value="104" />
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
             <Setter Property="BorderBrush" Value="{ThemeResource FerryEdgeBrush}" />
@@ -49,11 +49,13 @@
                                     <VisualState x:Name="Checked">
                                         <VisualState.Setters>
                                             <Setter Target="Chosen.Opacity" Value="1" />
+                                            <Setter Target="Tick.Opacity" Value="1" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Unchecked">
                                         <VisualState.Setters>
                                             <Setter Target="Chosen.Opacity" Value="0" />
+                                            <Setter Target="Tick.Opacity" Value="0" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Indeterminate" />
@@ -61,10 +63,17 @@
                             </VisualStateManager.VisualStateGroups>
                             <!-- over the card's own edge; with corners of its own, as WinUI stops the app at a fade of a square one in a rounded card -->
                             <Border x:Name="Chosen" Margin="-1" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0"
-                                    Background="{ThemeResource FerryWashBrush}" BorderThickness="2" BorderBrush="{ThemeResource FerryInkBrush}">
+                                    BorderThickness="2" BorderBrush="{ThemeResource FerryInkBrush}">
                                 <Border.OpacityTransition>
                                     <ScalarTransition Duration="0:0:0.15" />
                                 </Border.OpacityTransition>
+                            </Border>
+                            <Ellipse Width="20" Height="20" Margin="0,19,19,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                     Stroke="{ThemeResource FerryLineStrongBrush}" StrokeThickness="2" />
+                            <!-- no fade of its own: in this card that stops the app -->
+                            <Border x:Name="Tick" Width="20" Height="20" CornerRadius="10" Margin="0,19,19,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Background="{ThemeResource FerryInkBrush}" Opacity="0">
+                                <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource FerryOnInkBrush}" />
                             </Border>
                             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Margin="{TemplateBinding Padding}"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Top"
@@ -137,31 +146,30 @@
                     <TextBlock x:Name="PlanTitle" Style="{StaticResource HeadingStyle}" TextWrapping="Wrap" />
                     <TextBlock x:Name="PlanLead" Style="{StaticResource LeadStyle}" Margin="0,0,0,16" />
 
-                    <Border Style="{StaticResource TileCardStyle}">
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <services:IconTile Glyph="&#xE838;" />
-                            <services:CardRow Grid.Column="1">
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Files go to" Style="{StaticResource CardTitleStyle}" />
-                                    <TextBlock x:Name="LocalFolder" Style="{StaticResource CaptionMutedStyle}" AutomationProperties.Name="Download folder" />
-                                </StackPanel>
-                                <Button Content="Change…" Style="{StaticResource PillButtonStyle}" Click="OnChangeFolder" VerticalAlignment="Center" />
-                            </services:CardRow>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource TileCardStyle}" Padding="0">
-                        <Grid>
-                            <services:Level x:Name="ServerAdded" />
-                            <Grid ColumnSpacing="16" Margin="15,11">
+                    <services:CardGroup>
+                        <Border>
+                            <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <services:IconTile Glyph="&#xE839;" />
+                                <services:IconTile Glyph="&#xE838;" />
+                                <services:CardRow Grid.Column="1">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Files go to" Style="{StaticResource CardTitleStyle}" />
+                                        <TextBlock x:Name="LocalFolder" Style="{StaticResource CaptionMutedStyle}" AutomationProperties.Name="Download folder" />
+                                    </StackPanel>
+                                    <Button Content="Change…" Style="{StaticResource SoftRowPillStyle}" Click="OnChangeFolder" VerticalAlignment="Center" />
+                                </services:CardRow>
+                            </Grid>
+                        </Border>
+                        <Border>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <services:IconTile x:Name="ServerTile" Glyph="&#xE839;" />
                                 <services:CardRow Grid.Column="1">
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="Server Support" Style="{StaticResource CardTitleStyle}" />
@@ -170,8 +178,8 @@
                                     <services:LabeledSwitch x:Name="ServerAdd" VerticalAlignment="Center" AccessibleName="Server Support" Toggled="OnPluginChosen" />
                                 </services:CardRow>
                             </Grid>
-                        </Grid>
-                    </Border>
+                        </Border>
+                    </services:CardGroup>
                     <TextBlock Text="It comes with Ferry, so adding it downloads nothing. You can change this any time in Plugins."
                                Style="{StaticResource CaptionMutedStyle}" Margin="16,4,16,0" />
 

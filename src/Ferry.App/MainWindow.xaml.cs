@@ -328,7 +328,10 @@ public sealed partial class MainWindow : Window
 
     private void OnPlaceChecked(object sender, RoutedEventArgs e)
     {
-        if (sender is RadioButton item && !_goingToPage)
+        if (sender is not RadioButton item)
+            return;
+        SlideTo(item);
+        if (!_goingToPage)
             Open(PageFor(item), null, new EntranceNavigationTransitionInfo());
     }
 

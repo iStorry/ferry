@@ -70,6 +70,21 @@ public sealed class SiteServerTests : IDisposable
     }
 
     [Theory]
+    [InlineData("<!DOCTYPE html><title>404</title>", false)]
+    [InlineData("This link has expired", true)]
+    public async Task AnErrorSaysWhatTheSiteDidButNotAPagesSource(string body, bool isSaid)
+    {
+        using var web = new FakeWeb((_, response) =>
+        {
+            response.StatusCode = (int)HttpStatusCode.NotFound;
+            return FakeWeb.TextAsync(response, "text/html", body);
+        });
+        var e = await Assert.ThrowsAsync<StageException>(() => new DirectoryLister(_http, UserAgent).TryListAsync(new Uri(web.Url, "/gone/"), RequestDetails.None, CancellationToken.None));
+        Assert.Contains("404", e.Message, StringComparison.Ordinal);
+        Assert.Equal(isSaid, e.Message.Contains(body, StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData("me\r\nDELE x", "secret")]
     [InlineData("me", "secret\r\nDELE x")]
     public async Task NothingThatEndsAnFtpLineEarlyIsSent(string user, string password)

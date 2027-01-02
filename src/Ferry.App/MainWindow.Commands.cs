@@ -133,7 +133,7 @@ public sealed partial class MainWindow
         if (items.Any(item => item.State == QueueState.Paused))
             yield return new CommandItem("\uE768", "Resume all", Run: () => queue!.ResumeAllAsync());
         if (!SpeedLimits.IsLocked(_app.Settings))
-            yield return new CommandItem("\uEC4A", "Set a speed limit", SpeedLimits.Label(_app.Settings), Run: () => SpeedLimits.AskAsync(Root.XamlRoot, _app));
+            yield return new CommandItem("\uEC4A", "Set a speed limit", SpeedLimits.Label(_app.Settings), Run: () => SpeedLimits.AskAsync(Root.XamlRoot, _app, SettingKey.SpeedLimit));
         yield return new CommandItem("\uE838", "Open the download folder", "", "Ctrl Shift O", () => Done(OpenDownloadFolder));
         yield return new CommandItem("\uE896", "Go to Downloads", Run: () => Done(ShowDownloads));
         if (BrowserItem.Visibility == Visibility.Visible)

@@ -263,7 +263,7 @@ public sealed partial class BrowserPage : Page, ITabView
         _notRead = true;
         HeroCover.Background = AlbumCovers.Placeholder(slug);
         HeroInitial.Text = AlbumCovers.Initial(title);
-        HeroPicture.Background = _openCard?.Thumbnail is { } picture ? new ImageBrush { ImageSource = picture, Stretch = Stretch.UniformToFill } : null;
+        ShowCardPicture();
         KindText.Text = address;
         PageTitle.Text = title;
         ShowFacts();
@@ -323,6 +323,7 @@ public sealed partial class BrowserPage : Page, ITabView
         ShowWatch();
         ShowKindCounts();
         Result.Visibility = Visibility.Visible;
+        LandCover();
         Tools.Visibility = Visibility.Visible;
         ToolsSlot.Visibility = Visibility.Visible;
         SelectionBar.Visibility = Visibility.Visible;
@@ -339,7 +340,7 @@ public sealed partial class BrowserPage : Page, ITabView
     /// </summary>
     private async Task ShowCoverAsync(BrowsedPage page, Uri? cover, CancellationToken cancel)
     {
-        HeroPicture.Background = null;
+        ShowCardPicture();
         if (cover is null)
             return;
         var sharp = new BitmapImage { DecodePixelWidth = CoverPixels };
@@ -360,7 +361,11 @@ public sealed partial class BrowserPage : Page, ITabView
         HeroPicture.Background = new ImageBrush { ImageSource = sharp, Stretch = Stretch.UniformToFill };
     }
 
-    /// <summary>What the open page holds, in a line, and how much of it is downloaded, as how far its card is filled.</summary>
+    /// <summary>The picture of the card it was opened from, which is there already, until the larger one is read.</summary>
+    private void ShowCardPicture() =>
+        HeroPicture.Background = _openCard is { PictureShown: true, Thumbnail: { } picture } ? new ImageBrush { ImageSource = picture, Stretch = Stretch.UniformToFill } : null;
+
+    /// <summary>What the open page holds, in a line, and how much of it is downloaded, as how far the line on its card is filled.</summary>
     private void ShowFacts()
     {
         if (_page is not { } page)

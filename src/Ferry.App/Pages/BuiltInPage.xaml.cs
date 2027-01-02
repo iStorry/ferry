@@ -42,8 +42,7 @@ public sealed partial class BuiltInPage : Page
         Header.Glyph = PluginCatalog.BuiltInGlyph;
         Header.What = "Links Ferry reads by itself. There is nothing to turn on or set up.";
         Header.ShowOn(true);
-        Header.Facts.Children.Clear();
-        Header.Facts.Children.Add(off > 0
+        Header.ShowFacts(off > 0
             ? Pill.Make($"{off} turned off", ActualTheme, ThemeBrushes.Caution, "")
             : Pill.Make("Always on", ActualTheme));
 
@@ -72,7 +71,7 @@ public sealed partial class BuiltInPage : Page
             return SettingRows.Card(plugin.About.Glyph, plugin.Name, plugin.Enabled.Help);
         if (locked)
             return SettingRows.Card(plugin.About.Glyph, plugin.Name, $"{plugin.Enabled.Help} Turned off by {plugin.Enabled.Name} in the environment, so it can't be changed here.", Pill.Make("Off", ActualTheme));
-        var turnOn = new Button { Content = "Turn on" };
+        var turnOn = new Button { Content = "Turn on", Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(turnOn, $"Turn on {plugin.Name}");
         turnOn.Click += async (_, _) =>
         {

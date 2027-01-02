@@ -18,15 +18,16 @@ public sealed partial class MainWindow
     private const double WideSidebar = 248;
     private const double CompactSidebar = 64;
     // lower than this, how the queue is going would leave no room for the places
-    private const double GoingHeight = 660;
+    private const double GoingHeight = 640;
     // the same, with the Browser and its tabs among them
-    private const double GoingHeightWithTabs = 760;
-    // the sidebar's big line, as a speed and as words
-    private const double SpeedSize = 56;
-    private const double SaidSize = 40;
+    private const double GoingHeightWithTabs = 740;
+    // the sidebar's line on the queue, as a speed and as words
+    private const double SpeedSize = 32;
+    private const double SaidSize = 24;
 
     private readonly DriveRoom _room = new();
     private bool _compact;
+    private RadioButton? _place; // the one marked
 
     /// <summary>The sidebar says how the queue is going, so the Downloads page needn't.</summary>
     public bool SaysGoing { get; private set; }
@@ -53,6 +54,14 @@ public sealed partial class MainWindow
         UpdateAddedLabel();
         UpdateTabs();
         FitGoing(new Windows.Foundation.Size(Root.ActualWidth, Root.ActualHeight)); // before the first layout that is nothing, and OnRootSizeChanged follows
+    }
+
+    /// <summary>The fill of the place that is marked comes from the one before.</summary>
+    private void SlideTo(RadioButton place)
+    {
+        if (_place is { } before && before != place)
+            Motion.Slide(before, place, "Selected");
+        _place = place;
     }
 
     private void UpdateWatchBadge()

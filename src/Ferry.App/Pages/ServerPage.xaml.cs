@@ -23,7 +23,7 @@ public sealed partial class ServerPage : Page
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(3);
     private const int LogEveryTicks = 2; // the log every other time: it changes less, and is larger
     private const double StaleOpacity = 0.5;
-    private const double DiskHighShare = 0.8; // this full, the disk's fill turns amber
+    private const double DiskHighShare = 0.8; // this full, the disk's line turns amber
 
     private static readonly string[] ProblemWords = ["failed", "couldn't", "crashed", "unobserved"];
 
@@ -103,7 +103,10 @@ public sealed partial class ServerPage : Page
         ServerName.Text = queue.ServerDisplay ?? "No server";
         ToolTipService.SetToolTip(ServerName, ServerName.Text);
         ServerSays.Text = Says(status);
-        Crossing.Background = ThemeBrushes.Get(connected ? ThemeBrushes.Wash : offline ? ThemeBrushes.BadWash : ThemeBrushes.Card, ActualTheme);
+        if (offline)
+            ServerTile.ShowProblem(ActualTheme);
+        else
+            ServerTile.ShowOn(connected, ActualTheme);
         (CheckButton.Visibility, TryNowButton.Visibility) = offline ? (Visibility.Collapsed, Visibility.Visible) : (Visibility.Visible, Visibility.Collapsed);
         var problem = offline ? queue.StatusDetail : connected && _stale ? _refreshProblem : null;
         Problem.Text = problem ?? "";
@@ -229,6 +232,7 @@ public sealed partial class ServerPage : Page
         {
             var share = (double)(disk - free) / disk;
             _disk.Set($"{share * 100:0}%", $"{Units.Size(free)} free of {Units.Size(disk)}", share, warns: share >= DiskHighShare);
+            ServerNote.Text = $"{Units.Size(free)} free";
         }
         else
         {
@@ -335,9 +339,7 @@ public sealed partial class ServerPage : Page
     {
         var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
         Body.Padding = PageEdges.For(e.NewSize.Width);
-        Crossing.Padding = narrow ? new Thickness(19, 15, 19, 15) : new Thickness(31, 23, 31, 23);
-        (ServerName.FontSize, ServerName.LineHeight, ServerName.MaxWidth) = narrow ? (20, 28, 150) : (36, 44, 360);
-        ServerSays.MaxWidth = ServerName.MaxWidth;
+        Crossing.Padding = narrow ? new Thickness(19) : new Thickness(27);
         _sites.Fit(narrow);
         _here.Fit(narrow);
     }

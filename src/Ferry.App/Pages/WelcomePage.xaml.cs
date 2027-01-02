@@ -30,6 +30,7 @@ public sealed partial class WelcomePage : Page
     {
         InitializeComponent();
         Show(ChoosePanel);
+        ActualThemeChanged += (_, _) => ServerTile.ShowOn(ServerAdd.IsOn, ActualTheme);
         SizeChanged += (_, e) =>
         {
             var alone = e.NewSize.Width < BrandWidth;
@@ -39,7 +40,7 @@ public sealed partial class WelcomePage : Page
             Halves.Padding = new Thickness(alone ? 0 : 24, 12, 0, 24);
             Choose.Padding = alone ? PageEdges.For(e.NewSize.Width) : new Thickness(0, 12, 40, 12);
             SetupFrame.Margin = new Thickness(alone ? PageEdges.For(e.NewSize.Width).Left : 0, 0, 0, 0);
-            (Headline.FontSize, Headline.LineHeight) = e.NewSize.Width < WideWidth ? (52, 54) : (72, 72);
+            (Headline.FontSize, Headline.LineHeight) = e.NewSize.Width < WideWidth ? (44, 48) : (56, 60);
         };
     }
 
@@ -73,8 +74,8 @@ public sealed partial class WelcomePage : Page
         Show(PlanPanel);
     }
 
-    /// <summary>What is added is filled.</summary>
-    private void OnPluginChosen(object sender, RoutedEventArgs e) => ServerAdded.Share = ServerAdd.IsOn ? 1 : 0;
+    /// <summary>What is added has its tile in the accent.</summary>
+    private void OnPluginChosen(object sender, RoutedEventArgs e) => ServerTile.ShowOn(ServerAdd.IsOn, ActualTheme);
 
     private void OnBackToChoose(object sender, RoutedEventArgs e)
     {

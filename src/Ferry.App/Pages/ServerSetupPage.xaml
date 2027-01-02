@@ -10,23 +10,15 @@
             <!-- its text on the page's edge: the button's own padding hangs outside it. The first run has its own way back -->
             <Button x:Name="BackToPlugin" Click="OnBack" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,0" AutomationProperties.Name="Back to Server Support" Content="Server Support" services:ButtonIcon.Glyph="&#xE72B;" />
 
-            <!-- the step, on a card filled as far as the setup has come (Show) -->
-            <Border Style="{StaticResource CardStyle}" CornerRadius="32" Padding="0" Margin="0,0,0,8">
-                <Grid>
-                    <services:Level x:Name="Come" />
-                    <Grid x:Name="Words" Padding="35,27" MinHeight="218" RowSpacing="20">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <TextBlock x:Name="StepCount" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <StackPanel Grid.Row="1" Spacing="8">
-                            <TextBlock x:Name="StepTitle" Style="{StaticResource FigureStyle}" TextWrapping="Wrap" />
-                            <TextBlock x:Name="StepSays" FontSize="16" LineHeight="24" TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left" />
-                        </StackPanel>
-                    </Grid>
-                </Grid>
-            </Border>
+            <!-- the step, and how far the setup has come (Show) -->
+            <StackPanel Margin="0,0,0,16">
+                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
+                    <TextBlock x:Name="StepCount" Style="{StaticResource CaptionMutedStyle}" />
+                    <services:Meter x:Name="Come" Width="120" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock x:Name="StepTitle" Style="{StaticResource HeadingStyle}" TextWrapping="Wrap" />
+                <TextBlock x:Name="StepSays" Style="{StaticResource LeadStyle}" MaxWidth="720" HorizontalAlignment="Left" Margin="0,4,0,0" />
+            </StackPanel>
 
             <!-- the login -->
             <StackPanel x:Name="ServerPanel" services:Motion.Arrives="True" Spacing="8">
@@ -34,7 +26,7 @@
                 <Border Style="{StaticResource CardStyle}" Padding="23">
                     <StackPanel Spacing="16">
                         <!-- a narrow window puts the user and the port under the server (OnSizeChanged) -->
-                        <Grid x:Name="Login" ColumnSpacing="16" RowSpacing="16">
+                        <Grid x:Name="Login" ColumnSpacing="16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition x:Name="HostColumn" Width="2*" />
                                 <ColumnDefinition Width="*" />
@@ -100,9 +92,9 @@
                     <Button x:Name="TryAgainButton" Content="Try again" services:ButtonIcon.Glyph="&#xE72C;" Style="{StaticResource InkPillStyle}" Height="48" CornerRadius="24" Padding="32,0" Click="OnTryAgain" />
                     <Button Content="Back" Style="{StaticResource PillButtonStyle}" Height="48" CornerRadius="24" Click="OnBack" />
                 </StackPanel>
-                <!-- what it has done so far, each on a card of its own (Step) -->
-                <StackPanel x:Name="Tasks" Spacing="8" />
-                <Button x:Name="CancelSetup" Content="Cancel" Style="{StaticResource PillButtonStyle}" Height="48" CornerRadius="24" Margin="0,8,0,0" Click="OnCancelSetup" Visibility="Collapsed" />
+                <!-- what it has done so far, a row each (Step) -->
+                <services:CardGroup x:Name="Tasks" />
+                <Button x:Name="CancelSetup" Content="Cancel" Style="{StaticResource SoftPillStyle}" Height="48" CornerRadius="24" Padding="24,0" Margin="0,8,0,0" Click="OnCancelSetup" Visibility="Collapsed" />
             </StackPanel>
 
             <!-- done -->

@@ -38,7 +38,7 @@ public sealed partial class AboutPage : Page
     private void ShowUpdate()
     {
         var state = _updater.State;
-        Filled.Share = state == UpdateState.Downloading ? _updater.Progress : 1;
+        Filled.Share = state == UpdateState.Downloading ? _updater.Progress : 0;
         var checkedAt = _updater.CheckedAt is { } at
             ? $"Checked {at.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)}"
             : "Not checked yet";
@@ -56,7 +56,7 @@ public sealed partial class AboutPage : Page
         UpdateButtons.Children.Clear();
         if (state == UpdateState.Available)
         {
-            var quiet = (Style)Application.Current.Resources["PillButtonStyle"];
+            var quiet = (Style)Application.Current.Resources["SoftPillStyle"];
             var skip = new Button { Content = "Skip this version", Style = quiet };
             skip.Click += (_, _) => _updater.Skip();
             var notes = new Button { Content = "What's new", Style = quiet };
@@ -107,9 +107,6 @@ public sealed partial class AboutPage : Page
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
         PageLayout.Padding = PageEdges.For(e.NewSize.Width);
-        Words.Padding = narrow ? new Thickness(23, 19, 15, 15) : new Thickness(35, 31, 23, 23);
-        (Wordmark.FontSize, Wordmark.LineHeight) = narrow ? (72, 72) : (112, 104);
     }
 }

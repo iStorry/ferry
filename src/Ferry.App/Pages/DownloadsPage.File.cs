@@ -17,15 +17,12 @@ namespace Ferry.App.Pages;
 public sealed partial class DownloadsPage
 {
     // the big line of a file's page: how far it has come, or what it is doing when that is all there is to say
-    private const double PercentSize = 168;
-    private const double WordsSize = 72;
-    private const double CompactPercentSize = 96;
-    private const double CompactWordsSize = 48;
+    private const double PercentSize = 120;
+    private const double WordsSize = 56;
+    private const double CompactPercentSize = 80;
+    private const double CompactWordsSize = 40;
     private const double LineHeightShare = 1.05;
     private const string FolderGlyph = "\uE838";
-
-    private static readonly Thickness WideFilePadding = new(24, 12, 32, 32);
-    private static readonly Thickness NarrowFilePadding = new(12, 8, 16, 16);
 
     private readonly List<FileFact> _fileFacts = [];
     private ItemViewModel? _opened; // the file whose page is in place of the list
@@ -120,7 +117,8 @@ public sealed partial class DownloadsPage
             return;
         _fileShown = (row, row.Item, _context);
         var failed = row.Item.State == QueueState.Failed;
-        FileCard.Background = ThemeBrushes.Get(failed ? ThemeBrushes.BadWash : ThemeBrushes.Card, ActualTheme);
+        FileCard.Background = ThemeBrushes.Get(ThemeBrushes.Card, ActualTheme);
+        FileFigure.Foreground = ThemeBrushes.Get(failed ? ThemeBrushes.Critical : ThemeBrushes.Primary, ActualTheme);
         FileFill.Fill = FileServerFill.Background = row.FillBrush;
         (FileFill.Of, FileFill.Share) = (row, row.Share);
         FileServerFill.Visibility = row.ServerDone ? Visibility.Visible : Visibility.Collapsed;
@@ -150,7 +148,7 @@ public sealed partial class DownloadsPage
     private void FitFile(bool compact)
     {
         _compactFile = compact;
-        FileBody.Padding = compact ? NarrowFilePadding : WideFilePadding;
+        FileBody.Padding = PageEdges.For(ActualWidth);
         SizeFigure();
         PlaceFacts();
     }

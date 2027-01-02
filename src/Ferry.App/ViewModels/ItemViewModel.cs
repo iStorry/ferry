@@ -20,13 +20,17 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
     private const string SizeUnknown = "Size not known yet";
 
     private const double RowGap = 8;
-    private const double AlbumIndent = 28;
+    private const double Corner = 20;
+    private const string TickGlyph = "\uE73E";
 
     private static readonly PropertyChangedEventArgs AllChanged = new(string.Empty);
 
     // what changes with every tick of a download; the rest changes with its state, or when it is said again
-    private static readonly PropertyChangedEventArgs[] ProgressChanged = Changes(nameof(Percent), nameof(Share), nameof(Line), nameof(Detail));
+    private static readonly PropertyChangedEventArgs[] ProgressChanged = Changes(nameof(Percent), nameof(Share), nameof(LineShare), nameof(Line), nameof(Detail));
     private static readonly PropertyChangedEventArgs[] MarkChanged = Changes(nameof(RowBackground), nameof(RingBrush), nameof(MoreOpacity));
+
+    private static readonly PropertyChangedEventArgs[] DoneChanged = Changes(nameof(Glyph), nameof(QuietGlyphBrush));
+    private static readonly PropertyChangedEventArgs[] PlaceChanged = Changes(nameof(Corners), nameof(Edge), nameof(ShowDivider));
 
     // shared by every row: a tick of a download makes no brushes
     private static readonly Dictionary<(bool Dark, bool HighContrast), Brush> Lifts = [];
@@ -51,11 +55,36 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
     public bool IsQuiet => Section is QueueSection.UpNext or QueueSection.Done;
 
     /// <summary>What kind of file it is.</summary>
-    public string Glyph => Glyphs.ForFile(Name);
+    public string Glyph => JustDone ? TickGlyph : Glyphs.ForFile(Name);
+
+    /// <summary>What needs the user has its icon and its words in coral, on a card like any other.</summary>
+    public Brush? GlyphBrush => Item.State == QueueState.Failed ? ThemeBrushes.Get(ThemeBrushes.Critical, _theme) : null;
+    public Brush? GlyphGround => Item.State == QueueState.Failed ? ThemeBrushes.Get(ThemeBrushes.BadWash, _theme) : null;
+    public Brush? LineBrush => ThemeBrushes.Get(Item.State == QueueState.Failed ? ThemeBrushes.Critical : ThemeBrushes.Secondary, _theme);
+
+    /// <summary>In the list of what is done, its icon.</summary>
+    public Brush? QuietGlyphBrush => ThemeBrushes.Get(JustDone ? ThemeBrushes.Accent : ThemeBrushes.Tertiary, _theme);
+
+    /// <summary>It was done a moment ago: a tick is where its icon is.</summary>
+    public bool JustDone
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            Raise(DoneChanged);
+        }
+    }
 
     /// <summary>How much of the row is filled: as far as the file has come, from 0 to 1.</summary>
     public double Share => ShowPercent ? Progress / 100 : 0;
     public Brush? FillBrush { get; private set; }
+
+    /// <summary>In its album's card, the line under it is what fills: a fill in each of its rows would be stripes.</summary>
+    public double LineShare => Share;
+    public Brush? LineFill => ThemeBrushes.Get(Item.State == QueueState.Paused ? ThemeBrushes.Tertiary : ThemeBrushes.Accent, _theme);
 
     /// <summary>In server mode, the server has all of it: a fainter fill, which what comes here covers.</summary>
     public bool ServerDone { get; private set; }
@@ -67,7 +96,6 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
     /// <summary>Selected is a ring, as the fill is taken; pointed at is a little darker.</summary>
     public Brush? RowBackground =>
         IsQuiet ? Hovered ? ThemeBrushes.Get(ThemeBrushes.Subtle, _theme) : Clear
-        : Item.State == QueueState.Failed ? ThemeBrushes.Get(ThemeBrushes.BadWash, _theme)
         : Hovered ? Lifted() : ThemeBrushes.Get(ThemeBrushes.Card, _theme);
 
     public Brush? RingBrush =>
@@ -75,11 +103,30 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
 
     private ElementTheme _theme;
 
-    /// <summary>It is under its album's head, and set in from it.</summary>
+    /// <summary>It is in its album's card, under the head.</summary>
     public bool UnderAlbum { get; set; }
 
+    /// <summary>It ends its album's card.</summary>
+    public bool EndsAlbum
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            Raise(PlaceChanged);
+        }
+    }
+
+    public CornerRadius Corners => !UnderAlbum ? new(Corner) : EndsAlbum ? new(0, 0, Corner, Corner) : default;
+
+    /// <summary>The card's edge, as much of it as is this row's.</summary>
+    public Thickness Edge => !UnderAlbum ? new(1) : new(1, 0, 1, EndsAlbum ? 1 : 0);
+    public bool ShowDivider => !EndsAlbum;
+
     /// <summary>Around it in the list.</summary>
-    public Thickness Margin => new(UnderAlbum ? AlbumIndent : 0, IsQuiet ? 0 : RowGap, 0, 0);
+    public Thickness Margin => new(0, IsQuiet || UnderAlbum ? 0 : RowGap, 0, 0);
 
     /// <summary>Which plugin read it; "" until it is known.</summary>
     public string Source { get; set; } = "";
@@ -244,7 +291,7 @@ public sealed partial class ItemViewModel(QueueItem item) : INotifyPropertyChang
                 break;
             case QueueState.Paused:
                 StateText = "Paused";
-                FillBrush = ThemeBrushes.Get(ThemeBrushes.HoldWash, context.Theme);
+                FillBrush = ThemeBrushes.Get(ThemeBrushes.StillWash, context.Theme);
                 ShowPercent = measured && item.Done > 0;
                 said = item.Done > 0 ? $"Paused, {size}" : "Paused";
                 Detail = server && OnThisPc(item) ? $"{size} here, and the rest comes here when resumed"

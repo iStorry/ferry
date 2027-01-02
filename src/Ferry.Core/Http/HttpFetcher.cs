@@ -277,7 +277,9 @@ public sealed class HttpFetcher : IDisposable
             var text = string.Join(' ', Encoding.UTF8.GetString(buffer, 0, length)
                 .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
                 .Select(word => new string([.. word.Where(c => !char.IsControl(c))])));
-            return text.Length == 0 ? "" : $" (\"{(text.Length > ErrorSnippetChars ? text[..ErrorSnippetChars] + "…" : text)}\")";
+            if (text.Length == 0 || text[0] == '<')
+                return ""; // a web page's source says nothing to a person
+            return $" (\"{(text.Length > ErrorSnippetChars ? text[..ErrorSnippetChars] + "…" : text)}\")";
         }
         catch (Exception e) when (e is HttpRequestException or IOException)
         {

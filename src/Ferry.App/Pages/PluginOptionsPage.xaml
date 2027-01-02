@@ -13,12 +13,12 @@
 
             <StackPanel x:Name="KeysGroup" Spacing="8">
                 <TextBlock Text="Keys and logins" Style="{StaticResource SectionHeaderStyle}" />
-                <StackPanel x:Name="KeyRows" Spacing="8" />
+                <services:CardGroup x:Name="KeyRows" />
             </StackPanel>
 
             <StackPanel x:Name="OptionsGroup" Spacing="8">
                 <TextBlock Text="Options" Style="{StaticResource SectionHeaderStyle}" />
-                <StackPanel x:Name="Rows" Spacing="8" />
+                <services:CardGroup x:Name="Rows" />
             </StackPanel>
 
             <!-- what it works with, and what to expect of it (Build) -->
@@ -26,7 +26,7 @@
 
             <StackPanel x:Name="InstalledGroup" Spacing="8">
                 <TextBlock Text="Installed" Style="{StaticResource SectionHeaderStyle}" />
-                <StackPanel x:Name="InstalledRows" />
+                <services:CardGroup x:Name="InstalledRows" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

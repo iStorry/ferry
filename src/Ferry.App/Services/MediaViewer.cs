@@ -60,7 +60,7 @@ internal sealed partial class MediaViewer
     private readonly TextBlock _where = new() { FontSize = 12, LineHeight = 16, Foreground = ThemeBrushes.Get(ThemeBrushes.Secondary, ElementTheme.Dark), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Button _albumBefore = BarButton("\uE76B", "The album before (Left)");
     private readonly Button _albumAfter = BarButton("\uE76C", "The album after (Right)");
-    private readonly ComboBox _route = new() { VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(18), Height = 36, Padding = new Thickness(16, 0, 0, 0) };
+    private readonly ComboBox _route = new() { VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(20), Height = 40, Padding = new Thickness(16, 0, 0, 0) };
     private readonly CancellationTokenSource _closing = new();
     private readonly string _profile = Directory.CreateTempSubdirectory("ferry_viewer_").FullName;
     private readonly Dictionary<string, MediaSource> _sources = new(StringComparer.Ordinal);

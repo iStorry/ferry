@@ -60,7 +60,7 @@ public static class Pill
     };
 
     /// <summary>A faint wash of a colour, for what sits behind something in that colour.</summary>
-    public static SolidColorBrush Wash(Brush tone)
+    private static SolidColorBrush Wash(Brush tone)
     {
         var color = ((SolidColorBrush)tone).Color;
         color.A = WashAlpha;

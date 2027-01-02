@@ -27,7 +27,6 @@ public enum DialogTone
 /// </summary>
 public static class Dialogs
 {
-    private const double IconTile = 44;
     private static readonly SemaphoreSlim OneAtATime = new(1, 1);
 
     /// <summary>Ask a question with two answers; true for <paramref name="primary"/>, false if it can't be asked.</summary>
@@ -238,26 +237,15 @@ public static class Dialogs
         return Form(root, title, tone == DialogTone.Question ? words as UIElement ?? new ContentPresenter { Content = words } : WithIcon(tone, words, theme));
     }
 
-    /// <summary>The dialog's words with its icon beside them, on a tile, in the tone's colour.</summary>
+    /// <summary>The dialog's words with its icon beside them, on a tile in the tone's colour.</summary>
     private static Grid WithIcon(DialogTone tone, object content, ElementTheme theme)
     {
-        var (glyph, colour) = tone switch
-        {
-            DialogTone.Caution => ("\uE7BA", ThemeBrushes.Caution),
-            DialogTone.Danger => ("\uE7BA", ThemeBrushes.Critical),
-            DialogTone.Error => ("\uEA39", ThemeBrushes.Critical),
-            _ => ("\uE897", ThemeBrushes.Secondary),
-        };
-        var tint = ThemeBrushes.Get(colour, theme);
-        var icon = new Border
-        {
-            Width = IconTile,
-            Height = IconTile,
-            CornerRadius = new CornerRadius(IconTile / 2),
-            VerticalAlignment = VerticalAlignment.Top,
-            Background = Pill.Wash(tint),
-            Child = new FontIcon { Glyph = glyph, FontSize = 16, Foreground = tint },
-        };
+        // where something can be lost the title says what; the colour says how much it matters
+        var icon = new IconTile { Glyph = tone == DialogTone.Error ? "\uEA39" : "\uE7BA", VerticalAlignment = VerticalAlignment.Top };
+        if (tone == DialogTone.Caution)
+            icon.ShowWaits(theme);
+        else
+            icon.ShowProblem(theme);
         var words = new ContentPresenter { Content = content, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(words, 1);
         var layout = new Grid { ColumnSpacing = 16 };

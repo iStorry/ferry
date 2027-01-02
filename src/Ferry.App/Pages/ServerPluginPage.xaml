@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:pages="using:Ferry.App.Pages"
+    xmlns:services="using:Ferry.App.Services"
     SizeChanged="OnSizeChanged">
     <!-- Server Support: where downloads happen, your server, and bringing files here -->
     <ScrollViewer>
@@ -12,15 +13,15 @@
 
             <StackPanel x:Name="WhereGroup" Spacing="8">
                 <TextBlock Text="Where downloads happen" Style="{StaticResource SectionHeaderStyle}" />
-                <StackPanel x:Name="WhereRow" />
+                <services:CardGroup x:Name="WhereRow" />
             </StackPanel>
 
             <TextBlock Text="Your server" Style="{StaticResource SectionHeaderStyle}" />
-            <StackPanel x:Name="ServerSection" Spacing="8" />
+            <services:CardGroup x:Name="ServerSection" />
 
             <StackPanel x:Name="AdvancedGroup" Spacing="8">
                 <TextBlock Text="SSH and the agent" Style="{StaticResource SectionHeaderStyle}" />
-                <StackPanel x:Name="AdvancedRows" Spacing="8" />
+                <services:CardGroup x:Name="AdvancedRows" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

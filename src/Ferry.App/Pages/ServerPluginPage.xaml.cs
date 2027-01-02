@@ -61,15 +61,16 @@ public sealed partial class ServerPluginPage : Page
     /// <summary>Under the page's name: how the plugin and the server are.</summary>
     private void ShowFacts(bool set)
     {
-        Header.Facts.Children.Clear();
         Header.What = PluginCatalog.Find(PluginCatalog.ServerSupport)?.What ?? "";
         Header.Glyph = Glyphs.Server;
         if (!Settings.ServerSupportIsOn)
-            return;
-        if (!set)
-            Header.Facts.Children.Add(Pill.Make("Not set up", ActualTheme));
+            Header.ShowFacts();
+        else if (!set)
+            Header.ShowFacts(Pill.Make("Not set up", ActualTheme));
         else if (_app.Queue.Status is ModeStatus.Connected or ModeStatus.Offline)
-            Header.Facts.Children.Add(Pill.For(_app.Queue.Status, ActualTheme));
+            Header.ShowFacts(Pill.For(_app.Queue.Status, ActualTheme));
+        else
+            Header.ShowFacts();
     }
 
     /// <summary>This PC or the server, in words, and the switch set to it.</summary>
@@ -138,9 +139,9 @@ public sealed partial class ServerPluginPage : Page
         if (keep is LabeledSwitch keepSwitch)
             keepSwitch.Caption = "Keep them";
         ServerSection.Children.Add(SettingRows.Card("\uE8B7", "Files on the server", "Removed once they're here and the SHA-256 matches", keep));
-        ServerSection.Children.Add(SettingRows.Card("\uEC4A", "Speed limit for bringing files here", "Such as 10M, or 0 for none. The server's own downloads follow the limit in Settings.", _rows.Control(ServerKeys.TransferLimit)));
+        ServerSection.Children.Add(SettingRows.Card("\uEC4A", "Speed limit for bringing files here", "The server's own downloads follow the limit in Settings.", _rows.Control(ServerKeys.TransferLimit)));
 
-        var forget = new Button { Content = "Forget…", Style = (Style)Application.Current.Resources["PillButtonStyle"], Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, ActualTheme) };
+        var forget = new Button { Content = "Forget…", Style = (Style)Application.Current.Resources["SoftRowPillStyle"], Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, ActualTheme) };
         forget.Click += async (_, _) =>
         {
             forget.IsEnabled = false; // removing the agent connects first: one click is enough
@@ -173,7 +174,7 @@ public sealed partial class ServerPluginPage : Page
             : status is ModeStatus.Offline or ModeStatus.Connecting or ModeStatus.Reconnecting or ModeStatus.Disconnecting
                 ? _app.Queue.StatusDetail
                 : $"Host key {Short(profile.HostKey)}";
-        var test = new Button { Content = "Test connection", IsEnabled = Settings.Mode == DownloadMode.Server };
+        var test = new Button { Content = "Test connection", IsEnabled = Settings.Mode == DownloadMode.Server, Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
         test.Click += async (_, _) =>
         {
             test.IsEnabled = false;
@@ -184,7 +185,7 @@ public sealed partial class ServerPluginPage : Page
                 : _app.Queue.Status is ModeStatus.Connecting or ModeStatus.Reconnecting ? "reconnecting" : "didn't answer";
             OnStatusChanged(); // the card again, with the answer
         };
-        var again = new Button { Content = "Set up again…", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
+        var again = new Button { Content = "Set up again…", Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
         again.Click += (_, _) => App.Window?.ShowServerSetup();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         buttons.Children.Add(test);
@@ -209,7 +210,7 @@ public sealed partial class ServerPluginPage : Page
             Style = (Style)Application.Current.Resources["CaptionMutedStyle"],
         };
         title.Children.Add(state);
-        var check = new Button { Content = "Check again", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
+        var check = new Button { Content = "Check again", Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(check, "Check the OpenSSH client again");
         async Task ShowAsync(bool again)
         {

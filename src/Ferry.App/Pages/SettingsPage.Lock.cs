@@ -10,7 +10,7 @@ public sealed partial class SettingsPage
 {
     private const string NotThePin = "That's not the PIN.";
 
-    private void AddLockCards(Panel section)
+    private void AddLockCards()
     {
         var on = _app.Lock.Status == LockStatus.On;
         var toggle = new LabeledSwitch { IsOn = on, AccessibleName = "App lock" };
@@ -24,17 +24,18 @@ public sealed partial class SettingsPage
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         if (on)
         {
-            var change = new Button { Content = "Change PIN…", Style = (Microsoft.UI.Xaml.Style)Microsoft.UI.Xaml.Application.Current.Resources["PillButtonStyle"] };
+            var change = new Button { Content = "Change PIN…", Style = (Microsoft.UI.Xaml.Style)Microsoft.UI.Xaml.Application.Current.Resources["SoftRowPillStyle"] };
             change.Click += async (_, _) => await ChangePinAsync();
             controls.Children.Add(change);
         }
         controls.Children.Add(toggle);
-        section.Children.Add(SettingRows.Card("\uE72E", "Lock Ferry with a PIN",
-            $"A {AppLock.PinLength}-digit PIN each time Ferry opens. Nothing loads or downloads until it is in.", controls));
+        List<Border> rows = [SettingRows.Card("\uE72E", "Lock Ferry with a PIN",
+            $"A {AppLock.PinLength}-digit PIN each time Ferry opens. Nothing loads or downloads until it is in.", controls)];
         if (on)
-            section.Children.Add(SettingRows.Card("\uED1A", "After wrong PINs",
+            rows.Add(SettingRows.Card("\uED1A", "After wrong PINs",
                 "Open Ferry empty, as a new install, after this many in a row; your downloads, albums and server stay hidden.",
                 DecoyChoice()));
+        Add(rows);
     }
 
     private WrapRow DecoyChoice() => SettingRows.Options(

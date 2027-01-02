@@ -61,9 +61,29 @@ public sealed partial class Level : Grid
         set
         {
             field = value;
-            _fill.Style = (Style)Application.Current.Resources[value ? "LevelWarnsStyle" : "LevelFillStyle"]; // a style, so it follows the theme
+            Restyle();
         }
     }
+
+    /// <summary>It is a slim line, in a colour that shows on one.</summary>
+    public bool IsLine
+    {
+        get;
+        set
+        {
+            field = value;
+            Restyle();
+        }
+    }
+
+    // a style, so it follows the theme
+    private void Restyle() => _fill.Style = (Style)Application.Current.Resources[(IsLine, Warns) switch
+    {
+        (false, false) => "LevelFillStyle",
+        (false, true) => "LevelWarnsStyle",
+        (true, false) => "LevelLineStyle",
+        (true, true) => "LevelLineWarnsStyle",
+    }];
 
     /// <summary>A colour of its own; null for the one of its style.</summary>
     public Brush? Fill

@@ -48,6 +48,13 @@ public sealed partial class DownloadsPage : Page
                 AlbumGroupViewModel => AlbumGroupViewModel.Margin,
                 _ => DoneStripViewModel.Margin,
             };
+            // it cuts off what is in it
+            args.ItemContainer.CornerRadius = args.Item switch
+            {
+                ItemViewModel file => file.Corners,
+                AlbumGroupViewModel => AlbumGroupViewModel.Corners,
+                _ => default,
+            };
             if (args.Item?.ToString() is { } words)
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer, words);
         };

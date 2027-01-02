@@ -116,12 +116,16 @@ public sealed partial class PluginsPage : Page
             $"{PluginCatalog.BuiltIn} {plugin.Name} {plugin.Enabled.Help} {string.Join(' ', plugin.About.Reads)}".Contains(words, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>All that is built in, as one tile with no switch: there is nothing to decide about it.</summary>
-    private Button BuiltInTile()
+    private Grid BuiltInTile()
     {
         var builtIns = PluginCatalog.BuiltIns;
         var off = builtIns.Count(plugin => !plugin.IsOn(_app.Settings));
-        return OpensPage(PluginCatalog.BuiltInGlyph, PluginCatalog.BuiltIn, off > 0 ? $"{off} of {builtIns.Count} turned off" : $"Always on: {string.Join(", ", builtIns.Select(plugin => plugin.Name))}",
-            off > 0 ? ThemeBrushes.Caution : ThemeBrushes.Secondary);
+        var opens = OpensPage(PluginCatalog.BuiltInGlyph, PluginCatalog.BuiltIn, off > 0 ? $"{off} of {builtIns.Count} turned off" : $"Always on: {string.Join(", ", builtIns.Select(plugin => plugin.Name))}",
+            off > 0 ? ThemeBrushes.Caution : ThemeBrushes.Secondary, on: true);
+        // with no switch there, a mark that it opens
+        opens.Padding = new Thickness(15, 11, 56, 11);
+        var mark = new FontIcon { Glyph = "\uE76C", FontSize = 12, Margin = new Thickness(0, 0, 24, 0), HorizontalAlignment = HorizontalAlignment.Right, IsHitTestVisible = false, Foreground = ThemeBrushes.Get(ThemeBrushes.Tertiary, ActualTheme) };
+        return new Grid { Children = { opens, mark } };
     }
 
     /// <summary>A line in the list that is no plugin.</summary>
@@ -133,17 +137,15 @@ public sealed partial class PluginsPage : Page
         Foreground = ThemeBrushes.Get(ThemeBrushes.Secondary, ActualTheme),
     };
 
-    /// <summary>A plugin: what it does or what it needs, and its switch, which works without opening anything. It is filled when it is on.</summary>
+    /// <summary>A plugin: what it does or what it needs, and its switch, which works without opening anything. Its icon is in the accent when it is on.</summary>
     private Grid Tile(PluginCard card)
     {
         var on = PluginCatalog.IsOn(card, _app.Settings);
         var locked = _app.Settings[EnabledKey(card)].Source == SettingSource.Environment;
         var (status, tone) = Status(card, on, locked);
-        var opens = OpensPage(card.Glyph, card.Name, status ?? card.What, tone);
+        var opens = OpensPage(card.Glyph, card.Name, status ?? card.What, tone, on);
         // room for the switch, which lies over it
-        opens.Padding = new Thickness(15, 11, 104, 11);
-        if (on)
-            opens.Background = ThemeBrushes.Get(ThemeBrushes.Wash, ActualTheme);
+        opens.Padding = new Thickness(15, 11, 72, 11);
         var toggle = new LabeledSwitch { IsOn = on, IsEnabled = !locked, AccessibleName = card.Name, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 16, 0) };
         toggle.Toggled += async (_, _) =>
         {
@@ -157,8 +159,10 @@ public sealed partial class PluginsPage : Page
     }
 
     /// <summary>A tile's card, which opens the plugin's page.</summary>
-    private Button OpensPage(string glyph, string name, string says, string tone)
+    private Button OpensPage(string glyph, string name, string says, string tone, bool on)
     {
+        var tile = new IconTile { Glyph = glyph };
+        tile.ShowOn(on, ActualTheme);
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(new TextBlock { Text = name, Style = (Style)Application.Current.Resources["CardTitleStyle"], TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap });
         words.Children.Add(new TextBlock
@@ -169,7 +173,7 @@ public sealed partial class PluginsPage : Page
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap,
         });
-        var button = new Button { Content = SettingRows.Beside(new IconTile { Glyph = glyph }, words), Style = (Style)Application.Current.Resources["CardButtonStyle"], Padding = new Thickness(15, 11, 15, 11), MinHeight = 72, VerticalAlignment = VerticalAlignment.Stretch };
+        var button = new Button { Content = SettingRows.Beside(tile, words), Style = (Style)Application.Current.Resources["CardButtonStyle"], Padding = new Thickness(15, 11, 15, 11), MinHeight = 72, VerticalAlignment = VerticalAlignment.Stretch };
         ToolTipService.SetToolTip(button, says);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{name}, {says}");
         button.Click += (_, _) => Open(name);

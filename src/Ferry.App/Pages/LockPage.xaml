@@ -10,15 +10,14 @@
     <Page.Resources>
         <Style x:Key="PinKeyStyle" TargetType="Button">
             <Setter Property="services:Motion.Presses" Value="True" />
-            <Setter Property="Width" Value="88" />
-            <Setter Property="Height" Value="88" />
-            <Setter Property="FontSize" Value="32" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Width" Value="80" />
+            <Setter Property="Height" Value="80" />
+            <Setter Property="FontSize" Value="28" />
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
             <Setter Property="BorderBrush" Value="{ThemeResource FerryEdgeBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="44" />
+            <Setter Property="CornerRadius" Value="40" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -53,8 +52,8 @@
             </Setter>
         </Style>
         <Style x:Key="PinDotStyle" TargetType="Ellipse">
-            <Setter Property="Width" Value="20" />
-            <Setter Property="Height" Value="20" />
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
             <Setter Property="StrokeThickness" Value="2" />
             <Setter Property="Stroke" Value="{ThemeResource TextFillColorPrimaryBrush}" />
         </Style>
@@ -74,9 +73,9 @@
         <!-- smaller in a low window, so that no key is out of it -->
         <Viewbox StretchDirection="DownOnly" VerticalAlignment="Center" Margin="16,8,16,24">
             <StackPanel HorizontalAlignment="Center" Spacing="24" Width="380">
-                <TextBlock Text="Enter your PIN" Style="{StaticResource FigureStyle}" FontSize="48" LineHeight="56" HorizontalAlignment="Center" />
+                <TextBlock Text="Enter your PIN" Style="{StaticResource HeadingStyle}" HorizontalAlignment="Center" />
                 <StackPanel Spacing="8">
-                    <StackPanel x:Name="Dots" Orientation="Horizontal" Spacing="20" HorizontalAlignment="Center" Height="20"
+                    <StackPanel x:Name="Dots" Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center" Height="16"
                                 AutomationProperties.LiveSetting="Polite">
                         <StackPanel.RenderTransform>
                             <TranslateTransform x:Name="DotsShift" />
@@ -89,7 +88,7 @@
                 <Border x:Name="ProblemCard" Visibility="Collapsed" Style="{StaticResource CardStyle}" Padding="23,15">
                     <TextBlock x:Name="ProblemText" TextWrapping="Wrap" />
                 </Border>
-                <Grid x:Name="Keypad" ColumnSpacing="12" RowSpacing="12" HorizontalAlignment="Center">
+                <Grid x:Name="Keypad" ColumnSpacing="16" RowSpacing="12" HorizontalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -104,7 +103,7 @@
                     <Button Grid.Row="3" Grid.Column="2" Style="{StaticResource PinKeyStyle}" Background="Transparent" BorderThickness="0"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Click="OnDeleteClick" AutomationProperties.Name="Delete" ToolTipService.ToolTip="Delete">
-                        <FontIcon Glyph="&#xE750;" FontSize="24" />
+                        <FontIcon Glyph="&#xE750;" FontSize="20" />
                     </Button>
                 </Grid>
             </StackPanel>

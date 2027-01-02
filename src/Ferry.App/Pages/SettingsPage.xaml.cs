@@ -55,7 +55,7 @@ public sealed partial class SettingsPage : Page
         [SettingKey.FilesAtOnce.Name] = "How many files download at the same time.",
         [SettingKey.DownloadProfile.Name] = "How many connections to open to a site.",
         [SettingKey.DownloadThreads.Name] = "Overrides the profile; up to 16.",
-        [SettingKey.SpeedLimit.Name] = "For all downloads together. Such as 10M or 500K; 0 for none.",
+        [SettingKey.SpeedLimit.Name] = "For all downloads together.",
         [SettingKey.OnExisting.Name] = "For a file of the same name in the folder.",
         [SettingKey.CheckUpdates.Name] = "Once a day; you choose when to install.",
         [SettingKey.StartWithWindows.Name] = "In the notification area, without the window. With App lock on, it waits in the taskbar for the PIN.",
@@ -67,7 +67,7 @@ public sealed partial class SettingsPage : Page
 
     private readonly AppServices _app = App.Services;
     private readonly SettingRows _rows;
-    private readonly Border _day = new() { Style = (Style)Application.Current.Resources["CardStyle"], Padding = default };
+    private readonly Border _day = new() { Style = (Style)Application.Current.Resources["CardStyle"], Padding = new Thickness(71, 12, 24, 14) };
     private readonly StackPanel _swatches = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private string _section = Downloads;
 
@@ -143,7 +143,7 @@ public sealed partial class SettingsPage : Page
         {
             case Schedule:
                 Add(ScheduleKeys);
-                Section.Children.Insert(1, _day);
+                ((Panel)Section.Children[^1]).Children.Insert(1, _day);
                 ShowDay();
                 break;
             case Adding:
@@ -156,12 +156,11 @@ public sealed partial class SettingsPage : Page
                 Add(BehaviourKeys);
                 break;
             case Lock:
-                AddLockCards(Section);
+                AddLockCards();
                 break;
             case Advanced:
                 var shown = FastKeys.Concat(LandKeys).Concat(ScheduleKeys).Concat(AddingKeys).Concat(LookKeys).Concat(BehaviourKeys).Append(SettingKey.DownloadDir);
-                foreach (var key in SettingKey.Standard.Except(shown))
-                    Section.Children.Add(_rows.AdvancedRow(key));
+                Add(SettingKey.Standard.Except(shown).Select(_rows.AdvancedRow));
                 break;
             default:
                 AddWhere();
@@ -176,16 +175,22 @@ public sealed partial class SettingsPage : Page
     /// <summary>What the words find in any section, each as it is there.</summary>
     private void BuildFound(string words)
     {
-        foreach (var (key, section) in Find(words))
-            Section.Children.Add(section == Advanced ? _rows.AdvancedRow(key) : Row(key));
-        if (Section.Children.Count == 0)
+        var found = Find(words).ToList();
+        if (found.Count > 0)
+            Add(found.Select(it => it.Section == Advanced ? _rows.AdvancedRow(it.Key) : Row(it.Key)));
+        else
             Section.Children.Add(new TextBlock { Text = "No setting matches that.", Margin = new Thickness(24, 12, 24, 0), Foreground = ThemeBrushes.Get(ThemeBrushes.Secondary, ActualTheme) });
     }
 
-    private void Add(IEnumerable<SettingKey> keys)
+    private void Add(IEnumerable<SettingKey> keys) => Add(keys.Select(Row));
+
+    /// <summary>These, as the rows of one card.</summary>
+    private void Add(IEnumerable<Border> rows)
     {
-        foreach (var key in keys)
-            Section.Children.Add(Row(key));
+        var group = new CardGroup();
+        foreach (var row in rows)
+            group.Children.Add(row);
+        Section.Children.Add(group);
     }
 
     private Border Row(SettingKey key) => SettingRows.Card(SettingRows.IconOf(key), key.Title, Describe(key), key == SettingKey.Accent ? AccentSwatches() : _rows.Control(key));
@@ -197,34 +202,35 @@ public sealed partial class SettingsPage : Page
         _day.Visibility = schedule is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>A day from edge to edge of its card, filled over the hours downloads may run, with a line at now, and what that means in words.</summary>
-    private Grid Day(Core.Queue.DownloadSchedule schedule)
+    /// <summary>What the schedule means now, in words, over a day's track: filled for the hours downloads may run, with a mark at now.</summary>
+    private StackPanel Day(Core.Queue.DownloadSchedule schedule)
     {
         var now = TimeOnly.FromDateTime(DateTime.Now);
-        var marks = new Canvas();
-        marks.SizeChanged += (_, e) =>
+        static double Share(TimeOnly time) => time.ToTimeSpan().TotalHours / DayHours;
+        static GridLength Part(double share) => new(Math.Max(0, share), GridUnitType.Star);
+        var (start, stop) = (Share(schedule.Start), Share(schedule.Stop));
+        var track = new Grid { Height = 8, CornerRadius = new CornerRadius(4), Background = ThemeBrushes.Get(ThemeBrushes.Subtle, ActualTheme), VerticalAlignment = VerticalAlignment.Center };
+        // across midnight: from the day's start to the stop, and from the start to the day's end
+        double[] ends = start <= stop ? [start, stop, 1] : [stop, start, 1];
+        var from = 0.0;
+        foreach (var (at, to) in ends.Index())
         {
-            marks.Children.Clear();
-            double Position(TimeOnly time) => time.ToTimeSpan().TotalHours / DayHours * e.NewSize.Width;
-            void Mark(double from, double to, string brush)
-            {
-                var band = new Rectangle { Width = Math.Max(0, to - from), Height = e.NewSize.Height, Fill = ThemeBrushes.Get(brush, ActualTheme) };
-                Canvas.SetLeft(band, from);
-                marks.Children.Add(band);
-            }
-            var (start, stop) = (Position(schedule.Start), Position(schedule.Stop));
-            if (start <= stop)
-            {
-                Mark(start, stop, ThemeBrushes.Wash);
-            }
-            else
-            {
-                // across midnight: from the start to the day's end, and from its start to the stop
-                Mark(start, e.NewSize.Width, ThemeBrushes.Wash);
-                Mark(0, stop, ThemeBrushes.Wash);
-            }
-            Mark(Position(now), Position(now) + 2, ThemeBrushes.Primary);
-        };
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = Part(to - from) });
+            from = to;
+            if (at % 2 == (start <= stop ? 0 : 1)) // shut
+                continue;
+            var open = new Border { Background = ThemeBrushes.Get(ThemeBrushes.Primary, ActualTheme), CornerRadius = new CornerRadius(4) };
+            Grid.SetColumn(open, at);
+            track.Children.Add(open);
+        }
+        var mark = new Ellipse { Width = 16, Height = 16, Margin = new Thickness(-8, 0, -8, 0), HorizontalAlignment = HorizontalAlignment.Left, Fill = ThemeBrushes.Get(ThemeBrushes.Primary, ActualTheme), Stroke = ThemeBrushes.Get(ThemeBrushes.Card, ActualTheme), StrokeThickness = 3 };
+        ToolTipService.SetToolTip(mark, $"Now, {now:HH:mm}");
+        var place = new Grid();
+        place.ColumnDefinitions.Add(new ColumnDefinition { Width = Part(Share(now)) });
+        place.ColumnDefinitions.Add(new ColumnDefinition { Width = Part(1 - Share(now)) });
+        Grid.SetColumn(mark, 1);
+        place.Children.Add(mark);
+
         var hours = new Grid();
         string[] labels = ["00:00", "06:00", "12:00", "18:00", "24:00"];
         foreach (var (at, text) in labels.Index())
@@ -233,23 +239,24 @@ public sealed partial class SettingsPage : Page
             var label = new TextBlock
             {
                 Text = text,
-                Style = (Style)Application.Current.Resources["CaptionMutedStyle"],
+                Style = (Style)Application.Current.Resources["CaptionFaintStyle"],
                 HorizontalAlignment = at == 0 ? HorizontalAlignment.Left : at == 4 ? HorizontalAlignment.Right : HorizontalAlignment.Center,
             };
             Grid.SetColumn(label, at);
             hours.Children.Add(label);
         }
-        var words = new StackPanel { Padding = new Thickness(23, 15, 23, 11), Spacing = 8 };
-        words.Children.Add(new TextBlock
+        var day = new StackPanel { Spacing = 8 };
+        day.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["CardTitleStyle"],
+            Style = (Style)Application.Current.Resources["CaptionMutedStyle"],
             Text = schedule.IsOpen(now)
                 ? $"Now {now:HH:mm}. Files download until {schedule.Stop:HH:mm}, then pause; what they downloaded is kept."
                 : $"Now {now:HH:mm}. Files wait until {schedule.Start:HH:mm} and pause at {schedule.Stop:HH:mm}; what they downloaded is kept.",
         });
-        words.Children.Add(hours);
-        return new Grid { Children = { marks, words } };
+        day.Children.Add(new Grid { Children = { track, place } });
+        day.Children.Add(hours);
+        return day;
     }
 
     private StackPanel AccentSwatches()
@@ -297,18 +304,18 @@ public sealed partial class SettingsPage : Page
     /// <summary>Where downloads happen, the first thing here: on this PC or the server, and the folder they end up in.</summary>
     private void AddWhere()
     {
+        List<Border> rows = [];
         var server = Settings.Mode == DownloadMode.Server;
         if (Settings.ServerSupportIsOn && ServerProfile.From(Settings) is { IsSet: true } profile)
         {
-            Section.Children.Add(SettingRows.Card(Glyphs.For(_app.Queue.Where), "Downloads happen on",
+            rows.Add(SettingRows.Card(Glyphs.For(_app.Queue.Where), "Downloads happen on",
                 server ? $"{profile.Display} downloads, also while this PC is off; finished files come here" : "This PC. Your server could, and keep going while this PC is off",
                 SettingRows.ModeChoice(server, Settings[ServerKeys.Mode].Source == SettingSource.Environment, OnModeChosen)));
         }
-        var change = _rows.Control(SettingKey.DownloadDir);
-        change.Style = (Style)Application.Current.Resources["PillButtonStyle"];
-        var folder = SettingRows.Card(SettingRows.IconOf(SettingKey.DownloadDir), "Save to", Settings.DownloadFolder, change);
+        var folder = SettingRows.Card(SettingRows.IconOf(SettingKey.DownloadDir), "Save to", Settings.DownloadFolder, _rows.Control(SettingKey.DownloadDir));
         ToolTipService.SetToolTip(folder, Settings.DownloadFolder);
-        Section.Children.Add(folder);
+        rows.Add(folder);
+        Add(rows);
     }
 
     private void OnModeChosen(bool server)
@@ -328,7 +335,7 @@ public sealed partial class SettingsPage : Page
     private string Describe(SettingKey key)
     {
         var help = RowHelp.GetValueOrDefault(key.Name, key.Help);
-        return Settings[key].Source == SettingSource.Environment ? $"{help} Set by {key.Name} in the environment, so it can't be changed here." : help;
+        return Settings[key].Source == SettingSource.Environment ? $"{help} {SettingRows.SetOutside(key)}" : help;
     }
 
     private void Save(SettingKey key, string value)

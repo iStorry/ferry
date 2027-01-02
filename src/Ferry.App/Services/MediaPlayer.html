@@ -29,6 +29,8 @@ video{width:100%;height:100%;background:#000;display:none;outline:0}
 #pic.zoomed.panning img{cursor:grabbing}
 .video #v{display:block}.picture #pic{display:flex}
 #stage:not(.picture) .forpic,.picture .forvideo{display:none!important}
+/* with nothing to play, only what goes on from here */
+.stuck #seek,.stuck .forvideo,.stuck .forpic,.stuck #take{display:none!important}
 
 /* notes: loading, or what went wrong */
 #note{position:absolute;inset:0;display:none;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:var(--card);padding:24px}
@@ -60,14 +62,15 @@ video{width:100%;height:100%;background:#000;display:none;outline:0}
 
 .row{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:12px}
 .row .grow{flex:1}
-.b{background:none;border:0;color:var(--ink);min-width:44px;height:44px;padding:0 16px;border-radius:22px;display:inline-grid;place-items:center;cursor:pointer;font:inherit;font-weight:600;white-space:nowrap}
+.b{background:none;border:0;color:var(--ink);min-width:40px;height:40px;padding:0 16px;border-radius:20px;display:inline-grid;grid-auto-flow:column;gap:8px;place-items:center;transition:background .12s,transform .12s;cursor:pointer;font:inherit;font-weight:600;white-space:nowrap}
 .b.rnd{padding:0}
 .b:hover{background:var(--soft)}
+.b:active:not(:disabled){transform:scale(.97)}
 .b:disabled{opacity:.3;cursor:default;background:none}
 .b.on{background:var(--soft-over)}
 .b.soft{background:var(--soft)}.b.soft:hover{background:var(--soft-over)}
 .b.ink{background:var(--ink);color:var(--on-ink)}.b.ink:hover{background:#d3dadc}
-#play{width:72px;height:56px;border-radius:28px;margin:0 4px}#play .i{font-size:22px}
+#play{width:64px;height:48px;border-radius:24px;margin:0 4px}#play .i{font-size:20px}
 #count{color:var(--dim);padding:0 12px;white-space:nowrap}
 #vol{width:96px;accent-color:var(--ink);cursor:pointer;margin-right:8px}
 
@@ -101,6 +104,7 @@ video{width:100%;height:100%;background:#000;display:none;outline:0}
 #help td:first-child{white-space:nowrap}
 kbd{font:600 12px "Segoe UI",sans-serif;background:var(--soft);border-radius:8px;padding:3px 8px;margin-right:4px}
 /* less beside the picture in a small window */
+@media (prefers-reduced-motion:reduce){.b,#stage,#bar,#top,#osd{transition:none!important}.b:active:not(:disabled){transform:none}#flash.go{animation:none}}
 @media (max-width:860px){#stage{padding:4px 12px 12px;gap:8px}.row{margin-top:8px}.b:not(.rnd):not(#play){padding:0 12px}#vol{width:64px}#count{display:none}}
 </style></head>
 <body>
@@ -131,17 +135,17 @@ kbd{font:600 12px "Segoe UI",sans-serif;background:var(--soft);border-radius:8px
       <button class="b rnd" id="next" aria-label="The one after" title="The one after (Page Down)" tabindex="-1"><i class="i">&#xE76C;</i></button>
       <span id="count"></span>
       <span class="grow"></span>
-      <button class="b" id="auto" title="Go on to the next one by itself (A)" tabindex="-1">Play next</button>
-      <button class="b forvideo" id="loop" title="Play this one again and again (R)" tabindex="-1">Repeat</button>
-      <button class="b forpic" id="slide" title="Go on to the next one every few seconds (S)" tabindex="-1">Slideshow</button>
-      <button class="b forpic" id="zoom" title="Actual size (Z, or click the picture)" tabindex="-1">Actual size</button>
-      <button class="b forvideo" id="rate" title="Speed (&lt; &gt;)" tabindex="-1">1×</button>
+      <button class="b" id="auto" title="Go on to the next one by itself (A)" tabindex="-1"><i class="i">&#xE893;</i>Play next</button>
+      <button class="b forvideo" id="loop" title="Play this one again and again (R)" tabindex="-1"><i class="i">&#xE8ED;</i>Repeat</button>
+      <button class="b forpic" id="slide" title="Go on to the next one every few seconds (S)" tabindex="-1"><i class="i">&#xE786;</i>Slideshow</button>
+      <button class="b forpic" id="zoom" title="Actual size (Z, or click the picture)" tabindex="-1"><i class="i">&#xE8A3;</i>Actual size</button>
+      <button class="b forvideo" id="rate" title="Speed (&lt; &gt;)" tabindex="-1"><i class="i">&#xEC4A;</i><span id="rateText">1×</span></button>
       <button class="b rnd forvideo" id="mute" aria-label="Mute" title="Mute (M)" tabindex="-1"><i class="i" id="muteIcon">&#xE767;</i></button>
       <input type="range" id="vol" class="forvideo" min="0" max="1" step="0.01" value="1" tabindex="-1" aria-label="Volume" title="Volume (Up, Down)">
       <button class="b rnd forvideo" id="pip" aria-label="Picture in picture" title="Picture in picture (I)" tabindex="-1"><i class="i">&#xE8A7;</i></button>
       <button class="b rnd" id="helpBtn" aria-label="Keys" title="Keys (?)" tabindex="-1"><i class="i">&#xE897;</i></button>
       <button class="b rnd" id="fs" aria-label="Full screen" title="Full screen (F, or double-click)" tabindex="-1"><i class="i" id="fsIcon">&#xE740;</i></button>
-      <button class="b soft" id="take" title="Download it (D)" tabindex="-1">Download</button>
+      <button class="b soft" id="take" title="Download it (D)" tabindex="-1"><i class="i" id="takeIcon">&#xE896;</i><span id="takeText">Download</span></button>
     </div>
     <div class="menu" id="rates"></div>
   </div>
@@ -235,7 +239,8 @@ function show(m) {
 
 function showTaken() {
   $("take").disabled = !!cur.taken;
-  $("take").textContent = cur.taken ? "In Downloads" : "Download";
+  $("takeText").textContent = cur.taken ? "In Downloads" : "Download";
+  $("takeIcon").innerHTML = cur.taken ? "&#xE73E;" : "&#xE896;";
 }
 function take() { if (isShown() && !cur.taken) send({ t: "download", key: cur.key }); }
 
@@ -250,6 +255,7 @@ function clearVideo() {
 // a note over everything: what is being asked for, or what went wrong; null takes it away
 function note(text, busy, hint) {
   const n = $("note");
+  stage.classList.toggle("stuck", text != null && !busy);
   if (text == null) { n.classList.remove("on"); return; }
   savePos();
   hideCard();
@@ -286,7 +292,7 @@ function applyPrefs(m) {
 function showPrefs() {
   $("vol").value = prefs.muted ? 0 : prefs.volume;
   $("muteIcon").innerHTML = prefs.muted || prefs.volume === 0 ? "&#xE74F;" : prefs.volume < 0.34 ? "&#xE993;" : prefs.volume < 0.67 ? "&#xE994;" : "&#xE767;";
-  $("rate").textContent = prefs.rate + "×";
+  $("rateText").textContent = prefs.rate + "×";
   $("auto").classList.toggle("on", prefs.autoNext);
   $("loop").classList.toggle("on", prefs.loop);
   $("slide").classList.toggle("on", slideshow);

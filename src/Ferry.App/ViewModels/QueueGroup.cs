@@ -11,8 +11,8 @@ using Microsoft.UI.Xaml.Media;
 namespace Ferry.App.ViewModels;
 
 /// <summary>
-/// A section of the Downloads page: its files, under a title where how they look doesn't say what they are. In Now and
-/// Paused, an album's files show together under its head; in Done, a line over them sums them up, and can hide them.
+/// A section of the Downloads page: its files, under a title. In Now and Paused, an album's files show together in one
+/// card under its head; in Done, a line over them sums them up, and can hide them.
 /// </summary>
 public sealed class QueueGroup(QueueSection section) : ObservableCollection<object>
 {
@@ -33,8 +33,8 @@ public sealed class QueueGroup(QueueSection section) : ObservableCollection<obje
         _ => "Done",
     };
 
-    /// <summary>What needs the user and what is downloading say so themselves, and Done has its own line.</summary>
-    public bool ShowTitle => Section is QueueSection.UpNext or QueueSection.Stopped;
+    /// <summary>Done has its own line.</summary>
+    public bool ShowTitle => Section != QueueSection.Done;
 
     public string CountText => _rows.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
@@ -168,7 +168,7 @@ public sealed class QueueGroup(QueueSection section) : ObservableCollection<obje
                 wanted.Add(album);
                 foreach (var file in files)
                 {
-                    file.UnderAlbum = true;
+                    (file.UnderAlbum, file.EndsAlbum) = (true, file == files[^1]);
                     wanted.Add(file);
                 }
             }
@@ -197,6 +197,9 @@ public abstract partial class SummaryViewModel : INotifyPropertyChanged
 public sealed partial class AlbumGroupViewModel(string name, bool isStopped) : SummaryViewModel
 {
     public static Thickness Margin { get; } = new(0, 8, 0, 0);
+
+    /// <summary>The top of the album's card.</summary>
+    public static CornerRadius Corners { get; } = new(20, 20, 0, 0);
 
     public string Name { get; } = name;
 
@@ -233,7 +236,7 @@ public sealed partial class AlbumGroupViewModel(string name, bool isStopped) : S
         Line = $"{(IsStopped ? "Paused, " : "")}{done} of {count} {(count == 1 ? "file" : "files")}{(speed > 0 ? $" at {Units.Speed(speed)}" : "")}";
         Percent = $"{Math.Floor(progress):0}%";
         Share = progress / 100;
-        FillBrush = ThemeBrushes.Get(IsStopped ? ThemeBrushes.HoldWash : ThemeBrushes.Wash, theme);
+        FillBrush = ThemeBrushes.Get(IsStopped ? ThemeBrushes.StillWash : ThemeBrushes.Wash, theme);
         Background = ThemeBrushes.Get(ThemeBrushes.Card, theme);
     }
 }
@@ -282,10 +285,11 @@ public sealed partial class DoneStripViewModel : SummaryViewModel
     }
 }
 
-/// <summary>Which look an entry of the Downloads list has: a file, one that is only a line, an album's head, or the line over what is done.</summary>
+/// <summary>Which look an entry of the Downloads list has: a file, one in its album's card, one that is only a line, an album's head, or the line over what is done.</summary>
 public sealed partial class QueueEntryTemplates : DataTemplateSelector
 {
     public DataTemplate? File { get; set; }
+    public DataTemplate? InAlbum { get; set; }
     public DataTemplate? Quiet { get; set; }
     public DataTemplate? Album { get; set; }
     public DataTemplate? Strip { get; set; }
@@ -295,6 +299,7 @@ public sealed partial class QueueEntryTemplates : DataTemplateSelector
         AlbumGroupViewModel => Album,
         DoneStripViewModel => Strip,
         ItemViewModel { IsQuiet: true } => Quiet,
+        ItemViewModel { UnderAlbum: true } => InAlbum,
         _ => File,
     };
 

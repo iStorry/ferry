@@ -43,6 +43,15 @@ public sealed class BrowsedFileViewModel(BrowsedFile file, bool isNew, bool inDo
     /// <summary>The picture has been asked for.</summary>
     public bool PictureAsked { get; set; }
 
+    /// <summary>It fades in once it is there.</summary>
+    public double PictureOpacity { get; private set; }
+
+    public void ShowPicture()
+    {
+        PictureOpacity = 1;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PictureOpacity)));
+    }
+
     public Visibility NewTag { get; } = isNew ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The file is in the Downloads queue; it changes as files are added there.</summary>

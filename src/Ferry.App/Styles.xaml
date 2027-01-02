@@ -2,15 +2,18 @@
 <!--
   Shared look. The rules every page keeps to:
   - one ground for the whole window; what is on it is cards with a hairline for an edge, 8 apart
-  - a fill behind something means how far it has come, how much of it there is, or that it is on: a wash of the accent, as in a row
-    that fills as its file comes. Amber is for what waits, coral for real problems. Everything else stays in ink
-  - the one main action on a screen is ink (InkPillStyle), and so is what is chosen: the accent is not for buttons
+  - the accent's wash fills a download's row as far as its file has come, and a tile or a tag says with it what is on or new: nothing
+    larger has it. What is paused is filled in grey, and how much there is of anything else is a slim line (Meter). A problem is a coral
+    icon and words, and what waits an amber icon, on a card like any other. Everything else stays in ink
+  - at most one ink button on a screen, the one main action (InkPillStyle); what is chosen is ink too. Any other button in a card or a row
+    is soft (SoftRowPillStyle, SoftRowButtonStyle), never only words: the accent is not for buttons
+  - every page starts with its name (HeadingStyle); what finds something on it is beside that. Things that belong together are rows of one card
   - corners: 20 cards and rows, 28 or 32 the one big card of a page, 12 boxes to type in; buttons and chips are half their height
   - type: Figure 64, Heading 32, Subheading 20, Lead 16, Card title 15, Body 14, Caption 13, Small 12, in Segoe UI Variable, with numbers tabular where they change
   - spacing: steps of 4 (2 within a tight stack of text); controls are 40 high, 36 inside a row, 48 for the one step forward of a setup
   - icons: 16, or 12 for a small mark; before the words of a button that does something (ButtonIcon), and on a tile of 40 where a row starts (IconTile)
   - edges: a tile in a card starts 16 in, and so does a heading over cards; text with no tile before it starts 24 in
-  - motion: what changes colour fades, what is pressed gives way, what comes rises (Motion); nothing moves by itself but progress
+  - motion: what changes colour fades, what is pressed gives way, what comes rises (Motion); what goes leaves the same way; nothing moves by itself but progress
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -28,6 +31,11 @@
             <SolidColorBrush x:Key="FerryEdgeBrush" Color="#0DF0F5F6" />
             <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="#1AF0F5F6" />
             <SolidColorBrush x:Key="DividerStrokeColorDefaultBrush" Color="#1AF0F5F6" />
+            <!-- the line between the rows of a card: from where their words start (CardGroup) -->
+            <LinearGradientBrush x:Key="FerryInsetLineBrush" MappingMode="Absolute" StartPoint="71,0" EndPoint="72,0">
+                <GradientStop Offset="0" Color="#00F0F5F6" />
+                <GradientStop Offset="1" Color="#1AF0F5F6" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="FerryLineStrongBrush" Color="#33F0F5F6" />
             <SolidColorBrush x:Key="SubtleFillColorSecondaryBrush" Color="#0EF0F5F6" />
             <SolidColorBrush x:Key="SubtleFillColorTertiaryBrush" Color="#17F0F5F6" />
@@ -37,6 +45,8 @@
             <SolidColorBrush x:Key="FerryInkBrush" Color="#F0F5F6" />
             <SolidColorBrush x:Key="FerryOnInkBrush" Color="#101517" />
             <SolidColorBrush x:Key="FerryWashBrush" Color="{ThemeResource FerryWashOnDark}" />
+            <!-- what fills a row that is paused: as far as it has come, and not going anywhere -->
+            <SolidColorBrush x:Key="FerryStillWashBrush" Color="#2A3337" />
             <SolidColorBrush x:Key="FerryHoldWashBrush" Color="#574218" />
             <SolidColorBrush x:Key="FerryBadWashBrush" Color="#5C2620" />
             <SolidColorBrush x:Key="SystemFillColorCriticalBrush" Color="#FFB0A6" />
@@ -144,8 +154,8 @@
             <SolidColorBrush x:Key="InfoBarBorderBrush" Color="Transparent" />
             <SolidColorBrush x:Key="InfoBarInformationalSeverityBackgroundBrush" Color="#1B2225" />
             <SolidColorBrush x:Key="InfoBarSuccessSeverityBackgroundBrush" Color="#1B2225" />
-            <SolidColorBrush x:Key="InfoBarWarningSeverityBackgroundBrush" Color="#574218" />
-            <SolidColorBrush x:Key="InfoBarErrorSeverityBackgroundBrush" Color="#5C2620" />
+            <SolidColorBrush x:Key="InfoBarWarningSeverityBackgroundBrush" Color="#1B2225" />
+            <SolidColorBrush x:Key="InfoBarErrorSeverityBackgroundBrush" Color="#1B2225" />
 
             <SolidColorBrush x:Key="ContentDialogBackground" Color="#242D31" />
             <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#242D31" />
@@ -174,6 +184,10 @@
             <SolidColorBrush x:Key="FerryEdgeBrush" Color="#0F10191D" />
             <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="#1A10191D" />
             <SolidColorBrush x:Key="DividerStrokeColorDefaultBrush" Color="#1A10191D" />
+            <LinearGradientBrush x:Key="FerryInsetLineBrush" MappingMode="Absolute" StartPoint="71,0" EndPoint="72,0">
+                <GradientStop Offset="0" Color="#0010191D" />
+                <GradientStop Offset="1" Color="#1A10191D" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="FerryLineStrongBrush" Color="#3310191D" />
             <SolidColorBrush x:Key="SubtleFillColorSecondaryBrush" Color="#0E10191D" />
             <SolidColorBrush x:Key="SubtleFillColorTertiaryBrush" Color="#1710191D" />
@@ -183,6 +197,7 @@
             <SolidColorBrush x:Key="FerryInkBrush" Color="#10191D" />
             <SolidColorBrush x:Key="FerryOnInkBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="FerryWashBrush" Color="{ThemeResource FerryWashOnLight}" />
+            <SolidColorBrush x:Key="FerryStillWashBrush" Color="#E3E8EA" />
             <SolidColorBrush x:Key="FerryHoldWashBrush" Color="#F4DDB0" />
             <SolidColorBrush x:Key="FerryBadWashBrush" Color="#F9D5CE" />
             <SolidColorBrush x:Key="SystemFillColorCriticalBrush" Color="#A8281C" />
@@ -285,8 +300,8 @@
             <SolidColorBrush x:Key="InfoBarBorderBrush" Color="Transparent" />
             <SolidColorBrush x:Key="InfoBarInformationalSeverityBackgroundBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="InfoBarSuccessSeverityBackgroundBrush" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="InfoBarWarningSeverityBackgroundBrush" Color="#F4DDB0" />
-            <SolidColorBrush x:Key="InfoBarErrorSeverityBackgroundBrush" Color="#F9D5CE" />
+            <SolidColorBrush x:Key="InfoBarWarningSeverityBackgroundBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="InfoBarErrorSeverityBackgroundBrush" Color="#FFFFFF" />
 
             <SolidColorBrush x:Key="ContentDialogBackground" Color="#E4EAEC" />
             <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#E4EAEC" />
@@ -310,6 +325,7 @@
             <SolidColorBrush x:Key="FerryGroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <!-- how far a row's file has come is left to its percentage: the system has no colour that is sure to go under text -->
             <SolidColorBrush x:Key="FerryWashBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FerryStillWashBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="FerryHoldWashBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="FerryBadWashBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="FerryCardHoverBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -318,6 +334,7 @@
             <!-- with no fills of their own, cards are told apart by a line -->
             <SolidColorBrush x:Key="FerryEdgeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="FerryLineStrongBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FerryInsetLineBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="FerryInkBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="FerryOnInkBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
         </ResourceDictionary>
@@ -403,6 +420,22 @@
         <Setter Property="MinHeight" Value="72" />
     </Style>
 
+    <!-- cards that belong together, as the rows of one (CardGroup) -->
+    <Style x:Key="CardGroupStyle" TargetType="StackPanel">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource FerryEdgeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="20" />
+    </Style>
+    <Style x:Key="GroupFirstRowStyle" TargetType="Border">
+        <Setter Property="Padding" Value="15,12,15,12" />
+        <Setter Property="MinHeight" Value="64" />
+        <Setter Property="BorderBrush" Value="{ThemeResource FerryInsetLineBrush}" />
+    </Style>
+    <Style x:Key="GroupRowStyle" TargetType="Border" BasedOn="{StaticResource GroupFirstRowStyle}">
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+
     <!-- what a row is, at its start (IconTile) -->
     <Style x:Key="IconTileStyle" TargetType="Grid">
         <Setter Property="Width" Value="40" />
@@ -422,6 +455,19 @@
     </Style>
     <Style x:Key="LevelWarnsStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource FerryHoldWashBrush}" />
+    </Style>
+
+    <!-- how much of something there is, as a slim line (Meter) -->
+    <Style x:Key="MeterStyle" TargetType="Grid">
+        <Setter Property="Height" Value="4" />
+        <Setter Property="CornerRadius" Value="2" />
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+    </Style>
+    <Style x:Key="LevelLineStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+    </Style>
+    <Style x:Key="LevelLineWarnsStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorCautionBrush}" />
     </Style>
 
     <!-- a short fact as a pill; half its height at the corners -->
@@ -459,6 +505,11 @@
     <Style x:Key="SoftPillStyle" TargetType="Button" BasedOn="{StaticResource PillButtonStyle}">
         <Setter Property="Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
     </Style>
+    <!-- the same in a card or a row -->
+    <Style x:Key="SoftRowPillStyle" TargetType="Button" BasedOn="{StaticResource SoftPillStyle}">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="CornerRadius" Value="18" />
+    </Style>
 
     <Style x:Key="IconButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
         <Setter Property="BackgroundSizing" Value="OuterBorderEdge" />
@@ -473,12 +524,16 @@
         <Setter Property="Height" Value="40" />
         <Setter Property="CornerRadius" Value="20" />
     </Style>
-    <!-- a row's main action, on the row's own colour so it shows over the fill -->
+    <!-- a round button over a picture or a fill, on a ground of its own so it shows -->
     <Style x:Key="RowButtonStyle" TargetType="Button" BasedOn="{StaticResource RoundButtonStyle}">
         <Setter Property="Width" Value="36" />
         <Setter Property="Height" Value="36" />
         <Setter Property="CornerRadius" Value="18" />
         <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+    </Style>
+    <!-- a row's main action -->
+    <Style x:Key="SoftRowButtonStyle" TargetType="Button" BasedOn="{StaticResource RowButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
     </Style>
 
     <Style x:Key="PillDropDownStyle" TargetType="DropDownButton">
@@ -490,6 +545,7 @@
         <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style TargetType="DropDownButton">
+        <Setter Property="BackgroundSizing" Value="OuterBorderEdge" />
         <Setter Property="services:Motion.Presses" Value="True" />
         <Setter Property="Height" Value="40" />
         <Setter Property="Padding" Value="16,0" />
@@ -515,7 +571,8 @@
         <Setter Property="CornerRadius" Value="12" />
     </Style>
     <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
-        <Setter Property="BackgroundSizing" Value="OuterBorderEdge" />
+        <!-- its template keeps the fill inside the line, and there is none to see -->
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Height" Value="40" />
         <Setter Property="Padding" Value="16,0,0,0" />
         <Setter Property="CornerRadius" Value="20" />
@@ -690,6 +747,56 @@
         <Setter Property="CornerRadius" Value="20" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <!-- no rounding of the whole: that would cut off the fill as it slides here from the place before (Motion.Slide) -->
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="PointedAt.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="PointedAt.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Selected.Opacity" Value="1" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                                        <Setter Target="ContentPresenter.FontWeight" Value="SemiBold" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Unchecked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Selected.Opacity" Value="0" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Indeterminate" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="PointedAt" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                            <Border.OpacityTransition>
+                                <ScalarTransition Duration="0:0:0.12" />
+                            </Border.OpacityTransition>
+                        </Border>
+                        <Border x:Name="Selected" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" Background="{TemplateBinding BorderBrush}" />
+                        <ContentPresenter x:Name="ContentPresenter" Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- a card that is a button -->
@@ -777,11 +884,22 @@
         </Setter>
     </Style>
 
-    <!-- a list that holds rows of its own look: no padding or lines of the list's, and only a quiet fill for what is selected -->
-    <Style x:Key="PlainListItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+    <!-- a list that holds rows of their own look: nothing of the list's, whose corners and lines would show at a row's edges -->
+    <Style x:Key="PlainListItemStyle" TargetType="ListViewItem">
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="Margin" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="0" />
+        <Setter Property="IsTabStop" Value="True" />
+        <Setter Property="AllowDrop" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListViewItem">
+                    <Grid Control.IsTemplateFocusTarget="True" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 </ResourceDictionary>

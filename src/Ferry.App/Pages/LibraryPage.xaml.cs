@@ -216,12 +216,14 @@ public sealed partial class LibraryPage : Page
                 continue;
             if (_updates.Count > 0) // before anything is known, one list
                 GameRows.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.Resources["SectionHeaderStyle"] });
+            var rows = new CardGroup();
             foreach (var game in groups[state])
             {
-                GameRows.Children.Add(GameCard(game));
+                rows.Children.Add(GameCard(game));
                 foreach (var part in game.Parts)
-                    GameRows.Children.Add(Card(part, part.Version, indent: true));
+                    rows.Children.Add(Card(part, part.Version, isPart: true));
             }
+            GameRows.Children.Add(rows);
         }
         GameRows.Margin = new Thickness(0, _updates.Count > 0 ? 0 : 12, 0, 0);
 
@@ -233,6 +235,7 @@ public sealed partial class LibraryPage : Page
             : shown.Count == 0 ? $"Nothing matches \"{words}\"."
             : "";
         SettingsLink.Visibility = !on || !hasFolder || _problem is not null ? Visibility.Visible : Visibility.Collapsed;
+        EmptyMark.Visibility = SettingsLink.Visibility;
         EmptyPanel.Visibility = Empty.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!listing)
             _count = "";
@@ -271,20 +274,19 @@ public sealed partial class LibraryPage : Page
     private Border GameCard(LibraryEntry game)
     {
         if (game.Parts.Count == 0 || game.Version is not null)
-            return Card(game, game.Version, indent: false);
+            return Card(game, game.Version, isPart: false);
         var all = _games.FirstOrDefault(it => it.Path == game.Path)?.Parts.Count ?? game.Parts.Count;
-        return Card(game, all != game.Parts.Count ? $"{game.Parts.Count} of {all} parts" : $"{all} part{(all == 1 ? "" : "s")}", indent: false);
+        return Card(game, all != game.Parts.Count ? $"{game.Parts.Count} of {all} parts" : $"{all} part{(all == 1 ? "" : "s")}", isPart: false);
     }
 
     /// <param name="says">its version, or how many parts it has</param>
-    /// <param name="indent">it is a part of a game, such as "Season 1 (v1.0)", set in under it</param>
-    private Border Card(LibraryEntry game, string? says, bool indent)
+    /// <param name="isPart">it is a part of a game, such as "Season 1 (v1.0)", set in under it</param>
+    private Border Card(LibraryEntry game, string? says, bool isPart)
     {
-        var resources = Application.Current.Resources;
-        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         if (says is not null)
-            end.Children.Add(new TextBlock { Text = says, Style = (Style)resources["SubheadingStyle"], VerticalAlignment = VerticalAlignment.Center });
-        var show = new Button { Content = "Show", Style = (Style)resources["PillButtonStyle"] };
+            end.Children.Add(Pill.Make(says, ActualTheme));
+        var show = new Button { Content = "Show", Style = (Style)Application.Current.Resources["SoftRowPillStyle"], VerticalAlignment = VerticalAlignment.Center };
         ButtonIcon.SetGlyph(show, "\uE838");
         show.Click += (_, _) => Show(game.Path, game.IsFolder);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(show, $"Show {game.Name} in Explorer");
@@ -296,14 +298,15 @@ public sealed partial class LibraryPage : Page
         var state = _updates.GetValueOrDefault(game.Path);
         if (state == TitleState.Outdated)
             facts.Add("outdated");
-        else if (state == TitleState.UpToDate)
+        else if (isPart && state == TitleState.UpToDate) // its game may be among those outdated
             facts.Add("up to date");
-        var card = SettingRows.Card(game.IsFolder ? "\uE8B7" : Glyphs.Archive, game.Name, string.Join(", ", facts), end);
-        ToolTipService.SetToolTip(card, game.Path);
+        var tile = new IconTile { Glyph = game.IsFolder ? "\uE8B7" : Glyphs.Archive };
         if (state == TitleState.Outdated)
-            card.Background = ThemeBrushes.Get(ThemeBrushes.HoldWash, ActualTheme);
-        if (indent)
-            card.Margin = new Thickness(28, 0, 0, 0);
+            tile.ShowWaits(ActualTheme);
+        var card = SettingRows.Card(tile, game.Name, string.Join(", ", facts), end);
+        ToolTipService.SetToolTip(card, game.Path);
+        if (isPart)
+            card.Padding = new Thickness(71, 12, 15, 12);
         return card;
     }
 

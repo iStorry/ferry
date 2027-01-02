@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Ferry.App.Pages;
@@ -21,11 +22,13 @@ public sealed partial class BrowserPage
 
     // as many covers a row as fit at this width or wider
     private const double MinCardWidth = 168;
-    private const double CardSpacing = 10;
+    private const double CardSpacing = 8;
 
     // its picture, and under it a line of name and one of facts
     private const double PictureShape = 0.9;
     private const double CardTextHeight = 58;
+
+    private const string CoverMoves = "Cover";
 
     // what opens a page, on its menus
     private const string OpenGlyph = "\uE8A7";
@@ -140,7 +143,8 @@ public sealed partial class BrowserPage
         card.PictureAsked = true;
         try
         {
-            await SetPictureAsync(picture, image, cancel);
+            if (await SetPictureAsync(picture, image, cancel))
+                card.ShowPicture();
         }
         catch (OperationCanceledException)
         {
@@ -189,6 +193,7 @@ public sealed partial class BrowserPage
     /// </summary>
     private void OpenCard(AlbumCardViewModel card, int by = 1)
     {
+        LiftCover(card);
         Focus(FocusState.Programmatic);
         Open(card.Album.Link.Original.ToString(), card.Title, card.Album.Thumbnail, card);
         var index = _shownAlbums.IndexOf(card);
@@ -198,6 +203,21 @@ public sealed partial class BrowserPage
             _app.Browse.ReadAhead(_shownAlbums[index + by].Album.Link);
         if (index >= _shownAlbums.Count - ReadMoreWithinCards)
             LoadMoreForOpenCard();
+    }
+
+    /// <summary>The card's picture goes up to be the cover of its album's page, if that is there soon (<see cref="LandCover"/>).</summary>
+    private void LiftCover(AlbumCardViewModel card)
+    {
+        if (Motion.IsOn && !IsOpen && AlbumGrid.TryGetElement(_shownAlbums.IndexOf(card)) is Button { Content: Panel { Children: [var picture, ..] } })
+            ConnectedAnimationService.GetForCurrentView().PrepareToAnimate(CoverMoves, picture).Configuration = new DirectConnectedAnimationConfiguration();
+    }
+
+    private void LandCover()
+    {
+        if (ConnectedAnimationService.GetForCurrentView().GetAnimation(CoverMoves) is not { } move)
+            return;
+        HeroCover.UpdateLayout(); // it has only now come, and its place is where the picture goes
+        move.TryStart(HeroCover);
     }
 
     /// <summary>The open album was opened from a card that is still among those shown.</summary>

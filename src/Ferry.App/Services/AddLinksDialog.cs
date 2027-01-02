@@ -1,3 +1,4 @@
+using System.Net;
 using Ferry.Core;
 using Ferry.Core.Files;
 using Ferry.Core.Http;
@@ -27,12 +28,14 @@ public sealed class AddLinksDialog : IDisposable
     private const int LinksAtOnce = 4;
     private const double ListHeight = 232;
 
+    private sealed record Row(FileLink Link, IconTile Tile, TextBlock Name, TextBlock Facts, ProgressRing Reading);
+
     private readonly SiteCatalog _sites;
     private readonly IReadOnlyList<FileLink> _links;
     private readonly ElementTheme _theme;
-    private readonly List<(FileLink Link, TextBlock Name, TextBlock Facts, ProgressRing Reading)> _rows = [];
+    private readonly List<Row> _rows = [];
     private readonly TextBox _name = new() { Header = "Save as" };
-    private readonly StackPanel _folder = new(); // the card that says where they go, made again for another folder
+    private readonly CardGroup _more = new(); // where they go, made again for another folder, and what else they need
     private readonly TextBox _referer = new() { Header = "Referer", PlaceholderText = "The page the link came from" };
     private readonly TextBox _cookies = new() { Header = "Cookies", PlaceholderText = "name=value; name2=value2" };
     private readonly TextBox _headers = new() { Header = "More headers", PlaceholderText = "Name: value, one a line", AcceptsReturn = true, MinHeight = 72 };
@@ -81,22 +84,23 @@ public sealed class AddLinksDialog : IDisposable
         content.Children.Add(BuildLinks());
         if (_links.Count == 1)
             content.Children.Add(_name);
+        _more.Children.Add(BuildDetails());
         if (!_onServer)
         {
-            ShowFolder();
-            content.Children.Add(_folder);
+            _more.Children.Insert(0, FolderCard());
+            _more.Margin = new Thickness(0, _links.Count == 1 ? 8 : 0, 0, 0);
         }
-        content.Children.Add(BuildDetails());
+        content.Children.Add(_more);
         _problem.Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, _theme);
         content.Children.Add(_problem);
         return content;
     }
 
-    /// <summary>Each link on a card of its own; many scroll.</summary>
+    /// <summary>The links, as the rows of a card; many scroll.</summary>
     private ScrollViewer BuildLinks()
     {
         var resources = Application.Current.Resources;
-        var list = new StackPanel { Spacing = 8 };
+        var list = new CardGroup();
         foreach (var link in _links)
         {
             var name = new TextBlock { Text = link.Label, Style = (Style)resources["CardTitleStyle"], TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
@@ -107,25 +111,25 @@ public sealed class AddLinksDialog : IDisposable
             words.Children.Add(facts);
             var reading = new ProgressRing { Width = 16, Height = 16, MinWidth = 16, MinHeight = 16, VerticalAlignment = VerticalAlignment.Center, IsActive = true };
             Grid.SetColumn(reading, 1);
-            var row = new Grid { ColumnSpacing = 12 };
+            var row = new Grid { ColumnSpacing = 16 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.Children.Add(words);
             row.Children.Add(reading);
-            list.Children.Add(new Border { Style = (Style)resources["CardStyle"], Child = row });
-            _rows.Add((link, name, facts, reading));
+            var tile = new IconTile { Glyph = Glyphs.ForFile(link.Label) };
+            list.Children.Add(new Border { Child = SettingRows.Beside(tile, row) });
+            _rows.Add(new Row(link, tile, name, facts, reading));
         }
         return new ScrollViewer { Content = list, MaxHeight = ListHeight, CornerRadius = new CornerRadius(20) };
     }
 
-    private void ShowFolder()
+    private Border FolderCard()
     {
-        var change = new Button { Content = "Change…", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
+        var change = new Button { Content = "Change…", Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
         change.Click += async (_, _) => await PickFolderAsync();
         var card = SettingRows.Card("\uE838", $"Save to {Folders.Shorten(_chosenFolder)}", Free(), change);
         ToolTipService.SetToolTip(card, _chosenFolder);
-        _folder.Children.Clear();
-        _folder.Children.Add(card);
+        return card;
     }
 
     /// <summary>The room left where they would go, if the drive says.</summary>
@@ -163,7 +167,7 @@ public sealed class AddLinksDialog : IDisposable
         var (title, what) = _links.Count == 1
             ? ("Login and checksum", "Cookies, headers or a SHA-256, for a file behind a login")
             : ("Login", "Cookies or headers, for files behind a login");
-        var open = new Button { Content = "Add", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
+        var open = new Button { Content = "Add", Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"{title}: add");
         open.Click += (_, _) =>
         {
@@ -190,7 +194,7 @@ public sealed class AddLinksDialog : IDisposable
         if (await picker.PickSingleFolderAsync() is not { } folder)
             return;
         _chosenFolder = folder.Path;
-        ShowFolder();
+        _more.Children[0] = FolderCard();
     }
 
     /// <summary>What was typed, as details; false, and it says why, while it can't be used.</summary>
@@ -232,7 +236,7 @@ public sealed class AddLinksDialog : IDisposable
         await Task.WhenAll(_rows.Select(row => ReadAsync(row, _details, slots, cancel)));
     }
 
-    private async Task ReadAsync((FileLink Link, TextBlock Name, TextBlock Facts, ProgressRing Reading) row, RequestDetails details, SemaphoreSlim slots, CancellationToken cancel)
+    private async Task ReadAsync(Row row, RequestDetails details, SemaphoreSlim slots, CancellationToken cancel)
     {
         try
         {
@@ -241,6 +245,8 @@ public sealed class AddLinksDialog : IDisposable
             {
                 var (name, size) = await _read(row.Link, details, cancel);
                 row.Name.Text = name;
+                row.Tile.Glyph = Glyphs.ForFile(name);
+                (row.Tile.Ground, row.Tile.Tone) = (null, null);
                 if (_links.Count == 1)
                     _name.PlaceholderText = name;
                 var facts = size is { } bytes ? Units.Size(bytes) : "Size not known yet";
@@ -260,23 +266,34 @@ public sealed class AddLinksDialog : IDisposable
         }
         catch (StageException e)
         {
-            ShowNotRead(row.Facts, row.Reading, e);
+            ShowNotRead(row, Words(e), e.Message);
         }
 #pragma warning disable CA1031 // whatever stopped this read, its row must stop saying it is reading, and the others go on
         catch (Exception e)
 #pragma warning restore CA1031
         {
             CrashLog.Write("reading a link", e);
-            ShowNotRead(row.Facts, row.Reading, e);
+            ShowNotRead(row, e.Message, e.Message);
         }
     }
 
-    private void ShowNotRead(TextBlock facts, ProgressRing reading, Exception why)
+    /// <summary>What a site's answer means for the link, where that is known; else what the site said.</summary>
+    private static string Words(StageException e) => e.Status switch
     {
-        facts.Text = why.Message;
-        ToolTipService.SetToolTip(facts, why.Message); // a site's own words can be long
-        facts.Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, _theme);
-        reading.IsActive = false;
-        reading.Visibility = Visibility.Collapsed;
+        HttpStatusCode.NotFound or HttpStatusCode.Gone => "The file isn't there any more, or the link has a mistake in it",
+        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "The site won't give this file without a login. Add one below",
+        HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable => "The site is busy. Add it anyway, and Ferry tries again",
+        _ => e.Message,
+    };
+
+    /// <param name="all">what the site said in full, which can be long</param>
+    private void ShowNotRead(Row row, string words, string all)
+    {
+        row.Tile.ShowProblem(_theme);
+        row.Facts.Text = words;
+        ToolTipService.SetToolTip(row.Facts, all);
+        row.Facts.Foreground = ThemeBrushes.Get(ThemeBrushes.Critical, _theme);
+        row.Reading.IsActive = false;
+        row.Reading.Visibility = Visibility.Collapsed;
     }
 }

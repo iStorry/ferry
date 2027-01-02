@@ -8,43 +8,45 @@
     <!-- what is in a folder of yours, each by its name and version, and how it stands against what a plugin's site lists -->
     <ScrollViewer>
         <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}">
-            <Grid ColumnSpacing="4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="FindBox" Style="{StaticResource FindBoxStyle}" Margin="0,0,4,0" PlaceholderText="Find by name" TextChanged="OnFindChanged" AutomationProperties.Name="Find by name" />
-                <FontIcon Style="{StaticResource FindGlyphStyle}" />
-                <Button Grid.Column="1" Style="{StaticResource PillButtonStyle}" VerticalAlignment="Center" Click="OnChooseFolder" AutomationProperties.Name="Choose the folder">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE838;" FontSize="16" />
-                        <TextBlock x:Name="FolderText" Text="Choose the folder" MaxWidth="220" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Button>
-                <Button x:Name="RefreshButton" Grid.Column="2" Style="{StaticResource SoftPillStyle}" Width="40" Padding="0" VerticalAlignment="Center" Click="OnRefresh"
-                        AutomationProperties.Name="Read the folder again" ToolTipService.ToolTip="Read the folder again">
-                    <FontIcon Glyph="&#xE72C;" FontSize="16" />
-                </Button>
-                <Button Grid.Column="3" Style="{StaticResource PillButtonStyle}" Width="40" Padding="0" VerticalAlignment="Center" Click="OnSettings"
-                        AutomationProperties.Name="The plugin's settings" ToolTipService.ToolTip="The plugin's settings">
-                    <FontIcon Glyph="&#xE713;" FontSize="16" />
-                </Button>
-            </Grid>
+            <services:PageTop>
+                <TextBlock Text="Library" Style="{StaticResource HeadingStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Grid VerticalAlignment="Center">
+                    <TextBox x:Name="FindBox" Style="{StaticResource FindBoxStyle}" PlaceholderText="Find by name" TextChanged="OnFindChanged" AutomationProperties.Name="Find by name" />
+                    <FontIcon Style="{StaticResource FindGlyphStyle}" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource PillButtonStyle}" Click="OnChooseFolder" AutomationProperties.Name="Choose the folder">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE838;" FontSize="16" />
+                            <TextBlock x:Name="FolderText" Text="Choose the folder" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="RefreshButton" Style="{StaticResource RoundButtonStyle}" Click="OnRefresh"
+                            AutomationProperties.Name="Read the folder again" ToolTipService.ToolTip="Read the folder again">
+                        <FontIcon Glyph="&#xE72C;" FontSize="16" />
+                    </Button>
+                    <Button Style="{StaticResource RoundButtonStyle}" Click="OnSettings"
+                            AutomationProperties.Name="The plugin's settings" ToolTipService.ToolTip="The plugin's settings">
+                        <FontIcon Glyph="&#xE713;" FontSize="16" />
+                    </Button>
+                </StackPanel>
+            </services:PageTop>
             <InfoBar x:Name="Problem" IsClosable="True" IsOpen="False" Severity="Error" Margin="0,8,0,0" Visibility="{x:Bind Problem.IsOpen, Mode=OneWay}" />
 
             <!-- how many there are, and how the update check on the server goes -->
-            <StackPanel x:Name="Summary" Orientation="Horizontal" Spacing="8" Margin="16,16,16,8">
+            <StackPanel x:Name="Summary" Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
                 <ProgressRing x:Name="Reading" Width="14" Height="14" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
                 <TextBlock x:Name="CheckLine" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
             </StackPanel>
             <!-- what is out of date first (ShowGames) -->
             <StackPanel x:Name="GameRows" Spacing="8" />
 
-            <StackPanel x:Name="EmptyPanel" Spacing="16" Margin="16,12,16,0" Visibility="Collapsed">
-                <TextBlock x:Name="Empty" Style="{StaticResource LeadStyle}" MaxWidth="560" HorizontalAlignment="Left" />
-                <Button x:Name="SettingsLink" Style="{StaticResource InkPillStyle}" Content="Choose the folder" services:ButtonIcon.Glyph="&#xE838;" Click="OnChooseFolder" Visibility="Collapsed" />
+            <StackPanel x:Name="EmptyPanel" Spacing="20" Margin="16,72,16,0" HorizontalAlignment="Center" Visibility="Collapsed">
+                <Border x:Name="EmptyMark" Width="72" Height="72" CornerRadius="24" HorizontalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                    <FontIcon Glyph="&#xE8F1;" FontSize="28" />
+                </Border>
+                <TextBlock x:Name="Empty" Style="{StaticResource LeadStyle}" MaxWidth="480" TextAlignment="Center" HorizontalAlignment="Center" />
+                <Button x:Name="SettingsLink" Style="{StaticResource InkPillStyle}" HorizontalAlignment="Center" Content="Choose the folder" services:ButtonIcon.Glyph="&#xE838;" Click="OnChooseFolder" Visibility="Collapsed" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

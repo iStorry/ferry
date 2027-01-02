@@ -121,6 +121,17 @@ public sealed class AlbumCardViewModel(AlbumCard album) : INotifyPropertyChanged
     /// <summary>Empty until the page sets the picture's bytes in it (they come through the reader, not from here); null without a picture.</summary>
     public BitmapImage? Thumbnail { get; } = album.Thumbnail is null ? null : new BitmapImage { DecodePixelWidth = AlbumCovers.ThumbnailPixels };
 
+    /// <summary>The picture is there: it fades in over the card's colour.</summary>
+    public bool PictureShown { get; private set; }
+
+    public double PictureOpacity => PictureShown ? 1 : 0;
+
+    public void ShowPicture()
+    {
+        PictureShown = true;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PictureOpacity)));
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>What the album's page said, or null when it couldn't be read (the list's count stays).</summary>

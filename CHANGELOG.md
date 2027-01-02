@@ -5,11 +5,14 @@
 The Browser has tabs and sessions. Ferry can start with Windows, keeps the PC awake while it downloads, and lets you
 choose what is downloaded next. Every page and window has a new, simpler look.
 
-- Everything is on plain cards on one ground, with large type for what matters and an icon at the start of each row. A
-  card that fills up shows how much: a file as far as it has come, a step of the server's setup, a video as far as it
-  has played.
+- Every page starts with its name, with what finds something on it beside that. What belongs together is the rows of one
+  card, each with an icon at its start. A card that fills up is a file as far as it has come, or a video as far as it
+  has played; what is paused is filled in grey.
+- A problem is a coral icon and words, and what waits an amber icon, in place of a whole card in that colour. How full
+  the server's disk and memory are, and how far its setup has come, are slim lines.
 - Buttons, boxes and spacing are on one scale on every page. Progress glides, a button gives way as it is pressed, and
-  what is chosen fades in; none of it moves with Windows' animation effects off.
+  what is chosen fades in. An album's picture grows into its page, and pictures fade in as they are read. None of it
+  moves with Windows' animation effects off.
 - How fast and how much is left is in large type at the top of the sidebar, with Pause all or Resume all under it, on
   every page; in a small window it is at the top of Downloads. The tabs over the list of downloads, the graph of the
   last minute and the free space bar are gone.
@@ -17,7 +20,8 @@ choose what is downloaded next. Every page and window has a new, simpler look.
   on the page, and numbers have a button for less and for more.
 - The window that plays videos and shows pictures has its controls under the picture, and over it only in full screen.
   It has a Download button (D). The arrows at the picture's sides are gone: the buttons under it do the same.
-- The first start, the server's setup, the lock screen and the dialogs follow the same look.
+- The first start, the server's setup, the lock screen and the dialogs follow the same look. A link that can't be read
+  says what to do about it, and an error no longer shows the source of a site's page.
 - Click a file's name, or press Enter on it, to open it on a page of its own, in place of the panel at the side. Esc,
   Alt+Left or the mouse's back button goes back. Ctrl or Shift with a click selects several, as before.
 - The Browser has tabs, listed under it in the sidebar on every page. Ctrl+click, a middle click or Open in new tab on an

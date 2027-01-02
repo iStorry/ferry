@@ -5,15 +5,17 @@ using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Ferry.App.Pages;
 
-/// <summary>The top of a plugin's page. The page says what it is, what is on its switch and in its facts; the way back and the card are kept here.</summary>
+/// <summary>The top of a plugin's page. The page says what it is, what is on its switch and its facts; the way back and the card are kept here.</summary>
 public sealed partial class PluginHeader : UserControl
 {
     private Page? _page;
+    private bool _on;
 
     public PluginHeader()
     {
         InitializeComponent();
         Loaded += (_, _) => BackButton.Focus(FocusState.Programmatic); // or it goes to the first thing that can take it, the box at the top
+        ActualThemeChanged += (_, _) => ShowOn(_on);
     }
 
     /// <summary>The plugin's name, which is also what a screen reader calls its switch.</summary>
@@ -50,19 +52,25 @@ public sealed partial class PluginHeader : UserControl
     /// <summary>The page it heads, whose frame it goes back in.</summary>
     public void OpenedIn(Page page) => _page = page;
 
-    /// <summary>A plugin that is on has its card filled.</summary>
-    public void ShowOn(bool on) => OnLevel.Share = on ? 1 : 0;
+    /// <summary>A plugin that is on has its tile in the accent.</summary>
+    public void ShowOn(bool on)
+    {
+        _on = on;
+        Mark.ShowOn(on, ActualTheme);
+    }
+
+    /// <summary>Short facts about how it stands, if there are any.</summary>
+    public void ShowFacts(params IEnumerable<UIElement> facts)
+    {
+        Facts.Children.Clear();
+        foreach (var fact in facts)
+            Facts.Children.Add(fact);
+        Facts.Visibility = Facts.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     public void ShowProblem(string title, string message) => (Problem.Title, Problem.Message, Problem.IsOpen) = (title, message, true);
 
     public void GoBack() => _page?.Frame.GoBack(new DrillInNavigationTransitionInfo());
 
     private void OnBack(object sender, RoutedEventArgs e) => GoBack();
-
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
-        (Heading.FontSize, Heading.LineHeight) = narrow ? (40, 46) : (64, 68);
-        Words.Padding = narrow ? new Thickness(23, 19, 15, 15) : new Thickness(35, 27, 23, 23);
-    }
 }

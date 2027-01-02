@@ -107,6 +107,7 @@ public sealed partial class BrowserPage
     private void ShowServerDown(string words)
     {
         var gone = _app.Browse.IsServerGone;
+        ServerDownMark.ShowWaits(ActualTheme);
         ServerDownTitle.Text = gone ? $"{_app.Queue.ServerDisplay ?? "Your server"} can't be reached" : $"{_app.Browse.SiteName} can't be read right now";
         ServerDownWords.Text = words;
         ServerDownDetail.Text = gone ? _app.Queue.StatusDetail : _app.Browse.Unavailable ?? "";

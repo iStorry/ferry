@@ -8,13 +8,14 @@
     <!-- the plugins as tiles, each with its switch; one opens in the list's place -->
     <ScrollViewer>
         <StackPanel x:Name="PageLayout" Padding="{StaticResource PagePadding}">
-            <services:CardRow>
-                <Grid>
-                    <TextBox x:Name="FindBox" Style="{StaticResource FindBoxStyle}" PlaceholderText="Find a plugin, or a site" TextChanged="OnFindChanged"
+            <services:PageTop>
+                <TextBlock Text="Plugins" Style="{StaticResource HeadingStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Grid VerticalAlignment="Center">
+                    <TextBox x:Name="FindBox" Style="{StaticResource FindBoxStyle}" PlaceholderText="Find a plugin or site" TextChanged="OnFindChanged"
                              AutomationProperties.Name="Find a plugin, or a site" />
                     <FontIcon Style="{StaticResource FindGlyphStyle}" />
                 </Grid>
-                <StackPanel Orientation="Horizontal" Spacing="2">
+                <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                     <RadioButton x:Name="AllTab" GroupName="PluginTabs" Style="{StaticResource SegmentItemStyle}" IsChecked="True" Click="OnTab" />
                     <RadioButton x:Name="OnlyOnTab" GroupName="PluginTabs" Style="{StaticResource SegmentItemStyle}" Click="OnTab" />
                     <RadioButton x:Name="OnlyOffTab" GroupName="PluginTabs" Style="{StaticResource SegmentItemStyle}" Click="OnTab" />
@@ -28,7 +29,7 @@
                         </Button.Flyout>
                     </Button>
                 </StackPanel>
-            </services:CardRow>
+            </services:PageTop>
             <StackPanel x:Name="List" Spacing="8" />
         </StackPanel>
     </ScrollViewer>

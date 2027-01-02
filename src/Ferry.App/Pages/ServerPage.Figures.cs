@@ -48,10 +48,10 @@ public sealed partial class ServerPage
         }
     }
 
-    /// <summary>One figure of the server's, right now: what it is, the value and a line under it, on a card filled as far as it goes.</summary>
+    /// <summary>One figure of the server's, right now: what it is, the value how far it goes as a slim line, and what there is to say about it.</summary>
     private sealed class Gauge
     {
-        private readonly Level _level = new();
+        private readonly Meter _meter = new() { Margin = new Thickness(0, 8, 0, 8) };
         private readonly TextBlock _value;
         private readonly TextBlock _detail = new()
         {
@@ -64,22 +64,23 @@ public sealed partial class ServerPage
         public Gauge(string title, ResourceDictionary resources)
         {
             _value = new TextBlock { Text = "…", Style = (Style)resources["GaugeFigureStyle"] };
-            var words = new StackPanel { Padding = new Thickness(19, 13, 15, 15) };
+            var words = new StackPanel { Padding = new Thickness(23, 15, 23, 15) };
             words.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.Resources["CaptionMutedStyle"] });
             words.Children.Add(_value);
+            words.Children.Add(_meter);
             words.Children.Add(_detail);
-            Root = new Border { Style = (Style)Application.Current.Resources["CardStyle"], Padding = default, Child = new Grid { Children = { _level, words } } };
+            Root = new Border { Style = (Style)Application.Current.Resources["CardStyle"], Padding = default, Child = words };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Root, title);
         }
 
         public Border Root { get; }
 
-        /// <param name="share">how far the card is filled, from 0 to 1 and held there</param>
+        /// <param name="share">how far the line goes, from 0 to 1 and held there</param>
         /// <param name="warns">this much is worth a look</param>
         /// <param name="tip">more than the line has room for; the line itself if there is no more</param>
         public void Set(string value, string detail, double share = 0, bool warns = false, string? tip = null)
         {
-            (_value.Text, _detail.Text, _level.Share, _level.Warns) = (value, detail, share, warns);
+            (_value.Text, _detail.Text, _meter.Share, _meter.Warns) = (value, detail, share, warns);
             ToolTipService.SetToolTip(_detail, tip ?? detail);
         }
     }

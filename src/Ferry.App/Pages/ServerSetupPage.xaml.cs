@@ -26,7 +26,7 @@ public sealed partial class ServerSetupPage : Page
     private TaskCompletionSource<bool>? _trust;
     private bool _settingUp;
     private CancellationTokenSource? _setupCancel;
-    private (Level Level, FontIcon Icon, ProgressRing Ring)? _current;
+    private (IconTile Tile, ProgressRing Ring)? _current;
 
     public ServerSetupPage()
     {
@@ -189,6 +189,7 @@ public sealed partial class ServerSetupPage : Page
     private async Task RunSetupAsync(ServerSetupRequest request)
     {
         Tasks.Children.Clear();
+        Tasks.Visibility = Visibility.Collapsed; // until its first step
         _current = null;
         SetupError.IsOpen = false;
         FailedButtons.Visibility = Visibility.Collapsed;
@@ -275,23 +276,23 @@ public sealed partial class ServerSetupPage : Page
         _trust?.TrySetResult(false);
     }
 
-    /// <summary>A new step began: the previous one is done, and its card filled.</summary>
+    /// <summary>A new step began: the previous one is done, and has a tick.</summary>
     private void Step(string text)
     {
         MarkCurrent(failed: false);
-        var row = new Grid { ColumnSpacing = 16, Padding = new Thickness(23, 15, 23, 15) };
+        var row = new Grid { ColumnSpacing = 16 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var words = new TextBlock { Text = text, Style = (Style)Application.Current.Resources["CardTitleStyle"], TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(words, 1);
         row.Children.Add(words);
-        var ring = new ProgressRing { Width = 16, Height = 16, IsActive = true };
-        var icon = new FontIcon { FontSize = 16, Visibility = Visibility.Collapsed };
-        row.Children.Add(ring);
-        row.Children.Add(icon);
-        var level = new Level();
-        Tasks.Children.Add(new Border { Style = (Style)Application.Current.Resources["CardStyle"], Padding = default, MinHeight = 56, Child = new Grid { Children = { level, row } } });
-        _current = (level, icon, ring);
+        var tile = new IconTile();
+        var ring = new ProgressRing { Width = 16, Height = 16, MinWidth = 0, MinHeight = 0, IsActive = true };
+        tile.Children.Add(ring);
+        row.Children.Add(tile);
+        Tasks.Children.Add(new Border { Child = row });
+        Tasks.Visibility = Visibility.Visible;
+        _current = (tile, ring);
         Motion.Arrive(Tasks.Children[^1]);
     }
 
@@ -299,12 +300,12 @@ public sealed partial class ServerSetupPage : Page
     {
         if (_current is not { } current)
             return;
-        current.Ring.IsActive = false;
-        current.Ring.Visibility = Visibility.Collapsed;
-        current.Icon.Visibility = Visibility.Visible;
-        current.Icon.Glyph = failed ? "\uE711" : "\uE73E";
-        current.Icon.Foreground = ThemeBrushes.Get(failed ? ThemeBrushes.Critical : ThemeBrushes.Primary, ActualTheme);
-        current.Level.Share = failed ? 0 : 1;
+        current.Tile.Children.Remove(current.Ring);
+        current.Tile.Glyph = failed ? "\uE711" : "\uE73E";
+        if (failed)
+            current.Tile.ShowProblem(ActualTheme);
+        else
+            current.Tile.ShowOn(true, ActualTheme);
         _current = null;
     }
 
@@ -358,8 +359,7 @@ public sealed partial class ServerSetupPage : Page
     {
         var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
         Body.Padding = _firstRun is not null ? new Thickness(0, 12, PageEdges.For(e.NewSize.Width).Right, 32) : PageEdges.For(e.NewSize.Width); // the first run keeps the left edge
-        Words.Padding = narrow ? new Thickness(23, 19, 23, 19) : new Thickness(35, 27, 35, 27);
-        (StepTitle.FontSize, StepTitle.LineHeight) = narrow ? (36, 42) : (56, 60);
+        Login.RowSpacing = narrow ? 16 : 0; // its second row is empty otherwise
         Grid.SetColumnSpan(HostBox, narrow ? 3 : 1);
         Grid.SetRow(UserBox, narrow ? 1 : 0);
         Grid.SetRow(PortBox, narrow ? 1 : 0);

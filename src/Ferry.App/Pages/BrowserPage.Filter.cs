@@ -25,8 +25,8 @@ public sealed partial class BrowserPage
     private const double FindWidth = 220;
 
     // the grid's padding is 5 short of the page's edge: its cells' margins make up the rest
-    private static readonly Thickness WideGridPadding = new(19, 0, 27, 96);
-    private static readonly Thickness NarrowGridPadding = new(7, 0, 11, 96);
+    private static readonly Thickness WideGridPadding = new(20, 0, 28, 96);
+    private static readonly Thickness NarrowGridPadding = new(8, 0, 12, 96);
 
     // the tools stop 16 short of the right edge (for the scroll bar), so their own padding has the rest of the page's edge
     private static readonly Thickness WideToolsPadding = new(24, 8, 16, 8);
@@ -383,13 +383,13 @@ public sealed partial class BrowserPage
     }
 
     /// <summary>
-    /// As many cells a row as fit, as wide as fills it. A card is its cell less its margin (5 a side); its picture is 3:2 inside
+    /// As many cells a row as fit, as wide as fills it. A card is its cell less its margin (4 a side); its picture is 3:2 inside
     /// its edge (4 a side), and under that is the room for its name and details.
     /// </summary>
     private void SizeFileGrid()
     {
         const double MinTile = 168;
-        const double Margins = 10;
+        const double Margins = 8;
         const double Edge = 4;
         const double TextHeight = 52;
         if (List.ItemsPanelRoot is not ItemsWrapGrid grid)
@@ -477,7 +477,11 @@ public sealed partial class BrowserPage
         var cancel = reading.Token; // now: by the time its turn comes, another page may have disposed of the source
         try
         {
-            await InSlotAsync(PictureSlots, () => SetPictureAsync(picture, image, cancel), cancel);
+            await InSlotAsync(PictureSlots, async () =>
+            {
+                if (await SetPictureAsync(picture, image, cancel))
+                    row.ShowPicture();
+            }, cancel);
         }
         catch (OperationCanceledException)
         {

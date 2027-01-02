@@ -13,11 +13,7 @@ namespace Ferry.App.Pages;
 /// <summary>The rows: kept up with the queue, at most four times a second, however fast the news comes.</summary>
 public sealed partial class DownloadsPage
 {
-    // narrower than this, the margins are less
-    private const double CompactWidth = 560;
-
-    private static readonly Thickness WideListPadding = new(24, 0, 32, 24);
-    private static readonly Thickness NarrowListPadding = new(12, 0, 16, 16);
+    private static readonly TimeSpan TickFor = TimeSpan.FromSeconds(2);
 
     private readonly Dictionary<Guid, ItemViewModel> _byId = [];
     private readonly List<QueueGroup> _groups = [.. Enum.GetValues<QueueSection>().Select(section => new QueueGroup(section))];
@@ -161,6 +157,8 @@ public sealed partial class DownloadsPage
             row.Hovered = false;
             wasIn.Leave(row);
             now.Enter(row);
+            if (row.Item.State == QueueState.Done)
+                Tick(row);
             if (row.Selected)
                 selectAgain.Add(row);
         }
@@ -168,6 +166,16 @@ public sealed partial class DownloadsPage
         {
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(container, row.ToString());
         }
+    }
+
+    /// <summary>A tick in place of its icon, for as long as it takes to see it.</summary>
+    private void Tick(ItemViewModel row)
+    {
+        row.JustDone = true;
+        var timer = DispatcherQueue.CreateTimer();
+        (timer.Interval, timer.IsRepeating) = (TickFor, false);
+        timer.Tick += (_, _) => row.JustDone = false;
+        timer.Start();
     }
 
     /// <summary>The rows that came, went and moved, each section arranged once, and those that moved still selected if they are still shown.</summary>
@@ -187,6 +195,11 @@ public sealed partial class DownloadsPage
         foreach (var group in _groups)
             group.Settle();
         ShowSections();
+        foreach (var row in _byId.Values.Where(row => row.UnderAlbum))
+        {
+            if (List.ContainerFromItem(row) is ListViewItem container)
+                container.CornerRadius = row.Corners; // another file may end its album's card now
+        }
         foreach (var row in selectAgain.Where(row => _shown.Contains(GroupOf(row)) && GroupOf(row).Contains(row)))
         {
             if (!List.SelectedItems.Contains(row))
@@ -282,8 +295,11 @@ public sealed partial class DownloadsPage
     /// <summary>The page, as it has room.</summary>
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var compact = ActualWidth < CompactWidth;
-        List.Padding = compact ? NarrowListPadding : WideListPadding;
-        FitFile(compact);
+        var edges = PageEdges.For(ActualWidth);
+        List.Padding = new Thickness(edges.Left, 0, edges.Right, edges.Bottom); // what is over the list scrolls with it
+        AddResult.Margin = new Thickness(edges.Left, 8, edges.Right, 0);
+        // in a narrow window the tools beside what finds a file are only icons
+        LimitText.Visibility = WhenDoneText.Visibility = ActualWidth < PageEdges.NarrowWidth ? Visibility.Collapsed : Visibility.Visible;
+        FitFile(ActualWidth < PageEdges.NarrowWidth);
     }
 }

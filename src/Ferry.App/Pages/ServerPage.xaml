@@ -45,77 +45,85 @@
     <ScrollViewer>
         <StackPanel x:Name="Body" Padding="{StaticResource PagePadding}" Spacing="8">
 
-            <!-- the crossing: from the sites, to the server, to this PC. In the wash while the server answers (ShowStatus) -->
-            <Border x:Name="Crossing" Style="{StaticResource CardStyle}" CornerRadius="32" Padding="31,27">
-                <StackPanel VerticalAlignment="Center" Spacing="12">
-                    <Grid ColumnSpacing="20" MinHeight="96">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" MinWidth="40" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" MinWidth="40" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="ServerName" Style="{StaticResource HeadingStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button x:Name="CheckButton" Style="{StaticResource PillButtonStyle}" Click="OnCheck" ToolTipService.ToolTip="Ask the server now" Content="Check" services:ButtonIcon.Glyph="&#xE72C;" />
+                    <Button Style="{StaticResource PillButtonStyle}" Click="OnOptions" ToolTipService.ToolTip="Where downloads run, the login, and what is kept on the server" Content="Options" services:ButtonIcon.Glyph="&#xE713;" />
+                </StackPanel>
+            </Grid>
+            <TextBlock x:Name="ServerSays" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,-4,0,8" />
 
-                        <StackPanel VerticalAlignment="Center">
-                            <services:IconTile Glyph="&#xE774;" HorizontalAlignment="Left" Margin="0,0,0,8" />
-                            <TextBlock Text="The sites" Style="{StaticResource CardTitleStyle}" />
-                            <TextBlock x:Name="SitesNote" Style="{StaticResource CaptionMutedStyle}" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
-                                <TextBlock x:Name="SitesSpeed" Style="{StaticResource LegFigureStyle}" />
-                                <TextBlock x:Name="SitesUnit" Style="{StaticResource LegFigureStyle}" />
+            <!-- the crossing: from the sites, to the server, to this PC -->
+            <Border x:Name="Crossing" Style="{StaticResource CardStyle}" CornerRadius="28">
+                <StackPanel VerticalAlignment="Center" Spacing="16">
+                    <StackPanel Spacing="12">
+                        <!-- the lines are at the middle of the tiles, with the speed over each -->
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" MinWidth="40" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" MinWidth="40" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <services:IconTile Glyph="&#xE774;" Size="56" />
+                            <StackPanel Grid.Column="1" Padding="0,0,0,2">
+                                <StackPanel Orientation="Horizontal" Spacing="4" Height="22" HorizontalAlignment="Center">
+                                    <TextBlock x:Name="SitesSpeed" Style="{StaticResource LegFigureStyle}" />
+                                    <TextBlock x:Name="SitesUnit" Style="{StaticResource LegFigureStyle}" />
+                                </StackPanel>
+                                <Grid Height="12" SizeChanged="OnLegSizeChanged">
+                                    <Line x:Name="SitesLine" Y1="6" Y2="6" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                </Grid>
                             </StackPanel>
-                            <Grid Height="12" SizeChanged="OnLegSizeChanged">
-                                <Line x:Name="SitesLine" Y1="6" Y2="6" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                            </Grid>
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                            <TextBlock x:Name="ServerName" Style="{StaticResource HeadingStyle}" FontSize="32" LineHeight="40" MaxWidth="360" TextAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                            <TextBlock x:Name="ServerSays" Style="{StaticResource CaptionMutedStyle}" TextAlignment="Center" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="3" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
-                                <TextBlock x:Name="HereSpeed" Style="{StaticResource LegFigureStyle}" />
-                                <TextBlock x:Name="HereUnit" Style="{StaticResource LegFigureStyle}" />
+                            <services:IconTile x:Name="ServerTile" Grid.Column="2" Glyph="&#xE839;" Size="56" />
+                            <StackPanel Grid.Column="3" Padding="0,0,0,2">
+                                <StackPanel Orientation="Horizontal" Spacing="4" Height="22" HorizontalAlignment="Center">
+                                    <TextBlock x:Name="HereSpeed" Style="{StaticResource LegFigureStyle}" />
+                                    <TextBlock x:Name="HereUnit" Style="{StaticResource LegFigureStyle}" />
+                                </StackPanel>
+                                <Grid Height="12" SizeChanged="OnLegSizeChanged">
+                                    <Line x:Name="HereLine" Y1="6" Y2="6" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                </Grid>
                             </StackPanel>
-                            <Grid Height="12" SizeChanged="OnLegSizeChanged">
-                                <Line x:Name="HereLine" Y1="6" Y2="6" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                            </Grid>
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="4" VerticalAlignment="Center">
-                            <services:IconTile Glyph="&#xE7F8;" HorizontalAlignment="Left" Margin="0,0,0,8" />
-                            <TextBlock Text="This PC" Style="{StaticResource CardTitleStyle}" />
-                            <TextBlock x:Name="HereNote" Style="{StaticResource CaptionMutedStyle}" />
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock x:Name="Problem" Style="{StaticResource CaptionMutedStyle}" Visibility="Collapsed" IsTextSelectionEnabled="True" />
+                            <services:IconTile Grid.Column="4" Glyph="&#xE7F8;" Size="56" />
+                        </Grid>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="The sites" Style="{StaticResource CardTitleStyle}" />
+                                <TextBlock x:Name="SitesNote" Style="{StaticResource CaptionMutedStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Your server" Style="{StaticResource CardTitleStyle}" TextAlignment="Center" />
+                                <TextBlock x:Name="ServerNote" Style="{StaticResource CaptionMutedStyle}" TextAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="This PC" Style="{StaticResource CardTitleStyle}" TextAlignment="Right" />
+                                <TextBlock x:Name="HereNote" Style="{StaticResource CaptionMutedStyle}" TextAlignment="Right" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock x:Name="Problem" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="Collapsed" IsTextSelectionEnabled="True" />
                     <Button x:Name="TryNowButton" Style="{StaticResource InkPillStyle}" Click="OnCheck" Visibility="Collapsed" Content="Try now" services:ButtonIcon.Glyph="&#xE72C;" />
                 </StackPanel>
             </Border>
 
             <!-- greyed while these are the last figures, not the server's word now -->
-            <Grid Margin="0,8,0,0" ColumnSpacing="4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="Right now" Style="{StaticResource SectionHeaderStyle}" Margin="16,0,8,0" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock x:Name="Updated" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" TextWrapping="NoWrap" />
-                    <ProgressRing x:Name="Busy" Width="12" Height="12" MinWidth="0" MinHeight="0" IsActive="False" />
-                </StackPanel>
-                <Button x:Name="CheckButton" Grid.Column="2" Style="{StaticResource PillButtonStyle}" Click="OnCheck" ToolTipService.ToolTip="Ask the server now" Content="Check" services:ButtonIcon.Glyph="&#xE72C;" />
-                <Button Grid.Column="3" Style="{StaticResource PillButtonStyle}" Click="OnOptions" ToolTipService.ToolTip="Where downloads run, the login, and what is kept on the server" Content="Options" services:ButtonIcon.Glyph="&#xE713;" />
-            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="16,16,0,0">
+                <TextBlock Text="Right now" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Name="Updated" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                <ProgressRing x:Name="Busy" Width="12" Height="12" MinWidth="0" MinHeight="0" VerticalAlignment="Center" IsActive="False" />
+            </StackPanel>
             <StackPanel x:Name="Figures" Spacing="8">
                 <services:TileGrid x:Name="Gauges" LeastWidth="180" />
 

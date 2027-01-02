@@ -22,10 +22,10 @@ public sealed partial class TabsPage : Page
     // a session's chip is no wider than this, whatever its name
     private const double LongestChip = 260;
 
-    // a card is its cell less its margin (5 a side); its picture is inside its edge (4 a side), over its name and facts
+    // a card is its cell less its margin (4 a side); its picture is inside its edge (4 a side), over its name and facts
     private const double MinCard = 196;
     private const double MinNarrowCard = 150;
-    private const double Margins = 10;
+    private const double Margins = 8;
     private const double Edge = 4;
     private const double TextHeight = 58;
 
@@ -299,14 +299,11 @@ public sealed partial class TabsPage : Page
         }
     }
 
-    /// <summary>As many cards a row as fit, as wide as fills it; in a narrow window the page's edges come in, and the actions get a row of their own.</summary>
+    /// <summary>As many cards a row as fit, as wide as fills it; in a narrow window the page's edges come in.</summary>
     private void OnCardsSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var narrow = e.NewSize.Width < PageEdges.NarrowWidth;
-        Cards.Padding = narrow ? new Thickness(7, 0, 11, 16) : new Thickness(19, 0, 27, 32);
-        Grid.SetRow(Actions, narrow ? 1 : 0);
-        Grid.SetColumn(Actions, narrow ? 0 : 1);
-        Grid.SetColumnSpan(SessionSays, narrow ? 2 : 1);
+        Cards.Padding = narrow ? new Thickness(8, 0, 12, 16) : new Thickness(20, 0, 28, 32);
         SizeCards();
     }
 

@@ -11,8 +11,8 @@
         <KeyboardAccelerator x:Name="BackKeys" Modifiers="Menu" Key="Left" />
     </Page.KeyboardAccelerators>
     <Grid>
-        <!-- a card's cell has a margin of 5, so what is 5 in from the padding lines up with the cards -->
-        <GridView x:Name="Cards" Padding="19,0,27,32" SelectionMode="None" IsItemClickEnabled="True"
+        <!-- a card's cell has a margin of 4, so what is 4 in from the padding lines up with the cards -->
+        <GridView x:Name="Cards" Padding="20,0,28,32" SelectionMode="None" IsItemClickEnabled="True"
                   CanDragItems="True" CanReorderItems="True" AllowDrop="True" AutomationProperties.Name="Tabs"
                   ItemClick="OnCardClick" ContextRequested="OnCardMenu" SizeChanged="OnCardsSizeChanged"
                   DragItemsStarting="OnCardsDragged" DragItemsCompleted="OnCardsDropped">
@@ -21,7 +21,7 @@
                 <Style TargetType="GridViewItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                     <Setter Property="VerticalContentAlignment" Value="Stretch" />
-                    <Setter Property="Margin" Value="5" />
+                    <Setter Property="Margin" Value="4" />
                     <Setter Property="MinWidth" Value="0" />
                     <Setter Property="MinHeight" Value="0" />
                     <Setter Property="CornerRadius" Value="20" />
@@ -42,7 +42,7 @@
             </GridView.ItemContainerStyle>
 
             <GridView.Header>
-                <StackPanel Padding="5,12,5,8">
+                <StackPanel Padding="4,12,4,8">
                     <!-- its text on the page's edge: the button's own padding hangs outside it -->
                     <Button x:Name="BackButton" Style="{StaticResource PillButtonStyle}" Click="OnBack" Padding="12,0,16,0" Margin="-12,0,0,4" ToolTipService.ToolTip="Back (Escape)">
                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -56,37 +56,26 @@
                         <Button x:Name="NewSessionButton" Style="{StaticResource PillButtonStyle}" FontWeight="Normal" Click="OnNewSession" AllowDrop="True" DragOver="OnSessionDragOver" Drop="OnSessionDrop"
                                 Content="New session" services:ButtonIcon.Glyph="&#xE710;" />
                     </services:WrapRow>
-                    <!-- a narrow window puts the actions in a row of their own (OnCardsSizeChanged) -->
-                    <Grid ColumnSpacing="12" RowSpacing="12" Margin="0,16,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <StackPanel x:Name="SessionSays" VerticalAlignment="Center">
-                            <TextBlock x:Name="SessionTitle" Style="{StaticResource HeadingStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                            <TextBlock x:Name="SessionFacts" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                            <!-- what a session is for, until there is a second -->
-                            <TextBlock x:Name="SessionHint" Style="{StaticResource CaptionMutedStyle}"
-                                       Text="A session is a set of tabs. Start another to look into something else and come back to these as they are." />
-                        </StackPanel>
-                        <StackPanel x:Name="Actions" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <services:PageTop Margin="0,16,0,0">
+                        <TextBlock x:Name="SessionTitle" Style="{StaticResource HeadingStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                        <Grid VerticalAlignment="Center">
+                            <TextBox x:Name="FindBox" Style="{StaticResource FindBoxStyle}" PlaceholderText="Find a tab" AutomationProperties.Name="Find a tab" TextChanged="OnFindChanged" />
+                            <FontIcon Style="{StaticResource FindGlyphStyle}" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <Button x:Name="NewTabButton" Style="{StaticResource SoftPillStyle}" Click="OnNewTab" Content="New tab" services:ButtonIcon.Glyph="&#xE710;" ToolTipService.ToolTip="New tab (Ctrl+T)" />
                             <Button x:Name="KeepButton" Style="{StaticResource InkPillStyle}" Click="OnKeep" Content="Keep…" services:ButtonIcon.Glyph="&#xE840;" />
                             <Button x:Name="OpenButton" Style="{StaticResource InkPillStyle}" Click="OnOpenSession" Content="Open this session" services:ButtonIcon.Glyph="&#xE8A7;" />
-                            <Button x:Name="MoreButton" Style="{StaticResource RoundButtonStyle}" VerticalAlignment="Center" Click="OnMore" ToolTipService.ToolTip="More" AutomationProperties.Name="More">
+                            <Button x:Name="MoreButton" Style="{StaticResource RoundButtonStyle}" Click="OnMore" ToolTipService.ToolTip="More" AutomationProperties.Name="More">
                                 <FontIcon Glyph="&#xE712;" FontSize="16" />
                             </Button>
                         </StackPanel>
-                    </Grid>
-                    <Grid Margin="0,16,0,0">
-                        <TextBox x:Name="FindBox" Style="{StaticResource FindBoxStyle}" PlaceholderText="Find a tab" AutomationProperties.Name="Find a tab" TextChanged="OnFindChanged" />
-                        <FontIcon Style="{StaticResource FindGlyphStyle}" />
-                    </Grid>
-                    <TextBlock x:Name="NoMatch" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="16,16,0,0" Visibility="Collapsed" />
+                    </services:PageTop>
+                    <TextBlock x:Name="SessionFacts" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <!-- what a session is for, until there is a second -->
+                    <TextBlock x:Name="SessionHint" Style="{StaticResource CaptionMutedStyle}"
+                               Text="A session is a set of tabs. Start another to look into something else and come back to these as they are." />
+                    <TextBlock x:Name="NoMatch" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,16,0,0" Visibility="Collapsed" />
                 </StackPanel>
             </GridView.Header>
 
@@ -161,7 +150,7 @@
                                        Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="{x:Bind WaitingTag, Mode=OneWay}" />
                         </StackPanel>
                         <Border Grid.RowSpan="2" CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" IsHitTestVisible="False" />
-                        <Border Grid.RowSpan="2" CornerRadius="20" BorderThickness="2" BorderBrush="{ThemeResource FerryInkBrush}" IsHitTestVisible="False"
+                        <Border Grid.RowSpan="2" CornerRadius="20" BorderThickness="2" BorderBrush="{ThemeResource FerryLineStrongBrush}" IsHitTestVisible="False"
                                 Opacity="{x:Bind HoverOpacity, Mode=OneWay}">
                             <Border.OpacityTransition>
                                 <ScalarTransition Duration="0:0:0.12" />

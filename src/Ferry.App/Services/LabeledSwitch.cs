@@ -3,7 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Ferry.App.Services;
 
-/// <summary>A switch with On or Off to its left, as the mocks and Windows 11's own Settings have it.</summary>
+/// <summary>A switch, which says by itself whether it is on, with words to its left only where they say more than that.</summary>
 public sealed partial class LabeledSwitch : UserControl
 {
     private readonly TextBlock _label = new() { VerticalAlignment = VerticalAlignment.Center };
@@ -23,11 +23,7 @@ public sealed partial class LabeledSwitch : UserControl
         row.Children.Add(_switch);
         Content = row;
         ShowLabel();
-        _switch.Toggled += (_, e) =>
-        {
-            ShowLabel();
-            Toggled?.Invoke(this, e);
-        };
+        _switch.Toggled += (_, e) => Toggled?.Invoke(this, e);
     }
 
     public event RoutedEventHandler? Toggled;
@@ -38,7 +34,7 @@ public sealed partial class LabeledSwitch : UserControl
         set => _switch.IsOn = value;
     }
 
-    /// <summary>Says what the switch does, on or off, in place of On or Off.</summary>
+    /// <summary>Says what the switch does, on or off.</summary>
     public string? Caption
     {
         get;
@@ -59,5 +55,9 @@ public sealed partial class LabeledSwitch : UserControl
     /// <summary>The switch itself is this one's, which is what has the focus.</summary>
     public bool Holds(ToggleSwitch it) => it == _switch;
 
-    private void ShowLabel() => _label.Text = Caption ?? (_switch.IsOn ? "On" : "Off");
+    private void ShowLabel()
+    {
+        _label.Text = Caption ?? "";
+        _label.Visibility = Caption is null ? Visibility.Collapsed : Visibility.Visible;
+    }
 }

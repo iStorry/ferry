@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:pages="using:Ferry.App.Pages"
+    xmlns:services="using:Ferry.App.Services"
     SizeChanged="OnSizeChanged">
     <!-- what is part of Ferry, on one page with no switch: what each reads, the few options between them, and what to expect -->
     <ScrollViewer>
@@ -11,11 +12,11 @@
             <pages:PluginHeader x:Name="Header" />
 
             <TextBlock Text="What Ferry reads by itself" Style="{StaticResource SectionHeaderStyle}" />
-            <StackPanel x:Name="Readers" Spacing="8" />
+            <services:CardGroup x:Name="Readers" />
 
             <StackPanel x:Name="OptionsGroup" Spacing="8">
                 <TextBlock Text="Options" Style="{StaticResource SectionHeaderStyle}" />
-                <StackPanel x:Name="Rows" Spacing="8" />
+                <services:CardGroup x:Name="Rows" />
             </StackPanel>
 
             <StackPanel x:Name="LimitsGroup" Spacing="8">

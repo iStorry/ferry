@@ -26,8 +26,11 @@ public static class ThemeBrushes
     public const string Card = "CardBackgroundFillColorDefaultBrush";
     public const string CardStroke = "DividerStrokeColorDefaultBrush";
 
-    /// <summary>What fills a row: as far as its file has come, one that is paused, and one that needs the user.</summary>
+    /// <summary>What fills a row as far as its file has come, and the same of one that is paused.</summary>
     public const string Wash = "FerryWashBrush";
+    public const string StillWash = "FerryStillWashBrush";
+
+    /// <summary>Behind what waits for the user, and behind a problem.</summary>
     public const string HoldWash = "FerryHoldWashBrush";
     public const string BadWash = "FerryBadWashBrush";
 
@@ -41,6 +44,7 @@ public static class ThemeBrushes
         [Subtle] = (Color.FromArgb(0x0E, 0x10, 0x19, 0x1D), Color.FromArgb(0x0E, 0xF0, 0xF5, 0xF6)),
         [Card] = (Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF), Color.FromArgb(0xFF, 0x1B, 0x22, 0x25)),
         [CardStroke] = (Color.FromArgb(0x1A, 0x10, 0x19, 0x1D), Color.FromArgb(0x1A, 0xF0, 0xF5, 0xF6)),
+        [StillWash] = (Color.FromArgb(0xFF, 0xE3, 0xE8, 0xEA), Color.FromArgb(0xFF, 0x2A, 0x33, 0x37)),
         [HoldWash] = (Color.FromArgb(0xFF, 0xF4, 0xDD, 0xB0), Color.FromArgb(0xFF, 0x57, 0x42, 0x18)),
         [BadWash] = (Color.FromArgb(0xFF, 0xF9, 0xD5, 0xCE), Color.FromArgb(0xFF, 0x5C, 0x26, 0x20)),
     };

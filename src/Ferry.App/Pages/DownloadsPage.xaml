@@ -23,9 +23,9 @@
             <Setter Property="CornerRadius" Value="16" />
         </Style>
         <Style x:Key="PercentStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontSize" Value="18" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="CharacterSpacing" Value="-20" />
+            <Setter Property="CharacterSpacing" Value="-10" />
             <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -51,10 +51,10 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <services:IconTile Glyph="{x:Bind Glyph, Mode=OneWay}" />
+                        <services:IconTile Glyph="{x:Bind Glyph, Mode=OneWay}" Tone="{x:Bind GlyphBrush, Mode=OneWay}" Ground="{x:Bind GlyphGround, Mode=OneWay}" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock Text="{x:Bind Name, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
-                            <TextBlock Text="{x:Bind Line, Mode=OneWay}" FontSize="13" TextWrapping="Wrap" MaxLines="{x:Bind LineCount, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                            <TextBlock Text="{x:Bind Line, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" Foreground="{x:Bind LineBrush, Mode=OneWay}" MaxLines="{x:Bind LineCount, Mode=OneWay}" TextTrimming="CharacterEllipsis"
                                        ToolTipService.ToolTip="{x:Bind Detail, Mode=OneWay}" Typography.NumeralAlignment="Tabular" />
                         </StackPanel>
                     </Grid>
@@ -68,18 +68,70 @@
                     <TextBlock Grid.Column="2" Text="{x:Bind Percent, Mode=OneWay}" Visibility="{x:Bind ShowPercent, Mode=OneWay}" Style="{StaticResource PercentStyle}" Margin="0,0,4,0" />
                     <!-- only the one that applies -->
                     <Grid Grid.Column="3" VerticalAlignment="Center">
-                        <Button Style="{StaticResource RowButtonStyle}" ToolTipService.ToolTip="Pause" AutomationProperties.Name="Pause" Click="OnPause" Visibility="{x:Bind CanPause, Mode=OneWay}">
+                        <Button Style="{StaticResource SoftRowButtonStyle}" ToolTipService.ToolTip="Pause" AutomationProperties.Name="Pause" Click="OnPause" Visibility="{x:Bind CanPause, Mode=OneWay}">
                             <FontIcon Glyph="&#xE769;" FontSize="16" />
                         </Button>
-                        <Button Style="{StaticResource RowButtonStyle}" ToolTipService.ToolTip="Resume" AutomationProperties.Name="Resume" Click="OnResume" Visibility="{x:Bind CanResume, Mode=OneWay}">
+                        <Button Style="{StaticResource SoftRowButtonStyle}" ToolTipService.ToolTip="Resume" AutomationProperties.Name="Resume" Click="OnResume" Visibility="{x:Bind CanResume, Mode=OneWay}">
                             <FontIcon Glyph="&#xE768;" FontSize="16" />
                         </Button>
-                        <Button Style="{StaticResource PillButtonStyle}" Height="36" CornerRadius="18" Content="Retry" services:ButtonIcon.Glyph="&#xE72C;" Click="OnRetry" Visibility="{x:Bind CanRetry, Mode=OneWay}"
-                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                        <Button Style="{StaticResource SoftRowPillStyle}" Content="Retry" services:ButtonIcon.Glyph="&#xE72C;" Click="OnRetry" Visibility="{x:Bind CanRetry, Mode=OneWay}" />
                     </Grid>
                 </Grid>
                 <Border CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" IsHitTestVisible="False" />
                 <Border CornerRadius="20" BorderThickness="2" BorderBrush="{x:Bind RingBrush, Mode=OneWay}" IsHitTestVisible="False" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- a file in its album's card: the line under it fills as it comes -->
+        <DataTemplate x:Key="InAlbumTemplate" x:DataType="vm:ItemViewModel">
+            <Grid MinHeight="60" CornerRadius="{x:Bind Corners, Mode=OneWay}" Background="{x:Bind RowBackground, Mode=OneWay}"
+                  PointerEntered="OnRowEntered" PointerExited="OnRowExited" PointerCanceled="OnRowExited">
+                <Grid.BackgroundTransition>
+                    <BrushTransition Duration="0:0:0.12" />
+                </Grid.BackgroundTransition>
+                <Grid ColumnSpacing="8" Padding="0,0,16,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Background="Transparent" ColumnSpacing="16" Padding="16,10,8,10" Tapped="OnRowTapped">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="40" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="16" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
+                            <TextBlock Text="{x:Bind Line, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       ToolTipService.ToolTip="{x:Bind Detail, Mode=OneWay}" Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                    </Grid>
+                    <Button Grid.Column="1" Style="{StaticResource RoundButtonStyle}" Width="36" Height="36" CornerRadius="18" Opacity="{x:Bind MoreOpacity, Mode=OneWay}" Click="OnMore"
+                            ToolTipService.ToolTip="More" AutomationProperties.Name="More">
+                        <Button.OpacityTransition>
+                            <ScalarTransition Duration="0:0:0.12" />
+                        </Button.OpacityTransition>
+                        <FontIcon Glyph="&#xE712;" FontSize="16" />
+                    </Button>
+                    <TextBlock Grid.Column="2" Text="{x:Bind Percent, Mode=OneWay}" Visibility="{x:Bind ShowPercent, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               VerticalAlignment="Center" Margin="0,0,4,0" Typography.NumeralAlignment="Tabular" />
+                    <!-- with no ground of its own: the album's button is the one for all of them -->
+                    <Grid Grid.Column="3" VerticalAlignment="Center">
+                        <Button Style="{StaticResource RoundButtonStyle}" Width="36" Height="36" CornerRadius="18" ToolTipService.ToolTip="Pause" AutomationProperties.Name="Pause" Click="OnPause" Visibility="{x:Bind CanPause, Mode=OneWay}">
+                            <FontIcon Glyph="&#xE769;" FontSize="16" />
+                        </Button>
+                        <Button Style="{StaticResource RoundButtonStyle}" Width="36" Height="36" CornerRadius="18" ToolTipService.ToolTip="Resume" AutomationProperties.Name="Resume" Click="OnResume" Visibility="{x:Bind CanResume, Mode=OneWay}">
+                            <FontIcon Glyph="&#xE768;" FontSize="16" />
+                        </Button>
+                        <Button Style="{StaticResource SoftRowPillStyle}" Content="Retry" services:ButtonIcon.Glyph="&#xE72C;" Click="OnRetry" Visibility="{x:Bind CanRetry, Mode=OneWay}" />
+                    </Grid>
+                </Grid>
+                <Rectangle Height="1" Margin="72,0,0,0" VerticalAlignment="Bottom" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" Visibility="{x:Bind ShowDivider, Mode=OneWay}" />
+                <services:Level Height="2" Margin="72,0,0,0" VerticalAlignment="Bottom" Of="{x:Bind Id, Mode=OneWay}" Fill="{x:Bind LineFill, Mode=OneWay}" Share="{x:Bind LineShare, Mode=OneWay}" />
+                <Border CornerRadius="{x:Bind Corners, Mode=OneWay}" BorderThickness="{x:Bind Edge, Mode=OneWay}" BorderBrush="{ThemeResource FerryEdgeBrush}" IsHitTestVisible="False" />
+                <Border CornerRadius="16" Margin="4" BorderThickness="2" BorderBrush="{x:Bind RingBrush, Mode=OneWay}" IsHitTestVisible="False" />
             </Grid>
         </DataTemplate>
 
@@ -90,7 +142,7 @@
                 <Grid.BackgroundTransition>
                     <BrushTransition Duration="0:0:0.12" />
                 </Grid.BackgroundTransition>
-                <Grid ColumnSpacing="4" Padding="0,0,20,0">
+                <Grid ColumnSpacing="4" Padding="0,0,16,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -102,7 +154,7 @@
                             <ColumnDefinition Width="40" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="16" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="16" Foreground="{x:Bind QuietGlyphBrush, Mode=OneWay}" />
                         <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
                     </Grid>
@@ -127,9 +179,9 @@
             </Grid>
         </DataTemplate>
 
-        <!-- an album's or a folder's files go to one folder, so they show together under this, which is filled as far as all of it has come -->
+        <!-- an album's or a folder's files go to one folder, so they show together in one card: this is its head, filled as far as all of it has come -->
         <DataTemplate x:Key="AlbumTemplate" x:DataType="vm:AlbumGroupViewModel">
-            <Grid MinHeight="72" CornerRadius="20" Background="{x:Bind Background, Mode=OneWay}">
+            <Grid MinHeight="72" CornerRadius="20,20,0,0" Background="{x:Bind Background, Mode=OneWay}">
                 <services:Level Of="{x:Bind Name}" Fill="{x:Bind FillBrush, Mode=OneWay}" Share="{x:Bind Share, Mode=OneWay}" />
                 <Grid ColumnSpacing="8" Padding="16,12">
                     <Grid.ColumnDefinitions>
@@ -142,23 +194,24 @@
                     <services:IconTile Glyph="&#xE8B7;" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
                         <TextBlock Text="{x:Bind Name}" Style="{StaticResource CardTitleStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name}" />
-                        <TextBlock Text="{x:Bind Line, Mode=OneWay}" FontSize="13" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular" />
+                        <TextBlock Text="{x:Bind Line, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular" />
                     </StackPanel>
                     <Button Grid.Column="2" Style="{StaticResource RoundButtonStyle}" ToolTipService.ToolTip="Open its folder" AutomationProperties.Name="Open its folder" Click="OnOpenAlbumFolder">
                         <FontIcon Glyph="&#xE838;" FontSize="16" />
                     </Button>
                     <TextBlock Grid.Column="3" Text="{x:Bind Percent, Mode=OneWay}" Style="{StaticResource PercentStyle}" Margin="0,0,4,0" />
-                    <Button Grid.Column="4" Style="{StaticResource RowButtonStyle}" ToolTipService.ToolTip="{x:Bind ActionText}" AutomationProperties.Name="{x:Bind ActionText}" Click="OnPauseAlbum">
+                    <Button Grid.Column="4" Style="{StaticResource SoftRowButtonStyle}" ToolTipService.ToolTip="{x:Bind ActionText}" AutomationProperties.Name="{x:Bind ActionText}" Click="OnPauseAlbum">
                         <FontIcon Glyph="{x:Bind ActionGlyph}" FontSize="16" />
                     </Button>
                 </Grid>
-                <Border CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" IsHitTestVisible="False" />
+                <Rectangle Height="1" Margin="72,0,0,0" VerticalAlignment="Bottom" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <Border CornerRadius="20,20,0,0" BorderThickness="1,1,1,0" BorderBrush="{ThemeResource FerryEdgeBrush}" IsHitTestVisible="False" />
             </Grid>
         </DataTemplate>
 
         <!-- over what is done: how much, and what to do with all of it -->
         <DataTemplate x:Key="StripTemplate" x:DataType="vm:DoneStripViewModel">
-            <Grid ColumnSpacing="8" Padding="16,0,8,0">
+            <Grid ColumnSpacing="8" Padding="16,0,16,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -167,9 +220,9 @@
                 <TextBlock Text="Done" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{x:Bind Summary, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Detail, Mode=OneWay}" />
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button Content="{x:Bind ToggleText, Mode=OneWay}" Click="OnToggleDoneFiles" Style="{StaticResource PillButtonStyle}" Height="36" CornerRadius="18" FontWeight="Normal" />
-                    <Button Content="Clear" services:ButtonIcon.Glyph="&#xE894;" Click="OnClearDone" Style="{StaticResource PillButtonStyle}" Height="36" CornerRadius="18" FontWeight="Normal"
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                    <Button Content="{x:Bind ToggleText, Mode=OneWay}" Click="OnToggleDoneFiles" Style="{StaticResource SoftRowPillStyle}" />
+                    <Button Content="Clear" services:ButtonIcon.Glyph="&#xE894;" Click="OnClearDone" Style="{StaticResource SoftRowPillStyle}"
                             ToolTipService.ToolTip="Take these off the list. The files stay where they are." />
                 </StackPanel>
             </Grid>
@@ -199,16 +252,6 @@
             SelectionChanged="OnSelectionChanged"
             ItemContainerStyle="{StaticResource PlainListItemStyle}">
 
-            <ListView.Resources>
-                <!-- a row draws its own fill, hover and selection -->
-                <CornerRadius x:Key="ListViewItemCornerRadius">20</CornerRadius>
-                <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
-                <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent" />
-                <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
-                <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
-                <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
-            </ListView.Resources>
-
             <ListView.GroupStyle>
                 <GroupStyle>
                     <GroupStyle.HeaderContainerStyle>
@@ -230,7 +273,7 @@
                     <GroupStyle.HeaderTemplate>
                         <DataTemplate x:DataType="vm:QueueGroup">
                             <!-- on the rows' tiles, with room above it -->
-                            <StackPanel Orientation="Horizontal" Spacing="8" Padding="16,24,0,8" Visibility="{x:Bind ShowTitle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8" Padding="16,16,0,4" Visibility="{x:Bind ShowTitle}">
                                 <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                                 <TextBlock Text="{x:Bind CountText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                             </StackPanel>
@@ -241,6 +284,48 @@
 
             <ListView.Header>
                 <StackPanel Padding="0,12,0,0">
+                    <!-- the page's name, what finds a file in it, and what goes for all of it -->
+                    <services:PageTop Margin="0,0,0,8">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Downloads" Style="{StaticResource HeadingStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            <!-- how it is going: in a wide window the sidebar has this, on every page -->
+                            <TextBlock x:Name="GoingLine" Style="{StaticResource CaptionMutedStyle}" FontSize="14" LineHeight="20" Typography.NumeralAlignment="Tabular" Visibility="Collapsed" />
+                            <!-- the schedule holds what comes here, and the server carries on -->
+                            <TextBlock x:Name="GoingNote" Style="{StaticResource CaptionMutedStyle}" Visibility="Collapsed" />
+                        </StackPanel>
+                        <Grid x:Name="Find" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBox x:Name="FilterBox" Style="{StaticResource FindBoxStyle}" PlaceholderText="Find a file" TextChanged="OnFilterChanged" AutomationProperties.Name="Find a file in the queue by name" />
+                            <FontIcon Style="{StaticResource FindGlyphStyle}" />
+                        </Grid>
+                        <StackPanel x:Name="Tools" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                            <DropDownButton x:Name="LimitButton" Style="{StaticResource PillDropDownStyle}" ToolTipService.ToolTip="Speed limit, for all downloads together" AutomationProperties.Name="Speed limit">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xEC4A;" FontSize="16" />
+                                    <TextBlock x:Name="LimitText" Text="No limit" />
+                                </StackPanel>
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout x:Name="LimitMenu" Placement="BottomEdgeAlignedRight" />
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                            <DropDownButton x:Name="WhenDoneButton" Style="{StaticResource PillDropDownStyle}" ToolTipService.ToolTip="What to do when the queue finishes" AutomationProperties.Name="When the queue finishes">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE930;" FontSize="16" />
+                                    <TextBlock x:Name="WhenDoneText" Text="When done" MaxWidth="160" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout x:Name="WhenDoneMenu" Placement="BottomEdgeAlignedRight" />
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                            <Button x:Name="HeroFolder" Style="{StaticResource RoundButtonStyle}" Click="OnOpenDownloadFolder" AutomationProperties.Name="Open the download folder">
+                                <FontIcon Glyph="&#xE838;" FontSize="16" />
+                            </Button>
+                        </StackPanel>
+                        <Grid x:Name="ForAll" VerticalAlignment="Center">
+                            <Button x:Name="PauseAllButton" Style="{StaticResource SoftPillStyle}" Click="OnPauseAll" Content="Pause all" services:ButtonIcon.Glyph="&#xE769;" />
+                            <Button x:Name="ResumeAllButton" Style="{StaticResource SoftPillStyle}" Click="OnResumeAll" Content="Resume all" services:ButtonIcon.Glyph="&#xE768;" />
+                        </Grid>
+                    </services:PageTop>
+
                     <!-- connecting, reconnecting, disconnecting show in the sidebar's card, not here as well -->
 
                     <!-- no server set up -->
@@ -256,69 +341,22 @@
                              IsClosable="False" Severity="Warning" Margin="0,0,0,12" IsOpen="False" Visibility="{x:Bind QueueUnreadBar.IsOpen, Mode=OneWay}" />
 
                     <!-- the server can't be reached (past the grace a drop gets): what that means, in place of how it is going -->
-                    <Grid x:Name="OfflineHero" CornerRadius="20" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}" Padding="24,20,20,20" ColumnSpacing="24" Visibility="Collapsed">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Spacing="4">
-                            <TextBlock x:Name="OfflineWho" Style="{StaticResource SubheadingStyle}" />
-                            <TextBlock x:Name="OfflineDetail" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource InkPillStyle}" VerticalAlignment="Center" Click="OnRetryServer" Content="Try now" services:ButtonIcon.Glyph="&#xE72C;" />
-                    </Grid>
-
-                    <!-- how it is going: how fast and how much is left, and what goes for all of it -->
-                    <StackPanel x:Name="Hero" Margin="0,0,0,8" Visibility="Collapsed">
-                        <!-- in a wide window the sidebar has this, on every page -->
-                        <Grid x:Name="HeroGoing" ColumnSpacing="16" Margin="0,0,0,16">
+                    <Border x:Name="OfflineHero" Style="{StaticResource TileCardStyle}" Visibility="Collapsed">
+                        <Grid ColumnSpacing="16">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel x:Name="HeroSays" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource FigureStyle}" TextTrimming="CharacterEllipsis"><Run x:Name="HeroFigure" /><Run x:Name="HeroUnit" FontSize="24" /></TextBlock>
-                                <TextBlock x:Name="HeroWords" Style="{StaticResource LeadStyle}" Typography.NumeralAlignment="Tabular" />
-                                <!-- the schedule holds what comes here, and the server carries on -->
-                                <TextBlock x:Name="HeroNote" Style="{StaticResource CaptionMutedStyle}" Visibility="Collapsed" />
-                            </StackPanel>
-                            <Grid Grid.Column="1" VerticalAlignment="Center">
-                                <Button x:Name="PauseAllButton" Style="{StaticResource InkPillStyle}" Click="OnPauseAll" Content="Pause all" services:ButtonIcon.Glyph="&#xE769;" />
-                                <Button x:Name="ResumeAllButton" Style="{StaticResource InkPillStyle}" Click="OnResumeAll" Content="Resume all" services:ButtonIcon.Glyph="&#xE768;" />
-                            </Grid>
-                        </Grid>
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="FilterBox" Style="{StaticResource FindBoxStyle}" PlaceholderText="Find a file" TextChanged="OnFilterChanged" AutomationProperties.Name="Find a file in the queue by name" />
-                            <FontIcon Style="{StaticResource FindGlyphStyle}" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                <DropDownButton x:Name="LimitButton" Style="{StaticResource PillDropDownStyle}" ToolTipService.ToolTip="Speed limit, for all downloads together" AutomationProperties.Name="Speed limit">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon Glyph="&#xEC4A;" FontSize="16" />
-                                        <TextBlock x:Name="LimitText" Text="No limit" />
-                                    </StackPanel>
-                                    <DropDownButton.Flyout>
-                                        <MenuFlyout x:Name="LimitMenu" Placement="BottomEdgeAlignedRight" />
-                                    </DropDownButton.Flyout>
-                                </DropDownButton>
-                                <DropDownButton x:Name="WhenDoneButton" Style="{StaticResource PillDropDownStyle}" ToolTipService.ToolTip="What to do when the queue finishes" AutomationProperties.Name="When the queue finishes">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon Glyph="&#xE930;" FontSize="16" />
-                                        <TextBlock x:Name="WhenDoneText" Text="When done" MaxWidth="160" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                    <DropDownButton.Flyout>
-                                        <MenuFlyout x:Name="WhenDoneMenu" Placement="BottomEdgeAlignedRight" />
-                                    </DropDownButton.Flyout>
-                                </DropDownButton>
-                                <Button x:Name="HeroFolder" Style="{StaticResource RoundButtonStyle}" Click="OnOpenDownloadFolder" AutomationProperties.Name="Open the download folder">
-                                    <FontIcon Glyph="&#xE838;" FontSize="16" />
-                                </Button>
-                            </StackPanel>
+                            <services:IconTile x:Name="OfflineMark" Glyph="&#xEB5E;" />
+                            <services:CardRow Grid.Column="1">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="OfflineWho" Style="{StaticResource CardTitleStyle}" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="OfflineDetail" Style="{StaticResource CaptionMutedStyle}" />
+                                </StackPanel>
+                                <Button Style="{StaticResource InkPillStyle}" VerticalAlignment="Center" Click="OnRetryServer" Content="Try now" services:ButtonIcon.Glyph="&#xE72C;" />
+                            </services:CardRow>
                         </Grid>
-                    </StackPanel>
+                    </Border>
 
                     <StackPanel x:Name="ReadingLinks" Orientation="Horizontal" Spacing="12" Margin="16,12,0,4" Visibility="Collapsed">
                         <ProgressRing x:Name="ReadingRing" Width="16" Height="16" IsActive="False" VerticalAlignment="Center" />
@@ -347,9 +385,11 @@
                     <Grid x:Name="EmptyState" MinHeight="420">
                         <Rectangle RadiusX="32" RadiusY="32" Stroke="{ThemeResource FerryLineStrongBrush}" StrokeThickness="1.5" StrokeDashArray="4,4" />
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="32,48">
-                            <FontIcon Glyph="&#xE896;" FontSize="32" Margin="0,0,0,8" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                            <TextBlock x:Name="EmptyTitle" FontSize="48" LineHeight="56" FontWeight="SemiBold" CharacterSpacing="-30" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
-                            <TextBlock x:Name="EmptyDetail" FontSize="16" LineHeight="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxWidth="440"
+                            <Border Width="72" Height="72" CornerRadius="24" Margin="0,0,0,16" HorizontalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                <FontIcon Glyph="&#xE896;" FontSize="28" />
+                            </Border>
+                            <TextBlock x:Name="EmptyTitle" Style="{StaticResource HeadingStyle}" FontSize="28" LineHeight="36" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock x:Name="EmptyDetail" Style="{StaticResource LeadStyle}" MaxWidth="440"
                                        HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
                             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,20,0,0">
                                 <Button Style="{StaticResource InkPillStyle}" Click="OnFocusCommandBox" Content="Paste links" services:ButtonIcon.Glyph="&#xE77F;" />
@@ -361,12 +401,12 @@
             </ListView.Header>
 
             <ListView.ItemTemplateSelector>
-                <vm:QueueEntryTemplates File="{StaticResource FileTemplate}" Quiet="{StaticResource QuietTemplate}" Album="{StaticResource AlbumTemplate}" Strip="{StaticResource StripTemplate}" />
+                <vm:QueueEntryTemplates File="{StaticResource FileTemplate}" InAlbum="{StaticResource InAlbumTemplate}" Quiet="{StaticResource QuietTemplate}" Album="{StaticResource AlbumTemplate}" Strip="{StaticResource StripTemplate}" />
             </ListView.ItemTemplateSelector>
         </ListView>
 
         <!-- what is selected, and what to do with it: over the page's bottom edge -->
-        <Border x:Name="SelectionBar" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" services:Motion.Arrives="True" Margin="16,0,16,16" Padding="24,8,8,8" CornerRadius="29" BorderThickness="1"
+        <Border x:Name="SelectionBar" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" services:Motion.Arrives="True" services:Motion.Leaves="True" Margin="16,0,16,16" Padding="24,8,8,8" CornerRadius="29" BorderThickness="1"
                 Background="{ThemeResource FerryRaisedBrush}" BorderBrush="{ThemeResource FerryLineStrongBrush}" Visibility="Collapsed" Translation="0,0,24">
             <Border.Shadow>
                 <ThemeShadow />
@@ -394,10 +434,10 @@
             <StackPanel x:Name="FileBody" Padding="24,12,32,32">
                 <Button x:Name="FileBack" Style="{StaticResource PillButtonStyle}" Padding="12,0,16,0" Margin="-12,0,0,8" Click="OnCloseFile" Content="Downloads" services:ButtonIcon.Glyph="&#xE72B;"
                         ToolTipService.ToolTip="Back to the list (Esc)" AutomationProperties.Name="Back to Downloads" />
-                <Grid x:Name="FileCard" CornerRadius="32" MinHeight="300" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}">
+                <Grid x:Name="FileCard" CornerRadius="28" MinHeight="240" BorderThickness="1" BorderBrush="{ThemeResource FerryEdgeBrush}">
                     <Border x:Name="FileServerFill" Opacity="0.4" Visibility="Collapsed" />
                     <services:Level x:Name="FileFill" />
-                    <Grid Padding="36,28" RowSpacing="24">
+                    <Grid Padding="31,23" RowSpacing="16">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
@@ -410,8 +450,8 @@
                         </StackPanel>
                     </Grid>
                 </Grid>
-                <services:WrapRow Spacing="4" Margin="0,16,0,16">
-                    <Button x:Name="FilePause" Style="{StaticResource InkPillStyle}" MinWidth="112" Click="OnFilePause" Margin="0,0,4,0" />
+                <services:WrapRow Spacing="8" Margin="0,16,0,16">
+                    <Button x:Name="FilePause" Style="{StaticResource InkPillStyle}" MinWidth="112" Click="OnFilePause" />
                     <Button x:Name="FileFolder" Style="{StaticResource SoftPillStyle}" Click="OnOpenFolder" Content="Open folder" services:ButtonIcon.Glyph="&#xE838;" />
                     <Button x:Name="FileLimit" Style="{StaticResource PillButtonStyle}" Click="OnLimit" Content="Limit this file" services:ButtonIcon.Glyph="&#xEC4A;" />
                     <Button x:Name="FileRename" Style="{StaticResource PillButtonStyle}" Click="OnRename" Content="Rename" services:ButtonIcon.Glyph="&#xE8AC;" />

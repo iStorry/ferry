@@ -50,12 +50,13 @@ public sealed partial class PluginOptionsPage : Page
         Header.Toggle.IsOn = on;
         Header.Toggle.IsEnabled = !locked;
 
-        Header.Facts.Children.Clear();
+        List<UIElement> facts = [];
         var needs = on && plugin.Secrets.Count > 0 && !plugin.Secrets.Any(secret => _app.Secrets.Has(secret.Name));
         if (needs)
-            Header.Facts.Children.Add(Pill.Make($"Needs its {plugin.Secrets[0].Title}", ActualTheme, ThemeBrushes.Caution, "\uE8D7"));
+            facts.Add(Pill.Make($"Needs its {plugin.Secrets[0].Title}", ActualTheme, ThemeBrushes.Caution, "\uE8D7"));
         if (locked)
-            Header.Facts.Children.Add(Pill.Make($"Set by {plugin.Enabled.Name}", ActualTheme));
+            facts.Add(Pill.Make($"Set by {plugin.Enabled.Name}", ActualTheme));
+        Header.ShowFacts(facts);
 
         KeyRows.Children.Clear();
         if (plugin == BrowserLinkPlugin.Plugin)
@@ -97,13 +98,14 @@ public sealed partial class PluginOptionsPage : Page
     {
         var saved = _app.Secrets.Has(secret.Name);
         var box = new PasswordBox { Width = 200, PlaceholderText = saved ? "Saved. Type to replace it" : "Not set" };
-        var save = new Button { Content = "Save" };
+        var soft = (Style)Application.Current.Resources["SoftRowPillStyle"];
+        var save = new Button { Content = "Save", Style = soft };
         save.Click += (_, _) =>
         {
             if (box.Password.Trim() is { Length: > 0 } value)
                 ChangeSecret(() => _app.Secrets.Save(secret.Name, Encoding.UTF8.GetBytes(value)));
         };
-        var remove = new Button { Content = "Remove", IsEnabled = saved, Style = (Style)Application.Current.Resources["PillButtonStyle"] };
+        var remove = new Button { Content = "Remove", Visibility = Shown(saved), Style = soft };
         remove.Click += (_, _) => ChangeSecret(() => _app.Secrets.Delete(secret.Name));
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         controls.Children.Add(box);
@@ -138,12 +140,12 @@ public sealed partial class PluginOptionsPage : Page
         }
         if (source is not null && _app.Secrets.Has(source.TokenSecret))
         {
-            var forget = new Button { Content = "Forget token", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
+            var forget = new Button { Content = "Forget token", Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
             ToolTipService.SetToolTip(forget, $"Remove the GitHub access token kept for {source.Owner}/{source.Repo}. Ferry asks for one again at the next update.");
             forget.Click += (_, _) => ChangeSecret(() => _app.Secrets.Delete(source.TokenSecret));
             buttons.Children.Add(forget);
         }
-        var remove = new Button { Content = "Remove", Style = (Style)Application.Current.Resources["PillButtonStyle"] };
+        var remove = new Button { Content = "Remove", Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
         remove.Click += async (_, _) =>
         {
             if (await PluginInstall.RemoveAsync(XamlRoot, _app, installed))
@@ -172,7 +174,8 @@ public sealed partial class PluginOptionsPage : Page
     private static Border ExtensionCard()
     {
         var folder = Path.Combine(AppContext.BaseDirectory, "extension");
-        var open = new Button { Content = "Show folder" };
+        var open = new Button { Content = "Show folder", Style = (Style)Application.Current.Resources["SoftRowPillStyle"] };
+        ButtonIcon.SetGlyph(open, "\uE838");
         open.Click += (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
         return SettingRows.Card("\uEA86", "The extension",
             "In Chrome or Edge: open the extensions page, turn on developer mode, choose Load unpacked, and pick this folder. Then right-click a link.", open);

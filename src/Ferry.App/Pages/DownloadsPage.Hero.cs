@@ -1,7 +1,7 @@
 using Ferry.App.Services;
 using Ferry.App.ViewModels;
 using Ferry.Core.Queue;
-using Ferry.Core.Text;
+using Ferry.Core.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -10,10 +10,6 @@ namespace Ferry.App.Pages;
 /// <summary>The top of the page: how it is going, and what to do with no files or no server.</summary>
 public sealed partial class DownloadsPage
 {
-    // the page's big line, as a speed and as words
-    private const double SpeedSize = 64;
-    private const double SaidSize = 48;
-
     private QueueHeadline? _headline;
 
     private void UpdateStatus()
@@ -27,7 +23,7 @@ public sealed partial class DownloadsPage
         QueueUnreadBar.IsOpen = _app.Queue.QueueUnread;
         var offline = status == ModeStatus.Offline;
         OfflineHero.Visibility = offline ? Visibility.Visible : Visibility.Collapsed;
-        OfflineHero.Background = ThemeBrushes.Get(ThemeBrushes.HoldWash, ActualTheme);
+        OfflineMark.ShowWaits(ActualTheme);
         OfflineWho.Text = $"{_app.Queue.WhereDisplay} can't be reached";
         OfflineDetail.Text = offline ? $"The server keeps downloading. What it finishes comes here once it answers. {_app.Queue.StatusDetail}" : "";
         ShowSections();
@@ -70,7 +66,7 @@ public sealed partial class DownloadsPage
         var offline = _app.Queue.Status == ModeStatus.Offline;
         EmptyState.Visibility = items.Count == 0 && !offline ? Visibility.Visible : Visibility.Collapsed;
         // with the server away there is nothing to say of how it goes, or to do to all of it: only to find a file
-        Hero.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        Find.Visibility = Tools.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         LimitButton.Visibility = WhenDoneButton.Visibility = offline ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -103,15 +99,14 @@ public sealed partial class DownloadsPage
     private void ShowGoing()
     {
         var shows = App.Window?.SaysGoing != true && _app.Queue.Status != ModeStatus.Offline;
-        HeroGoing.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
+        GoingLine.Visibility = ForAll.Visibility = shows && _byId.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        GoingNote.Visibility = shows && _headline?.Note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         PauseAllButton.Visibility = _headline?.CanPause == true ? Visibility.Visible : Visibility.Collapsed;
         ResumeAllButton.Visibility = _headline?.CanResume == true ? Visibility.Visible : Visibility.Collapsed;
         if (!shows || _headline is null)
             return;
-        (HeroFigure.Text, HeroUnit.Text, HeroWords.Text) = _headline.Say();
-        HeroFigure.FontSize = HeroUnit.Text.Length > 0 ? SpeedSize : SaidSize;
-        HeroNote.Text = _headline.Note;
-        HeroNote.Visibility = HeroNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var (figure, unit, words) = _headline.Say();
+        (GoingLine.Text, GoingNote.Text) = ($"{figure}{unit}, {words}", _headline.Note);
     }
 
     /// <summary>The choice of what to do when the queue finishes, marked as it stands.</summary>
@@ -132,21 +127,7 @@ public sealed partial class DownloadsPage
     {
         LimitText.Text = SpeedLimits.Label(_app.Settings);
         LimitButton.IsEnabled = !SpeedLimits.IsLocked(_app.Settings);
-        LimitMenu.Items.Clear();
-        var current = _app.Settings.SpeedLimit;
-        foreach (var (words, value, bytes) in new (string, string, long)[]
-        {
-            ("No limit", "0", 0), ("1 MB/s", "1M", Units.MiB), ("5 MB/s", "5M", 5 * Units.MiB), ("10 MB/s", "10M", 10 * Units.MiB), ("25 MB/s", "25M", 25 * Units.MiB), ("50 MB/s", "50M", 50 * Units.MiB),
-        })
-        {
-            var item = new RadioMenuFlyoutItem { Text = words, GroupName = "SpeedLimit", IsChecked = bytes == current };
-            item.Click += async (_, _) => await SpeedLimits.SetAsync(XamlRoot, _app, value);
-            LimitMenu.Items.Add(item);
-        }
-        LimitMenu.Items.Add(new MenuFlyoutSeparator());
-        var other = new MenuFlyoutItem { Text = "Another…" };
-        other.Click += async (_, _) => await SpeedLimits.AskAsync(XamlRoot, _app);
-        LimitMenu.Items.Add(other);
+        SpeedLimits.Fill(LimitMenu, () => XamlRoot, _app, SettingKey.SpeedLimit);
     }
 
     private async void OnRetryServer(object sender, RoutedEventArgs e) => await ServerRetry.RunAsync(XamlRoot, _app);

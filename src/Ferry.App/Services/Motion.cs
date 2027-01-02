@@ -1,6 +1,7 @@
 using System.Numerics;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI.ViewManagement;
@@ -28,6 +29,10 @@ public static class Motion
     public static readonly DependencyProperty ArrivesProperty =
         DependencyProperty.RegisterAttached("Arrives", typeof(bool), typeof(Motion), new PropertyMetadata(false, OnArrivesChanged));
 
+    /// <summary>It fades each time it is hidden.</summary>
+    public static readonly DependencyProperty LeavesProperty =
+        DependencyProperty.RegisterAttached("Leaves", typeof(bool), typeof(Motion), new PropertyMetadata(false, OnLeavesChanged));
+
     public static bool IsOn => Windows.AnimationsEnabled;
 
     public static bool GetPresses(DependencyObject element) => (bool)element.GetValue(PressesProperty);
@@ -37,6 +42,28 @@ public static class Motion
     public static bool GetArrives(DependencyObject element) => (bool)element.GetValue(ArrivesProperty);
 
     public static void SetArrives(DependencyObject element, bool value) => element.SetValue(ArrivesProperty, value);
+
+    public static bool GetLeaves(DependencyObject element) => (bool)element.GetValue(LeavesProperty);
+
+    public static void SetLeaves(DependencyObject element, bool value) => element.SetValue(LeavesProperty, value);
+
+    /// <summary>A part that both have moves from where it is in one to where it is in the other.</summary>
+    /// <param name="part">its name in their template</param>
+    public static void Slide(FrameworkElement from, FrameworkElement to, string part)
+    {
+        if (!IsOn || !from.IsLoaded || !to.IsLoaded || from.ActualHeight <= 0 || to.ActualHeight <= 0)
+            return;
+        if (VisualTree.Descendants<FrameworkElement>(to).FirstOrDefault(element => element.Name == part) is not { } moved)
+            return;
+        var away = from.TransformToVisual(to).TransformPoint(default);
+        var compositor = CompositionTarget.GetCompositorForCurrentThread();
+        var slide = compositor.CreateVector3KeyFrameAnimation();
+        slide.Target = nameof(UIElement.Translation);
+        slide.InsertKeyFrame(0, new Vector3((float)away.X, (float)away.Y, 0));
+        slide.InsertKeyFrame(1, Vector3.Zero, Ease(compositor));
+        slide.Duration = Calm;
+        moved.StartAnimation(slide);
+    }
 
     /// <summary>It fades in and rises the last bit to where it is.</summary>
     public static void Arrive(UIElement element)
@@ -95,6 +122,23 @@ public static class Motion
         scale.InsertKeyFrame(1, new Vector3(by, by, 1), Ease(compositor));
         scale.Duration = down ? Quick : Calm;
         element.StartAnimation(scale);
+    }
+
+    private static void OnLeavesChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not UIElement element)
+            return;
+        if (e.NewValue is not true || !IsOn)
+        {
+            ElementCompositionPreview.SetImplicitHideAnimation(element, null);
+            return;
+        }
+        var compositor = CompositionTarget.GetCompositorForCurrentThread();
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.Target = "Opacity";
+        fade.InsertKeyFrame(1, 0);
+        fade.Duration = Quick;
+        ElementCompositionPreview.SetImplicitHideAnimation(element, fade);
     }
 
     private static void OnArrivesChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
