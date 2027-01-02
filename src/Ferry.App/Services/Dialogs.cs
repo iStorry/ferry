@@ -42,12 +42,27 @@ public static class Dialogs
     }
 
     /// <summary>Ask for a line of text; null when cancelled (or it can't be asked).</summary>
-    public static async Task<string?> AskAsync(XamlRoot? root, string title, string label, string value, string primary)
+    /// <param name="note">what answering does, above the box; the answer then can't be empty</param>
+    /// <param name="longest">the most characters it takes, or 0 for any number</param>
+    public static async Task<string?> AskAsync(XamlRoot? root, string title, string label, string value, string primary, string? note = null, int longest = 0)
     {
-        var box = new TextBox { Header = label, Text = value };
+        var box = new TextBox { Header = label, Text = value, MaxLength = longest };
         box.Loaded += (_, _) => box.SelectAll();
-        if (Make(root, title, box, DialogTone.Question) is not { } dialog)
+        object content = box;
+        if (note is not null)
+        {
+            var words = new StackPanel { Spacing = 12 };
+            words.Children.Add(new TextBlock { Text = note, TextWrapping = TextWrapping.Wrap });
+            words.Children.Add(box);
+            content = words;
+        }
+        if (Make(root, title, content, DialogTone.Question) is not { } dialog)
             return null;
+        if (note is not null)
+        {
+            dialog.IsPrimaryButtonEnabled = value.Trim().Length > 0;
+            box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = box.Text.Trim().Length > 0;
+        }
         dialog.PrimaryButtonText = primary;
         dialog.CloseButtonText = "Cancel";
         dialog.DefaultButton = ContentDialogButton.Primary;

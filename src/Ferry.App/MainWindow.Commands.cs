@@ -17,6 +17,7 @@ public sealed partial class MainWindow
 {
     private const int MostFiles = 4;
     private const int MostSettings = 3;
+    private const int MostTabs = 4;
 
     private void OnCommandAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
@@ -74,6 +75,7 @@ public sealed partial class MainWindow
             return [.. Actions()];
         var lines = new List<CommandItem>();
         lines.AddRange(Actions().Concat(ByNameOnly()).Where(line => line.Title.Contains(words, StringComparison.OrdinalIgnoreCase)));
+        lines.AddRange(OpenTabs(words));
         lines.AddRange(Files(words));
         lines.AddRange(Settings(words));
         if (search)
@@ -135,7 +137,10 @@ public sealed partial class MainWindow
         yield return new CommandItem("\uE838", "Open the download folder", "", "Ctrl Shift O", () => Done(OpenDownloadFolder));
         yield return new CommandItem("\uE896", "Go to Downloads", Run: () => Done(ShowDownloads));
         if (BrowserItem.Visibility == Visibility.Visible)
+        {
             yield return new CommandItem("\uF0E2", "Go to the Browser", Run: () => Done(ShowBrowser));
+            yield return new CommandItem("\uE710", "New Browser tab", "", "Ctrl T", () => Done(NewTab));
+        }
         if (LibraryItem.Visibility == Visibility.Visible)
             yield return new CommandItem("\uE7FC", "Go to the Library", Run: () => Done(ShowLibrary));
         if (ServerItem.Visibility == Visibility.Visible)
@@ -155,6 +160,17 @@ public sealed partial class MainWindow
         yield return new CommandItem(PluginCatalog.BuiltInGlyph, "Links Ferry reads by itself", "Built in", Run: () => Done(() => ShowPlugin(PluginCatalog.BuiltIn)));
         foreach (var plugin in PluginCatalog.All)
             yield return new CommandItem(plugin.Glyph, plugin.Name, "Plugin", Run: () => Done(() => ShowPlugin(plugin.Name)));
+    }
+
+    /// <summary>The Browser's tabs, by their names, in every session.</summary>
+    private IEnumerable<CommandItem> OpenTabs(string words)
+    {
+        if (BrowserItem.Visibility != Visibility.Visible)
+            return [];
+        return _app.Tabs.Sessions.Sessions.SelectMany(session => session.Tabs, (session, tab) => (Session: session, Tab: tab, Name: _app.Tabs.NameOf(tab)))
+            .Where(open => !open.Tab.IsBlank && open.Name.Contains(words, StringComparison.CurrentCultureIgnoreCase))
+            .Take(MostTabs)
+            .Select(open => new CommandItem("\uF0E2", open.Name, $"Open tab in {open.Session.Name}", Run: () => Done(() => ShowTab(open.Tab))));
     }
 
     private IEnumerable<CommandItem> Files(string words)

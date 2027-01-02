@@ -74,6 +74,9 @@ public sealed partial class BrowserPage
     /// <summary>The sort the files in the list are in.</summary>
     private (int Sort, bool Descending) _shownOrder;
 
+    // a menu's group is the whole window's: this tells this tab's from another's, or choosing in one would unchoose in the other
+    private readonly Guid _groups = Guid.NewGuid();
+
     // the list is being refilled: its selection events are the refill's, not the user's
     private bool _rebuilding;
 
@@ -118,7 +121,7 @@ public sealed partial class BrowserPage
         menu.Items.Clear();
         foreach (var (index, label) in labels.Index())
         {
-            var item = new RadioMenuFlyoutItem { Text = label, GroupName = $"Browser{group}", IsChecked = index == chosen };
+            var item = new RadioMenuFlyoutItem { Text = label, GroupName = $"Browser{group}{_groups}", IsChecked = index == chosen };
             item.Click += (_, _) =>
             {
                 choose(index);
@@ -236,10 +239,17 @@ public sealed partial class BrowserPage
         });
     }
 
-    /// <summary>The mouse's back button: back to the albums.</summary>
+    /// <summary>The mouse's back button: back to the albums. Its middle button on an album's card: the album in a new tab.</summary>
     private void OnPagePointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsXButton1Pressed || !IsOpen)
+        var buttons = e.GetCurrentPoint(this).Properties;
+        if (buttons.IsMiddleButtonPressed && !IsOpen && CardOf(e.OriginalSource) is { } card)
+        {
+            e.Handled = true;
+            OpenBehind(card);
+            return;
+        }
+        if (!buttons.IsXButton1Pressed || !IsOpen)
             return;
         e.Handled = true;
         CloseToHome();
@@ -457,7 +467,7 @@ public sealed partial class BrowserPage
     private void View(BrowsedFileViewModel row)
     {
         var viewable = Viewable();
-        MediaViewer.Show(_app, viewable, viewable.IndexOf(row.File), _pageName ?? _page?.Title, StepAlbumForViewer);
+        MediaViewer.Show(_app, viewable, viewable.IndexOf(row.File), _pageName ?? _page?.Title, StepAlbumForViewer, this);
     }
 
     private List<BrowsedFile> Viewable() => [.. Files.Where(file => file.IsViewable).Select(file => file.File)];
@@ -471,7 +481,7 @@ public sealed partial class BrowserPage
         var cancel = reading.Token; // now: by the time its turn comes, another page may have disposed of the source
         try
         {
-            await InSlotAsync(_pictureSlots, () => SetPictureAsync(picture, image, cancel), cancel);
+            await InSlotAsync(PictureSlots, () => SetPictureAsync(picture, image, cancel), cancel);
         }
         catch (OperationCanceledException)
         {

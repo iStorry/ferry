@@ -39,6 +39,7 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(PluginsItem, plugins > 0 ? $"Plugins, {plugins} on" : "Plugins");
         UpdateWatchBadge();
         UpdateAddedLabel();
+        UpdateTabs();
     }
 
     private void UpdateWatchBadge()
@@ -101,6 +102,7 @@ public sealed partial class MainWindow
         UpdateAddedLabel();
         UpdateUpdateLine();
         UpdateModeLine();
+        LayOutTabs();
     }
 
     /// <summary>

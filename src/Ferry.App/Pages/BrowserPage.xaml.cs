@@ -16,15 +16,15 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace Ferry.App.Pages;
 
 /// <summary>
-/// Open an album or file and see what is on it (names, sizes, upload dates), narrow it down, and send the chosen
+/// A tab of the Browser, kept with its place while other tabs show (<see cref="BrowserPlace"/>). Open an album or file and
+/// see what is on it (names, sizes, upload dates), narrow it down, and send the chosen
 /// files to Downloads; watch albums for new files. Pages are read where downloads happen: on this PC, or by the
 /// server in server mode. This part reads pages; BrowserPage.Filter.cs shows them, BrowserPage.Home.cs is what shows
 /// with nothing open, and BrowserPage.Albums.cs and BrowserPage.AlbumCards.cs the albums the site lists there.
 /// </summary>
-public sealed partial class BrowserPage : Page
+public sealed partial class BrowserPage : Page, ITabView
 {
     private readonly AppServices _app = App.Services;
-    private readonly Queue<string> _moreAlbums = new();
     private const string ReadFailed = "Couldn't read the page";
 
     // the banner's cover as shown, twice over for a sharp screen; and behind the banner, so small that scaled up it is soft
@@ -38,13 +38,16 @@ public sealed partial class BrowserPage : Page
     private BrowsedPage? _page;
 
     /// <summary>
-    /// The album opened from a card couldn't be read: its banner shows with why, in its place among the cards, so
-    /// Left and Right go on from it.
+    /// The page couldn't be read: its banner shows with why, and with an album opened from a card in its place among
+    /// the cards, so Left and Right go on from it.
     /// </summary>
     private bool _notRead;
 
-    /// <summary>A page is open, being read, or shown as not read: the albums are not what shows.</summary>
-    private bool IsOpen => _page is not null || _reading is not null || _notRead;
+    /// <summary>The page is to be read once the server is back.</summary>
+    private bool _waiting;
+
+    /// <summary>A page is open, being read, waiting for the server, or shown as not read: the albums are not what shows.</summary>
+    private bool IsOpen => _page is not null || _reading is not null || _notRead || _waiting;
 
     /// <summary>Files added to the open album since it was last looked at, when it is watched.</summary>
     private HashSet<string> _newSlugs = [];
@@ -58,8 +61,10 @@ public sealed partial class BrowserPage : Page
     /// <summary>Reads of the open page's file pictures; cancelled when it closes.</summary>
     private CancellationTokenSource? _filePictures;
 
-    public BrowserPage()
+    public BrowserPage(BrowserTab tab)
     {
+        Tab = tab;
+        _albums = new AlbumList(_app.Browse);
         InitializeComponent();
         // the page can hold the focus itself, unseen, while an album opened from a card is read (OpenCard)
         IsTabStop = true;
@@ -89,16 +94,40 @@ public sealed partial class BrowserPage : Page
         };
     }
 
+    /// <summary>The tab this shows.</summary>
+    public BrowserTab Tab { get; }
+
     public ObservableCollection<BrowsedFileViewModel> Files { get; } = [];
 
     private bool ServerMode => _app.Settings.Mode == DownloadMode.Server;
 
-    /// <summary>Album links from elsewhere (pasted on Downloads): the first opens now, the rest one at a time.</summary>
-    public void OpenAlbums(IEnumerable<string> links)
+    /// <summary>
+    /// The tab is looked at: its page is read if it hasn't been, and read again when files came to its watched album
+    /// since, so they show.
+    /// </summary>
+    public void Look()
     {
-        foreach (var link in links)
-            _moreAlbums.Enqueue(link);
-        OpenNextAlbum();
+        if (Tab.Link is { } link && (!IsOpen || (_waiting && _app.Browse.Browser is not null) || (_page is not null && Tab.NewFiles > 0)))
+            Open(link, Tab.Name, _openCard?.Album.Thumbnail, _openCard);
+    }
+
+    public void ReadAgain()
+    {
+        if (Tab.Link is { } link)
+            _ = OpenAsync(link, Tab.Name, _openCard?.Album.Thumbnail, fresh: true);
+        else
+            _ = ReadAlbumsAsync(more: false, fresh: true);
+    }
+
+    /// <summary>The tab closed: nothing more is read for it, and the viewer no longer goes by its albums.</summary>
+    public void Close()
+    {
+        _reading?.Cancel();
+        _readingAlbums?.Cancel();
+        _fillingCards?.Cancel();
+        _filePictures?.Cancel();
+        _searchTimer?.Stop();
+        MediaViewer.TabClosed(this);
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -114,12 +143,9 @@ public sealed partial class BrowserPage : Page
         FollowAlbumScrolling();
         RefreshInDownloads();
         ShowWhere();
+        Look();
         ShowHome();
         PinTools();
-        if (App.Window?.TakePendingAlbums() is { Count: > 0 } albums)
-            OpenAlbums(albums);
-        else if (App.Window?.TakePendingSearch() is { Length: > 0 } search)
-            SearchAlbums(search);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -134,18 +160,7 @@ public sealed partial class BrowserPage : Page
         }
         _refreshInDownloads.Stop(); // done on coming back
         StopFollowingAlbumScrolling();
-        // the page is kept (NavigationCacheMode): what it is reading carries on, for when it shows again
-    }
-
-    private void OnOpenNextAlbum(object sender, RoutedEventArgs e) => OpenNextAlbum();
-
-    private void OpenNextAlbum()
-    {
-        if (_moreAlbums.TryDequeue(out var link))
-            Open(link);
-        var more = _moreAlbums.Count;
-        MoreAlbums.Title = more == 1 ? "1 more album from Downloads" : $"{more} more albums from Downloads";
-        MoreAlbums.IsOpen = more > 0;
+        // the page is kept with its tab: what it is reading carries on, for when it shows again
     }
 
     /// <param name="title">what to call it while it is read, when it is known (an album card's name)</param>
@@ -160,34 +175,43 @@ public sealed partial class BrowserPage : Page
 
     /// <summary>
     /// Read the page; a link opened meanwhile replaces the one being read. One read lately, or looked ahead at, shows at
-    /// once; a watched album is read again, so what is new on it shows.
+    /// once; a watched album is read again, so what is new on it shows. With the server gone it waits for it.
     /// </summary>
-    private async Task OpenAsync(string text, string? title, Uri? cover)
+    /// <param name="fresh">read it again even when it was read lately</param>
+    private async Task OpenAsync(string text, string? title, Uri? cover, bool fresh = false)
     {
         Problem.IsOpen = false;
+        StopReading();
+        RememberHomePlace();
+        Tab.Open(text, title);
         if (!_app.Browse.TryReadPage(text, out var link, out var reason))
         {
-            ShowProblem(ReadFailed, reason);
+            ClosePage();
+            ShowNotRead(text, text, title ?? text, reason);
+            ShowHome();
             return;
         }
-        if (_app.Browse.Browser is null)
+        var watched = _app.Browse.Watcher.Find(link) is not null;
+        // what was read before the tab was looked at, unless files have come since
+        var ahead = _app.Tabs.TakeAhead(Tab, link);
+        if (fresh || Tab.NewFiles > 0)
+            ahead = null;
+        if (ahead is null && _app.Browse.Browser is null)
         {
-            ShowProblem(ReadFailed, _app.Browse.Unavailable ?? "");
+            ShowWaiting(title ?? link.Slug);
             return;
         }
-        _reading?.Cancel();
         using var reading = new CancellationTokenSource();
         _reading = reading;
-        RememberHomePlace();
         ShowReading(link, title);
-        var watched = _app.Browse.Watcher.Find(link) is not null;
         string? failed = null;
         try
         {
-            var page = await _app.Browse.OpenAsync(link, reading.Token, fresh: watched);
+            var page = await (ahead ?? _app.Browse.OpenAsync(link, reading.Token, fresh: fresh || watched));
             _pageName = title;
             Show(page, cover);
-            MediaViewer.AlbumOpened(Viewable(), title ?? page.Title);
+            Tab.ShowRead(title ?? page.Title, page.Files.Count, page.TotalSize);
+            MediaViewer.AlbumOpened(this, Viewable(), title ?? page.Title);
             if (watched)
                 await WithWatcherAsync(watcher => watcher.MarkSeenAsync(page));
         }
@@ -208,37 +232,61 @@ public sealed partial class BrowserPage : Page
         {
             if (ReferenceEquals(_reading, reading))
             {
-                _reading = null;
-                ReadingRing.IsActive = false;
-                Reading.Visibility = Visibility.Collapsed;
-                if (failed is not null)
-                    ShowNotRead(link, failed);
+                StopReading();
+                if (failed is not null && _app.Browse.Browser is null)
+                    ShowWaiting(title ?? link.Slug); // the server went while it was read: not the page's fault
+                else if (failed is not null)
+                    ShowNotRead($"{link.Original.Host}{link.Original.AbsolutePath}", link.Slug, title ?? link.Slug, failed);
                 ShowHome();
             }
         }
     }
 
-    /// <summary>
-    /// Why the page couldn't be read. One opened from a card stays open as its banner alone, with no files and nothing
-    /// to do but go back or on to the next: the albums would lose the place the arrow keys go on from.
-    /// </summary>
-    private void ShowNotRead(PageLink link, string why)
+    /// <summary>What is being read, if anything, is given up, and no longer shown as being read.</summary>
+    private void StopReading()
     {
-        MediaViewer.AlbumNotRead(_openCard?.Title, why);
-        if (_openCard is { } card)
-        {
-            _notRead = true;
-            HeroCover.Background = Backdrop.Background = AlbumCovers.Placeholder(link.Slug);
-            HeroInitial.Text = AlbumCovers.Initial(card.Title);
-            HeroPicture.Background = card.Thumbnail is { } picture ? new ImageBrush { ImageSource = picture, Stretch = Stretch.UniformToFill } : null;
-            KindText.Text = $"{link.Original.Host}{link.Original.AbsolutePath}";
-            PageTitle.Text = card.Title;
-            ShowFacts();
-            HeroActions.Visibility = Visibility.Collapsed;
-            Result.Visibility = Visibility.Visible;
-            Heading.Visibility = Visibility.Collapsed;
-        }
+        var reading = _reading;
+        _reading = null;
+        ReadingRing.IsActive = false;
+        Reading.Visibility = Visibility.Collapsed;
+        reading?.Cancel();
+    }
+
+    /// <summary>
+    /// Why the page couldn't be read, under its banner, with no files and nothing to do but read it again, go back or on
+    /// to the next: the albums would lose the place the arrow keys go on from.
+    /// </summary>
+    /// <param name="address">where the page is, as the banner says it</param>
+    private void ShowNotRead(string address, string slug, string title, string why)
+    {
+        Tab.Set(TabState.Failed);
+        MediaViewer.AlbumNotRead(this, title, why);
+        _notRead = true;
+        HeroCover.Background = Backdrop.Background = AlbumCovers.Placeholder(slug);
+        HeroInitial.Text = AlbumCovers.Initial(title);
+        HeroPicture.Background = _openCard?.Thumbnail is { } picture ? new ImageBrush { ImageSource = picture, Stretch = Stretch.UniformToFill } : null;
+        KindText.Text = address;
+        PageTitle.Text = title;
+        ShowFacts();
+        HeroActions.Visibility = Visibility.Collapsed;
+        Result.Visibility = Visibility.Visible;
+        Heading.Visibility = Visibility.Collapsed;
         ShowProblem(ReadFailed, why);
+        var again = new Button { Content = "Read again" };
+        again.Click += (_, _) => ReadAgain();
+        Problem.ActionButton = again;
+    }
+
+    /// <summary>The server is gone and the page wasn't read before: it is once the server is back (OnBrowseChanged).</summary>
+    private void ShowWaiting(string title)
+    {
+        ClosePage();
+        _waiting = true;
+        Tab.Set(TabState.Waiting);
+        MediaViewer.AlbumNotRead(this, title, _app.Browse.Unavailable ?? "");
+        ShowServerDown($"{title} hasn't been read yet. This tab reads it by itself once it can.");
+        ShowHome();
+        ScrollToTop();
     }
 
     private void ShowReading(PageLink link, string? title)
@@ -303,7 +351,7 @@ public sealed partial class BrowserPage : Page
         var read = false;
         try
         {
-            await InSlotAsync(_pictureSlots, async () =>
+            await InSlotAsync(PictureSlots, async () =>
             {
                 read = await SetPictureAsync(cover, sharp, cancel) && await SetPictureAsync(cover, soft, cancel);
             }, cancel);
@@ -343,11 +391,12 @@ public sealed partial class BrowserPage : Page
     /// <summary>Close the page open, back to the albums where they were.</summary>
     private void CloseToHome()
     {
-        if (!IsOpen)
+        if (!IsOpen && Tab.Link is null)
             return;
-        _reading?.Cancel();
+        StopReading();
         _openCard = null;
         ClosePage();
+        Tab.ToAlbums();
         Problem.IsOpen = false;
         ShowHome();
         ReturnToHomePlace();
@@ -357,7 +406,7 @@ public sealed partial class BrowserPage : Page
     {
         _filePictures?.Cancel();
         _page = null;
-        _notRead = false;
+        (_notRead, _waiting) = (false, false);
         HeroActions.Visibility = Visibility.Visible;
         Files.Clear();
         _fileRows.Clear();
@@ -371,7 +420,7 @@ public sealed partial class BrowserPage : Page
 
     private void ShowProblem(string title, string message)
     {
-        (Problem.Title, Problem.Message) = (title, message);
+        (Problem.Title, Problem.Message, Problem.ActionButton) = (title, message, null);
         Problem.IsOpen = true;
         ScrollToTop();
     }

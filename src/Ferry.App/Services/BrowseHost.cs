@@ -32,8 +32,7 @@ public sealed class BrowseHost : IAsyncDisposable
     private readonly Dictionary<AlbumQuery, (IReadOnlyList<AlbumCard> Albums, DateTimeOffset At)> _listPages = [];
     private readonly Dictionary<string, (Task<BrowsedPage> Read, DateTimeOffset At)> _pages = new(StringComparer.Ordinal);
 
-    // the albums read so far, and their pictures; used on the UI thread only
-    private List<AlbumCard>? _albums;
+    // the pictures read so far; used on the UI thread only
     private readonly Dictionary<Uri, byte[]> _pictures = [];
 
     // the albums' details read so far, by slug; used on the UI thread only
@@ -88,55 +87,29 @@ public sealed class BrowseHost : IAsyncDisposable
         : ServerProblem is { } problem ? $"{_app.Queue.ServerDisplay ?? "Your server"} couldn't run {SiteName}: {problem}"
         : $"{_app.Queue.ServerDisplay ?? "The server"} can't be reached right now ({_app.Queue.StatusDetail}). Pages are read there.";
 
+    /// <summary>Pages can't be read because the server can't be reached, not for what it is or isn't set up to do.</summary>
+    public bool IsServerGone => ServerMode && _remote is not { IsAttached: true };
+
     /// <summary>What the server said was wrong with the browsed site's plugin, when it couldn't run it.</summary>
     private string? ServerProblem =>
         Plugin is { } plugin ? _app.Queue.ServerPlugins.FirstOrDefault(there => there.Id == plugin.Stored.Manifest.Id)?.Problem : null;
 
-    /// <summary>The albums read so far for <see cref="AlbumsSearch"/> (pages 1 to <see cref="AlbumsPage"/>), or null before any.</summary>
-    public IReadOnlyList<AlbumCard>? Albums => _albums;
-
-    /// <summary>What <see cref="Albums"/> were searched for; "" for the latest.</summary>
-    public string AlbumsSearch { get; private set; } = "";
-
-    public int AlbumsPage { get; private set; }
-
-    /// <summary>The last page read was the last there is.</summary>
-    public bool AlbumsEnded { get; private set; }
-
-    /// <summary>
-    /// Read the first page of albums for <paramref name="search"/>, or with <paramref name="more"/> the next page of
-    /// <see cref="AlbumsSearch"/>. Returns the albums it adds: an album the site moved onto the next page while it was
-    /// read is there once.
-    /// </summary>
+    /// <summary>A page of the list of albums, for a tab's <see cref="AlbumList"/>; every tab shares those read lately.</summary>
     /// <param name="fresh">read the page again even when it was read in the last <see cref="ListKeep"/></param>
     /// <exception cref="StageException">it can't be read now, or couldn't be</exception>
-    public async Task<IReadOnlyList<AlbumCard>> ReadAlbumsAsync(string search, bool more, CancellationToken cancel, bool fresh = false)
+    public async Task<IReadOnlyList<AlbumCard>> ListPageAsync(AlbumQuery query, bool fresh, CancellationToken cancel)
     {
         var list = Reader();
-        (search, var page) = more && _albums is not null ? (AlbumsSearch, AlbumsPage + 1) : (search.Trim(), 1);
-        var query = new AlbumQuery(search, page);
         var now = TimeProvider.System.GetUtcNow();
-        IReadOnlyList<AlbumCard> read;
         if (!fresh && _listPages.TryGetValue(query, out var kept) && now - kept.At < ListKeep)
-            read = kept.Albums;
-        else
-        {
-            read = await list.AlbumsAsync(query, cancel);
-            if (_listPages.Count >= MaxListPages)
-                _listPages.Clear();
-            _listPages[query] = (read, now);
-        }
-        var albums = page == 1 || _albums is null ? [] : _albums;
-        var known = albums.Select(album => album.Link.Slug).ToHashSet(StringComparer.Ordinal);
-        var added = read.Where(album => known.Add(album.Link.Slug)).ToList();
-        albums.AddRange(added);
-        _albums = albums;
-        (AlbumsSearch, AlbumsPage) = (search, page);
-        // a page shows up to its site's count (18 of 20, say), so only a page with none, or none new, is past the last
-        AlbumsEnded = read.Count == 0 || (page > 1 && added.Count == 0);
+            return kept.Albums;
+        var read = await list.AlbumsAsync(query, cancel);
+        if (_listPages.Count >= MaxListPages)
+            _listPages.Clear();
+        _listPages[query] = (read, now);
         if (_pictures.Count > MaxPictures)
             _pictures.Clear(); // read again when shown again
-        return added;
+        return read;
     }
 
     /// <summary>

@@ -235,6 +235,8 @@
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Background" Value="Transparent" />
+        <!-- the fill of the one showing (it has no border): Browser takes it away while one of its tabs, listed under it, has it -->
+        <Setter Property="BorderBrush" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
@@ -278,7 +280,7 @@
                         </VisualStateManager.VisualStateGroups>
                         <!-- apart from the background the pointer states set, so being here and being pointed at both show -->
                         <Border x:Name="Selected" CornerRadius="{TemplateBinding CornerRadius}" Visibility="Collapsed"
-                                Background="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                Background="{TemplateBinding BorderBrush}" />
                         <ContentPresenter x:Name="ContentPresenter" Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -406,6 +408,45 @@
     <Style x:Key="RowActionStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="28" />
+    </Style>
+
+    <!-- a Browser tab in the sidebar: a quiet fill under the pointer. That of the one showing is the row's own -->
+    <Style x:Key="SideTabStyle" TargetType="ListViewItem">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="IsTabStop" Value="True" />
+        <Setter Property="AllowDrop" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="-1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListViewItem">
+                    <Grid x:Name="RootGrid" Control.IsTemplateFocusTarget="True" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- a list that holds rows of its own look: no padding or lines of the list's, and only a quiet fill for what is selected -->

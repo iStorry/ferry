@@ -17,5 +17,6 @@ internal sealed partial class FerryJson : JsonSerializerContext;
 [JsonSerializable(typeof(List<SavedQueueItem>))]
 [JsonSerializable(typeof(LockSecret))]
 [JsonSerializable(typeof(List<Browse.WatchedAlbum>))]
+[JsonSerializable(typeof(List<Browse.KeptSession>))]
 [JsonSerializable(typeof(Dictionary<Guid, RequestDetails>), TypeInfoPropertyName = "SavedRequests")]
 internal sealed partial class FerryFileJson : JsonSerializerContext;

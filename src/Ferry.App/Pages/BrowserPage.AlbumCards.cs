@@ -29,12 +29,15 @@ public sealed partial class BrowserPage
 
     // what opens a page, on its menus
     private const string OpenGlyph = "\uE8A7";
+    private const string NewTabGlyph = "\uE710";
 
     // a pointer resting this long on a card reads its album ahead
     private static readonly TimeSpan ReadAheadAfter = TimeSpan.FromMilliseconds(400);
 
-    private readonly Slots _detailSlots = new(DetailsAtOnce);
-    private readonly Slots _pictureSlots = new(PicturesAtOnce);
+    // all tabs together: the site is asked for no more at once however many are open
+    private static readonly Slots DetailSlots = new(DetailsAtOnce);
+    private static readonly Slots PictureSlots = new(PicturesAtOnce);
+
     private DispatcherQueueTimer? _aheadTimer;
     private AlbumCardViewModel? _aheadCard;
 
@@ -91,14 +94,14 @@ public sealed partial class BrowserPage
         {
             await Task.WhenAll(cards.Select(async card =>
             {
-                var details = InSlotAsync(_detailSlots, () => ReadDetailsAsync(card, cancel), cancel);
+                var details = InSlotAsync(DetailSlots, () => ReadDetailsAsync(card, cancel), cancel);
                 if (Shows(card))
-                    await Task.WhenAll(details, InSlotAsync(_pictureSlots, () => LoadPictureAsync(card, cancel), cancel));
+                    await Task.WhenAll(details, InSlotAsync(PictureSlots, () => LoadPictureAsync(card, cancel), cancel));
                 else
                 {
                     await details;
                     if (_shownAlbums.Contains(card))
-                        await InSlotAsync(_pictureSlots, () => LoadPictureAsync(card, cancel), cancel);
+                        await InSlotAsync(PictureSlots, () => LoadPictureAsync(card, cancel), cancel);
                 }
             }));
         }
@@ -166,51 +169,18 @@ public sealed partial class BrowserPage
 
     private static Task InSlotAsync(Slots slots, Func<Task> read, CancellationToken cancel) => slots.RunAsync(read, cancel);
 
-    /// <summary>At most so many reads at a time, the rest waiting their turn; used on the UI thread only.</summary>
-    private sealed class Slots(int count)
-    {
-        private readonly Queue<TaskCompletionSource> _waiting = new();
-        private int _free = count;
-
-        public async Task RunAsync(Func<Task> read, CancellationToken cancel)
-        {
-            if (_free > 0)
-                _free--;
-            else
-            {
-                var turn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                _waiting.Enqueue(turn);
-                using (cancel.Register(() => turn.TrySetCanceled(cancel)))
-                    await turn.Task; // a turn handed over is this one's slot
-            }
-            try
-            {
-                cancel.ThrowIfCancellationRequested(); // it may have been given its turn just before
-                await read();
-            }
-            finally
-            {
-                Release();
-            }
-        }
-
-        /// <summary>The slot goes to the next waiting read that hasn't been cancelled, else back to the free ones.</summary>
-        private void Release()
-        {
-            while (_waiting.TryDequeue(out var next))
-            {
-                if (next.TrySetResult())
-                    return;
-            }
-            _free++;
-        }
-    }
-
     private void OnOpenAlbumCard(object sender, RoutedEventArgs e)
     {
-        if (CardOf(sender) is { } card)
+        if (CardOf(sender) is not { } card)
+            return;
+        if (IsDown(Windows.System.VirtualKey.Control))
+            OpenBehind(card);
+        else
             OpenCard(card);
     }
+
+    /// <summary>The card's album in a tab of its own, read right away, while this one stays as it is.</summary>
+    private void OpenBehind(AlbumCardViewModel card) => _app.Tabs.OpenBehind(card.Album.Link.Original.ToString(), card.Title);
 
     /// <summary>
     /// Open the card's album, and read ahead the one after it (<paramref name="by"/> cards on), so going on to it is
@@ -303,7 +273,7 @@ public sealed partial class BrowserPage
         button.Scale = button.IsPointerOver ? Grown : System.Numerics.Vector3.One;
     }
 
-    /// <summary>Right-click (or the menu key) on a card: open the album, or send all of it to Downloads.</summary>
+    /// <summary>Right-click (or the menu key) on a card: open the album, here or in a new tab, or send all of it to Downloads.</summary>
     private void OnAlbumCardContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
         if (CardOf(sender) is not { } card)
@@ -311,6 +281,9 @@ public sealed partial class BrowserPage
         args.Handled = true;
         var menu = new MenuFlyout();
         menu.Items.Add(MenuItem("Open", OpenGlyph, () => OpenCard(card)));
+        var behind = MenuItem("Open in new tab", NewTabGlyph, () => OpenBehind(card));
+        behind.KeyboardAcceleratorTextOverride = "Ctrl click";
+        menu.Items.Add(behind);
         menu.Items.Add(MenuItem("Download album", "\uE896", () => _ = DownloadAlbumAsync(card)));
         if (args.TryGetPosition(sender, out var point))
             menu.ShowAt(sender, point);

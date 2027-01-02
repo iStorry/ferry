@@ -33,6 +33,9 @@ public sealed partial class MainWindow : Window
     public MainWindow(bool quiet = false)
     {
         InitializeComponent();
+        TabList.ItemsSource = _sideTabs;
+        TabList.ContainerContentChanging += OnTabContainer;
+        ContentFrame.Navigated += (_, _) => UpdateTabs();
         Handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         _unopened = quiet;
         if (quiet)
@@ -145,6 +148,9 @@ public sealed partial class MainWindow : Window
         _app.Queue.Changed += OnQueueChanged;
         _app.Queue.QueueReplaced += OnQueueReplaced;
         _room.Changed += () => ShowRoom(_app.Queue);
+        _app.Tabs.Start();
+        _app.Tabs.Sessions.Changed += UpdateTabs;
+        Closed += (_, _) => _app.Tabs.Save();
 
         var queue = _app.Queue.StartAsync();
         _app.Speed.Start();
@@ -334,7 +340,7 @@ public sealed partial class MainWindow : Window
     private static Type PageFor(RadioButton item) => item.Tag switch
     {
         "About" => typeof(AboutPage),
-        "Browser" => typeof(BrowserPage),
+        "Browser" => typeof(BrowserPlace),
         "Library" => typeof(LibraryPage),
         "Plugins" => typeof(PluginsPage),
         "Server" => typeof(ServerPage),

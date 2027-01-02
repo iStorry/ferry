@@ -42,6 +42,7 @@ public sealed class AppServices
         Updater = new Updater(this, ui);
         Checks = new PersonChecks(this, ui);
         Browse = new BrowseHost(this, ui);
+        Tabs = new BrowserTabs(this, ui);
         PluginUpdates = new PluginUpdates(this);
     }
 
@@ -93,6 +94,9 @@ public sealed class AppServices
 
     /// <summary>The page reader and album watcher, for the Browser page, while an installed plugin has a site to browse.</summary>
     public BrowseHost Browse { get; }
+
+    /// <summary>The Browser's tabs and sessions.</summary>
+    public BrowserTabs Tabs { get; }
 
     /// <summary>Shows a person a site's check that only a person can pass, when the browsed site asks for one.</summary>
     public PersonChecks Checks { get; }

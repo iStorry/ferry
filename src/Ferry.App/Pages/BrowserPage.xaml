@@ -5,8 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Ferry.App.ViewModels"
     xmlns:services="using:Ferry.App.Services"
-    NavigationCacheMode="Required" KeyboardAcceleratorPlacementMode="Hidden">
-    <!-- kept while other pages show: coming back finds the album open where it was, its reads carried on -->
+    KeyboardAcceleratorPlacementMode="Hidden">
+    <!-- a tab: kept while other tabs and pages show, so coming back finds the album open where it was, its reads carried on -->
 
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Modifiers="Control" Key="F" Invoked="OnFindAccelerator" />
@@ -212,13 +212,6 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- album links pasted on Downloads, opened one after another -->
-                    <InfoBar x:Name="MoreAlbums" Visibility="{x:Bind MoreAlbums.IsOpen, Mode=OneWay}" Severity="Informational" IsClosable="True" Margin="6,0,6,16" IsOpen="False">
-                        <InfoBar.ActionButton>
-                            <Button Content="Open next" Click="OnOpenNextAlbum" />
-                        </InfoBar.ActionButton>
-                    </InfoBar>
-
                     <StackPanel x:Name="Reading" Orientation="Horizontal" Spacing="8" Margin="6,0,6,16" Visibility="Collapsed">
                         <ProgressRing x:Name="ReadingRing" Width="14" Height="14" IsActive="False" VerticalAlignment="Center" />
                         <TextBlock x:Name="ReadingText" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center"
@@ -291,29 +284,6 @@
                                 </ItemsRepeater.ItemTemplate>
                             </ItemsRepeater>
                         </StackPanel>
-
-                        <!-- server mode with the server gone and nothing read before: this in place of the albums -->
-                        <Border x:Name="ServerDown" Visibility="Collapsed" Style="{StaticResource CardStyle}" Padding="24,72">
-                            <StackPanel HorizontalAlignment="Center" Spacing="4">
-                                <Grid Width="56" Height="56" CornerRadius="16" HorizontalAlignment="Center" Margin="0,0,0,12"
-                                      Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}">
-                                    <FontIcon Glyph="&#xE839;" FontSize="26" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-                                </Grid>
-                                <TextBlock x:Name="ServerDownTitle" Style="{StaticResource SubheadingStyle}" HorizontalAlignment="Center" TextAlignment="Center"
-                                           TextWrapping="Wrap" />
-                                <TextBlock Text="The server reads albums for you, so this PC fetches nothing from the sites itself. Your watched albums keep being checked there."
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxWidth="420" HorizontalAlignment="Center"
-                                           TextAlignment="Center" TextWrapping="Wrap" />
-                                <TextBlock x:Name="ServerDownDetail" Style="{StaticResource CaptionFaintStyle}" MaxWidth="420" HorizontalAlignment="Center"
-                                           TextAlignment="Center" TextWrapping="Wrap" />
-                                <Button Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnRetryServer">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                                        <TextBlock Text="Try now" />
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Border>
 
                         <!-- the albums the site lists, read where pages are; more load as the page scrolls near their end -->
                         <StackPanel x:Name="AlbumsSection">
@@ -446,6 +416,30 @@
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
+
+                    <!-- server mode with the server gone and nothing read before: this in place of the albums, or of the page the tab is at -->
+                    <Border x:Name="ServerDown" Visibility="Collapsed" Style="{StaticResource CardStyle}" Padding="24,72" Margin="6,0,6,8">
+                        <StackPanel HorizontalAlignment="Center" Spacing="4">
+                            <Grid Width="56" Height="56" CornerRadius="16" HorizontalAlignment="Center" Margin="0,0,0,12"
+                                  Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}">
+                                <FontIcon Glyph="&#xE839;" FontSize="26" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                            </Grid>
+                            <TextBlock x:Name="ServerDownTitle" Style="{StaticResource SubheadingStyle}" HorizontalAlignment="Center" TextAlignment="Center"
+                                       TextWrapping="Wrap" />
+                            <TextBlock x:Name="ServerDownWords"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxWidth="420" HorizontalAlignment="Center"
+                                       TextAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock x:Name="ServerDownDetail" Style="{StaticResource CaptionFaintStyle}" MaxWidth="420" HorizontalAlignment="Center"
+                                       TextAlignment="Center" TextWrapping="Wrap" />
+                            <Button Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnRetryServer">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                                    <TextBlock Text="Try now" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="WaitingBack" Content="Back to the albums" HorizontalAlignment="Center" Margin="0,4,0,0" Click="OnClosePage" Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
 
                     <!-- where the tools lie, over the list, until the page has scrolled them to its top (PinTools) -->
                     <Border x:Name="ToolsSlot" Visibility="Collapsed" Margin="0,0,0,8" />
@@ -590,31 +584,31 @@
                               VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
                     <Border Style="{StaticResource SegmentsStyle}">
                         <StackPanel Orientation="Horizontal" Spacing="2">
-                            <RadioButton x:Name="AllToggle" AutomationProperties.Name="All" Style="{StaticResource SegmentItemStyle}" GroupName="BrowserKinds" IsChecked="True" Click="OnFilterClicked">
+                            <RadioButton x:Name="AllToggle" AutomationProperties.Name="All" Style="{StaticResource SegmentItemStyle}" IsChecked="True" Click="OnFilterClicked">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <TextBlock Text="All" />
                                     <TextBlock x:Name="AllCount" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton x:Name="VideosToggle" AutomationProperties.Name="Videos" Style="{StaticResource SegmentItemStyle}" GroupName="BrowserKinds" Click="OnFilterClicked">
+                            <RadioButton x:Name="VideosToggle" AutomationProperties.Name="Videos" Style="{StaticResource SegmentItemStyle}" Click="OnFilterClicked">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <TextBlock Text="Videos" />
                                     <TextBlock x:Name="VideosCount" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton x:Name="ImagesToggle" AutomationProperties.Name="Images" Style="{StaticResource SegmentItemStyle}" GroupName="BrowserKinds" Click="OnFilterClicked">
+                            <RadioButton x:Name="ImagesToggle" AutomationProperties.Name="Images" Style="{StaticResource SegmentItemStyle}" Click="OnFilterClicked">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <TextBlock Text="Images" />
                                     <TextBlock x:Name="ImagesCount" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton x:Name="ArchivesToggle" AutomationProperties.Name="Archives" Style="{StaticResource SegmentItemStyle}" GroupName="BrowserKinds" Click="OnFilterClicked">
+                            <RadioButton x:Name="ArchivesToggle" AutomationProperties.Name="Archives" Style="{StaticResource SegmentItemStyle}" Click="OnFilterClicked">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <TextBlock Text="Archives" />
                                     <TextBlock x:Name="ArchivesCount" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton x:Name="OthersToggle" AutomationProperties.Name="Other" Style="{StaticResource SegmentItemStyle}" GroupName="BrowserKinds" Click="OnFilterClicked">
+                            <RadioButton x:Name="OthersToggle" AutomationProperties.Name="Other" Style="{StaticResource SegmentItemStyle}" Click="OnFilterClicked">
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <TextBlock Text="Other" />
                                     <TextBlock x:Name="OthersCount" Style="{StaticResource CaptionFaintStyle}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />

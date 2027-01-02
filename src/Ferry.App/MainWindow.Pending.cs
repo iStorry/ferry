@@ -6,12 +6,10 @@ using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Ferry.App;
 
-/// <summary>What arrives for a page that isn't showing (links, albums, a search, copied links), held until it takes them.</summary>
+/// <summary>What arrives for a page that isn't showing (links, copied links), held until it takes them, or goes to the Browser (albums, a search).</summary>
 public sealed partial class MainWindow
 {
     private readonly List<LinkBatch> _pendingLinks = []; // for the Downloads page, which may not be showing, or for the server, which may not have answered
-    private readonly List<string> _pendingAlbums = [];
-    private string? _pendingSearch;
     private readonly HashSet<string> _offered = new(StringComparer.Ordinal);
     private List<string> _pendingOffer = [];
 
@@ -51,46 +49,20 @@ public sealed partial class MainWindow
             TakeHeldLinksToDownloads();
     }
 
-    /// <summary>Album links (pasted on Downloads): opened on the Browser page, one after another.</summary>
+    /// <summary>Album links (pasted on Downloads, or in the command box): each in a tab of its own, in the Browser.</summary>
     public void OpenAlbums(IReadOnlyCollection<string> links)
     {
         if (links.Count == 0)
             return;
-        if (ContentFrame.Content is BrowserPage page)
-        {
-            page.OpenAlbums(links);
-            return;
-        }
-        _pendingAlbums.AddRange(links);
-        Show(BrowserItem, new EntranceNavigationTransitionInfo());
+        _app.Tabs.OpenAlbums(links);
+        ShowTabs(looking: false);
     }
 
-    /// <summary>A search from the command box: the Browser's albums for it.</summary>
+    /// <summary>A search from the command box: the albums for it, in the tab that shows.</summary>
     public void SearchAlbums(string search)
     {
-        if (ContentFrame.Content is BrowserPage page)
-        {
-            page.SearchAlbums(search);
-            return;
-        }
-        _pendingSearch = search;
-        Show(BrowserItem, new EntranceNavigationTransitionInfo());
-    }
-
-    /// <summary>A search waiting for the Browser page, handed over once.</summary>
-    public string? TakePendingSearch()
-    {
-        var search = _pendingSearch;
-        _pendingSearch = null;
-        return search;
-    }
-
-    /// <summary>Album links waiting for the Browser page, handed over once.</summary>
-    public List<string> TakePendingAlbums()
-    {
-        var albums = new List<string>(_pendingAlbums);
-        _pendingAlbums.Clear();
-        return albums;
+        ShowTabs(looking: false);
+        (ContentFrame.Content as BrowserPlace)?.Showing?.SearchAlbums(search);
     }
 
     /// <summary>Links copied while the Downloads page wasn't showing, offered there once.</summary>

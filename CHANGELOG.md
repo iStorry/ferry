@@ -2,8 +2,18 @@
 
 ## 0.0.8 (pre-release)
 
-Ferry can start with Windows, keeps the PC awake while it downloads, and lets you choose what is downloaded next.
+The Browser has tabs and sessions. Ferry can start with Windows, keeps the PC awake while it downloads, and lets you
+choose what is downloaded next.
 
+- The Browser has tabs, listed under it in the sidebar on every page. Ctrl+click, a middle click or Open in new tab on an
+  album opens it in a tab behind the one you are in, and each tab keeps its place, filters and selection. Ctrl+T opens a
+  tab, Ctrl+W closes one, Ctrl+Shift+T brings it back, Ctrl+Tab and Ctrl+1 to Ctrl+9 go from one to another.
+- A session is a set of tabs; start another to look into something else. The Tabs page (Ctrl+Shift+A) shows a
+  session's tabs as cards, to find, reorder, or drag to another session.
+- Tabs and sessions go when Ferry quits, unless you keep a session. A kept one is written to this PC (its links, their
+  albums' names and its searches) and readable in Ferry's folder until you delete it.
+- Several album links pasted at once open in a tab each, in place of one after another.
+- The tabs and sessions are new and haven't been used for real yet.
 - Waiting files can be moved in the queue: Download next, Move up, Move down and Move to the end in a file's menu, or
   Alt with Home, Up, Down and End. With several files selected, the bar has Download next. In server mode the server's
   queue is moved, for every PC connected to it. An aria2 or Download Station queue keeps its own order.

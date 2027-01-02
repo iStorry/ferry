@@ -70,6 +70,7 @@ internal sealed partial class MediaViewer
     private int _index;
     private string? _album;
     private Func<int, string?>? _stepAlbum;
+    private object? _from; // the Browser tab it follows
     private bool _awaitingAlbum;
     private CancellationTokenSource? _loading;
     private bool _closed;
@@ -86,9 +87,9 @@ internal sealed partial class MediaViewer
     private MediaRelay? _straight;
     private Task<(ServerConnection Connection, ServerTunnel Tunnel, MediaRelay Relay)>? _throughServer;
 
-    private MediaViewer(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum)
+    private MediaViewer(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum, object from)
     {
-        (_app, _files, _index, _album, _stepAlbum) = (app, files, index, album, stepAlbum);
+        (_app, _files, _index, _album, _stepAlbum, _from) = (app, files, index, album, stepAlbum, from);
         s_prefs ??= Valid(app.State(PrefsState));
         _prefsAtStart = s_prefs;
         var server = app.Queue.ServerDisplay ?? "your server";
@@ -142,38 +143,54 @@ internal sealed partial class MediaViewer
     /// opens the album <c>by</c> places before or after the open one on the Browser, which then hands it over
     /// (<see cref="AlbumOpened"/>); returns null when it does, else why it can't
     /// </param>
-    public static void Show(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum)
+    /// <param name="from">the Browser tab it is opened from, whose albums it follows from now on</param>
+    public static void Show(AppServices app, IReadOnlyList<BrowsedFile> files, int index, string? album, Func<int, string?>? stepAlbum, object from)
     {
         if (app.IsDecoy || index < 0 || index >= files.Count)
             return;
         if (s_open is { } open)
         {
-            (open._files, open._index, open._album, open._stepAlbum, open._awaitingAlbum) = (files, index, album, stepAlbum, false);
+            (open._files, open._index, open._album, open._stepAlbum, open._from, open._awaitingAlbum) = (files, index, album, stepAlbum, from, false);
             open.Load();
             open._window.Activate();
             return;
         }
-        s_open = new MediaViewer(app, files, index, album, stepAlbum);
+        s_open = new MediaViewer(app, files, index, album, stepAlbum, from);
     }
 
-    /// <summary>The album the viewer asked the Browser for is open: its first video or picture shows.</summary>
-    public static void AlbumOpened(IReadOnlyList<BrowsedFile> files, string? album)
+    /// <summary>The album the viewer asked its tab for is open: its first video or picture shows.</summary>
+    public static void AlbumOpened(object from, IReadOnlyList<BrowsedFile> files, string? album)
     {
-        if (s_open is not { _awaitingAlbum: true } open)
+        if (s_open is not { _awaitingAlbum: true } open || !ReferenceEquals(open._from, from))
             return;
         (open._files, open._index, open._album, open._awaitingAlbum) = (files, 0, album, false);
         open.Load();
     }
 
-    /// <summary>The album the viewer asked the Browser for couldn't be read.</summary>
-    public static void AlbumNotRead(string? album, string why)
+    /// <summary>The album the viewer asked its tab for couldn't be read.</summary>
+    public static void AlbumNotRead(object from, string? album, string why)
     {
-        if (s_open is not { _awaitingAlbum: true } open)
+        if (s_open is { _awaitingAlbum: true } open && ReferenceEquals(open._from, from))
+            open.ShowNotRead(album, why, "← → go on to the albums beside it.");
+    }
+
+    /// <summary>The tab the viewer follows closed: it plays on, without albums beside it.</summary>
+    public static void TabClosed(object from)
+    {
+        const string Closed = "The tab this album was opened in was closed, so there are no albums beside it to go to.";
+        if (s_open is not { } open || !ReferenceEquals(open._from, from))
             return;
-        open._awaitingAlbum = false;
-        (open._files, open._index, open._album) = (Array.Empty<BrowsedFile>(), 0, album);
-        open.ShowBar();
-        open.Note(why, busy: false, hint: "← → go on to the albums beside it.");
+        (open._from, open._stepAlbum) = (null, _ => Closed);
+        if (open._awaitingAlbum)
+            open.ShowNotRead(null, Closed, hint: null);
+    }
+
+    private void ShowNotRead(string? album, string why, string? hint)
+    {
+        _awaitingAlbum = false;
+        (_files, _index, _album) = (Array.Empty<BrowsedFile>(), 0, album);
+        ShowBar();
+        Note(why, busy: false, hint: hint);
     }
 
     private static Button BarButton(string glyph, string tip)

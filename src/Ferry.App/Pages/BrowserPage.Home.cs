@@ -13,10 +13,15 @@ public sealed partial class BrowserPage
 
     private void ShowHome()
     {
-        var empty = _page is null && !_notRead && Reading.Visibility == Visibility.Collapsed;
-        Home.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        if (!empty)
+        Home.Visibility = IsOpen ? Visibility.Collapsed : Visibility.Visible;
+        WaitingBack.Visibility = _waiting ? Visibility.Visible : Visibility.Collapsed;
+        if (IsOpen)
+        {
+            ServerDown.Visibility = WaitingBack.Visibility;
+            if (_waiting)
+                ShowServerDown(ServerDownWords.Text); // why may have changed
             return;
+        }
         _watched = [.. _app.Browse.Watcher.Albums.Select(album => new WatchedAlbumViewModel(album))];
         WatchedList.ItemsSource = _watched;
         WatchedSection.Visibility = _watched.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -27,6 +32,8 @@ public sealed partial class BrowserPage
     private void OnBrowseChanged()
     {
         ShowWhere();
+        if (_waiting)
+            Look(); // the server may be back
         ShowHome();
         ShowWatch();
         ShowFacts();
@@ -73,7 +80,8 @@ public sealed partial class BrowserPage
         if (sender is not FrameworkElement button || WatchedOf(sender) is not { } row)
             return;
         var menu = new MenuFlyout();
-        menu.Items.Add(MenuItem("Open", OpenGlyph, () => Open(row.Album.Link)));
+        menu.Items.Add(MenuItem("Open", OpenGlyph, () => Open(row.Album.Link, row.Title)));
+        menu.Items.Add(MenuItem("Open in new tab", NewTabGlyph, () => _app.Tabs.OpenBehind(row.Album.Link, row.Title)));
         menu.Items.Add(MenuItem("Stop watching", "\uE711", () => _ = WithWatcherAsync(watcher => watcher.UnwatchAsync(row.Album.ToPageLink()))));
         menu.ShowAt(button);
     }

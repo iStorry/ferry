@@ -37,6 +37,10 @@ public sealed partial class BrowserPage
         ("10 GB and up", 10 * Units.GiB),
     ];
 
+    // how many of its albums a tab shows on its card on the Tabs page
+    private const int AlbumsOnTabCard = 8;
+
+    private readonly AlbumList _albums;
     private readonly ObservableCollection<AlbumCardViewModel> _shownAlbums = [];
     private List<AlbumCardViewModel> _albumCards = [];
     private CancellationTokenSource? _readingAlbums;
@@ -62,6 +66,7 @@ public sealed partial class BrowserPage
     private void SetUpAlbums()
     {
         AlbumGrid.ItemsSource = _shownAlbums;
+        AlbumSearch.Text = Tab.Search;
         var remembered = long.TryParse(_app.State(AlbumSizeState), out var minSize) ? minSize : 0;
         var index = Array.FindIndex(AlbumSizes, size => size.MinSize == remembered);
         AlbumSizeBox.ItemsSource = AlbumSizes.Select(size => size.Label).ToList();
@@ -86,25 +91,25 @@ public sealed partial class BrowserPage
     private void ShowAlbums()
     {
         // the server gone with nothing read before: the page says so, in place of an empty list
-        var down = _app.Browse.Unavailable is not null && _app.Browse.Albums is null;
+        var down = _app.Browse.Unavailable is not null && _albums.Albums is null;
         ServerDown.Visibility = down ? Visibility.Visible : Visibility.Collapsed;
         AlbumsSection.Visibility = down ? Visibility.Collapsed : Visibility.Visible;
         if (down)
         {
-            ServerDownTitle.Text = $"{_app.Queue.ServerDisplay ?? "Your server"} can't be reached";
-            ServerDownDetail.Text = _app.Queue.StatusDetail;
+            Tab.Set(TabState.Waiting);
+            ShowServerDown("The server reads albums for you, so this PC fetches nothing from the sites itself. Your watched albums keep being checked there.");
         }
-        if (_readingAlbums is not null)
-            return;
-        if (_app.Browse.Albums is { Count: > 0 } albums && _albumCards.Count == 0)
-        {
-            AlbumSearch.Text = _app.Browse.AlbumsSearch;
-            ShowAlbumCards(albums);
-        }
-        if (_app.Browse.Unavailable is not null)
-            return;
-        if (!_albumsTried)
+        if (_readingAlbums is null && _app.Browse.Unavailable is null && !_albumsTried)
             _ = ReadAlbumsAsync(more: false);
+    }
+
+    /// <summary>What shows in place of what the server would have read.</summary>
+    private void ShowServerDown(string words)
+    {
+        var gone = _app.Browse.IsServerGone;
+        ServerDownTitle.Text = gone ? $"{_app.Queue.ServerDisplay ?? "Your server"} can't be reached" : $"{_app.Browse.SiteName} can't be read right now";
+        ServerDownWords.Text = words;
+        ServerDownDetail.Text = gone ? _app.Queue.StatusDetail : _app.Browse.Unavailable ?? "";
     }
 
     private void OnRefreshAlbums(object sender, RoutedEventArgs e) => _ = ReadAlbumsAsync(more: false, fresh: true);
@@ -144,7 +149,7 @@ public sealed partial class BrowserPage
             _searchTimer.IsRepeating = false;
             _searchTimer.Tick += (_, _) =>
             {
-                if (AlbumSearch.Text.Trim() != _app.Browse.AlbumsSearch || _albumCards.Count == 0)
+                if (AlbumSearch.Text.Trim() != _albums.Search || _albumCards.Count == 0)
                     _ = ReadAlbumsAsync(more: false);
             };
         }
@@ -193,7 +198,7 @@ public sealed partial class BrowserPage
     private void LoadMoreIfNear()
     {
         if (_scroller is not { } scroller || Home.Visibility != Visibility.Visible || _readingAlbums is not null || _moreFailed
-            || _albumCards.Count == 0 || _app.Browse.AlbumsEnded)
+            || _albumCards.Count == 0 || _albums.Ended)
             return;
         // while sizes are still being read, hidden cards would make the end look near: wait for them
         if (_albumMinSize > 0 && _albumCards.Any(card => !card.DetailsRead))
@@ -205,7 +210,7 @@ public sealed partial class BrowserPage
     /// <summary>The next page of albums while one near the last card is open: scrolling can't ask for it then.</summary>
     private void LoadMoreForOpenCard()
     {
-        if (_readingAlbums is not null || _moreFailed || _app.Browse.AlbumsEnded)
+        if (_readingAlbums is not null || _moreFailed || _albums.Ended)
             return;
         // as when scrolling: cards whose sizes aren't read yet may still show, and be where Right goes
         if (_albumMinSize > 0 && _albumCards.Any(card => !card.DetailsRead))
@@ -239,11 +244,14 @@ public sealed partial class BrowserPage
         var read = false;
         try
         {
-            var albums = await _app.Browse.ReadAlbumsAsync(search, more, reading.Token, fresh);
+            var albums = await _albums.ReadAsync(search, more, reading.Token, fresh);
             if (more)
                 AddAlbumCards(albums);
             else
+            {
                 ShowAlbumCards(albums);
+                Tab.ShowListed(_albums.Search, albums.Take(AlbumsOnTabCard).Select(album => album.Link.Slug));
+            }
             read = true;
         }
         catch (OperationCanceledException) when (reading.IsCancellationRequested)
@@ -323,7 +331,7 @@ public sealed partial class BrowserPage
     {
         try
         {
-            await Task.WhenAll(cards.Select(card => InSlotAsync(_pictureSlots, () => LoadPictureAsync(card, cancel), cancel)));
+            await Task.WhenAll(cards.Select(card => InSlotAsync(PictureSlots, () => LoadPictureAsync(card, cancel), cancel)));
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -361,7 +369,7 @@ public sealed partial class BrowserPage
         var unread = _albumMinSize > 0 ? _albumCards.Count(card => !card.DetailsRead) : 0;
         var hidden = _albumCards.Count(card => card.DetailsRead && !Shows(card));
         var under = AlbumSizes.First(size => size.MinSize == _albumMinSize).Label.Replace(" and up", "", StringComparison.Ordinal);
-        var search = _app.Browse.AlbumsSearch;
+        var search = _albums.Search;
         AlbumsCaption.Text = search.Length > 0 ? $"Found for “{search}”" : "Latest";
         if (_albumCards.Count == 0)
             ShowAlbumsStatus(search.Length > 0 ? $"No albums match “{search}”." : "No albums are listed right now.", busy: false);
